@@ -8,9 +8,7 @@ body[data-role=monitor]{color-scheme:dark;--bg:#0b131f;--panel:#111e2e;--ink:#ed
 .brand{font:bold 1.8rem Georgia,serif;text-decoration:none;color:var(--ink)}
 .brand span{color:var(--accent)}
 #role-name{font-size:.85rem;color:var(--muted);border-left:1px solid var(--line);padding-left:1rem}
-.connection{margin-left:auto;display:flex;align-items:center;gap:.45rem;font-size:.82rem;color:var(--muted)}
-.connection::before{content:"";width:.55rem;height:.55rem;background:var(--muted);border-radius:50%}
-.connection[data-live=true]::before{background:var(--positive)}
+.top #language{margin-inline-start:auto}
 main{max-width:1450px;margin:auto;padding:2.7rem max(4vw,18px) 5rem}
 .intro{display:flex;gap:1rem;align-items:end;justify-content:space-between;margin-bottom:2rem}
 .eyebrow{font-size:.75rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:750}
@@ -84,8 +82,6 @@ body[data-role=applicant] .role-nav a[href="/applicant"],body[data-role=banker] 
 .login form button{margin-top:0}
 .demo-sms{border:1px dashed var(--accent);padding:.8rem 1rem;border-radius:.4rem;background:var(--soft)}
 .demo-sms strong{font-size:1.5rem;letter-spacing:.15em}
-.live-news{display:flex;align-items:center;gap:.7rem;min-height:48px;padding:.6rem 1rem;margin:0 0 1rem;background:var(--soft);font-size:.88rem}
-.live-news time{margin-left:auto;white-space:nowrap}
 body[data-role=banker]{--bg:#f2f2f2;--panel:#fff;--ink:#182638;--muted:#53616e;--line:#dce1e7;--accent:#07345c;--soft:#edf5fc;--positive:#166b52}
 body[data-role=banker] .top{position:sticky;top:0;z-index:3;padding-inline:max(2vw,16px)}
 body[data-role=banker] main{max-width:1700px;padding-inline:max(2vw,16px)}
@@ -111,7 +107,7 @@ button.table-link{background:transparent;border:0;padding:.18rem;color:var(--acc
 .status-rejected{color:var(--negative);background:#faeded}
 @media(max-width:1100px){.console-content>.workspace-grid{grid-template-columns:1fr}}
 @media(max-width:860px){.console-shell{grid-template-columns:1fr}.console-nav{position:static;display:flex;align-items:center;gap:.3rem;overflow:auto;white-space:nowrap}.console-nav .eyebrow,.nav-footer{display:none}.console-nav a{flex:none}.console-content>.stack>.stats{grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}}
-@media(max-width:620px){.top{height:auto;min-height:64px;padding-block:.5rem;gap:.5rem;flex-wrap:wrap}.role-nav{order:5;width:100%}.console-twocol,.model-grid{grid-template-columns:1fr}.live-news{flex-wrap:wrap}}
+@media(max-width:620px){.top{height:auto;min-height:64px;padding-block:.5rem;gap:.5rem;flex-wrap:wrap}.role-nav{order:5;width:100%}.console-twocol,.model-grid{grid-template-columns:1fr}}
 body[data-role=banker].signed-in .intro{justify-content:end;margin-bottom:1rem}
 body[data-role=banker].signed-in .intro>div:first-child{display:none}
 .console-heading{margin:0 0 .2rem}
@@ -170,8 +166,6 @@ body[data-role=monitor] {
 .tone-info { color:var(--status-info); background:var(--status-info-bg); }
 .tone-attention { color:var(--status-attention); background:var(--status-attention-bg); }
 .tone-bad, .status-rejected { color:var(--status-bad); background:var(--status-bad-bg); }
-.live-news { border-inline-start:3px solid var(--accent); overflow-wrap:anywhere; }
-.live-news strong { color:var(--accent); }
 .stack, .panel, .fields, .actions, .workspace-grid, .console-shell > *, .console-content > *, main { min-width:0; }
 .actions { align-items:center; row-gap:.6rem; }
 button, input, select { min-height:42px; }
@@ -218,10 +212,6 @@ td .tag { white-space:normal; }
 @media(max-width:620px) {
   .top { column-gap:.6rem; }
   #role-name { display:none; }
-  .live-news { display:grid; grid-template-columns:minmax(0,1fr) max-content; gap:.25rem .65rem; }
-  .live-news strong { grid-column:1; }
-  .live-news > span { grid-column:1/-1; grid-row:2; }
-  .live-news time { grid-row:1; grid-column:2; }
   .customer-submit button { width:100%; }
   .customer-quote .split { align-items:start; }
   .customer-nav button { font-size:.87rem; }

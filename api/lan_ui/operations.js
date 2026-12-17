@@ -27,41 +27,6 @@ function caseStage(item) {
   return item.decision ? statusNames[item.decision] : item.stage;
 }
 
-function showLiveChanges(previous, next, resumed) {
-  const box = $("live-news");
-  let activity = [];
-  if (previous) {
-    const cases = new Map(previous.cases.map(item => [item.id, item]));
-    activity = next.cases.flatMap(item => {
-      const old = cases.get(item.id);
-      if (!old || old.status !== item.status || old.stage !== item.stage || old.revision !== item.revision ||
-          old.decision !== item.decision || old.dispute?.outcome !== item.dispute?.outcome ||
-          old.online?.acceptance?.at !== item.online?.acceptance?.at) {
-        const status = item.online?.acceptance ? t("Offer accepted") :
-          item.dispute?.outcome !== old?.dispute?.outcome && item.dispute ? t(statusNames[item.dispute.outcome]) : t(caseStage(item));
-        return [role === "applicant" ? t(customerStatus(item)[0]) :
-          t("Application") + " " + (item.reference || item.id.slice(0, 8)) + " · " + status];
-      }
-      return [];
-    });
-    const payments = new Map((previous.payments || []).map(item => [item.id, item.status]));
-    for (const item of next.payments || []) {
-      if (payments.get(item.id) !== item.status) {
-        activity.push(t("Payment") + " " + item.id.slice(0, 8).toUpperCase() + " · " + t(paymentLabels[item.status]));
-      }
-    }
-    if (JSON.stringify(previous.consults) !== JSON.stringify(next.consults)) activity.push(t("Program consultations updated"));
-    if (previous.model_ready !== next.model_ready) activity.push(t("Credit model ready"));
-  }
-  if (!previous || resumed) activity.unshift(t(previous ? "Reconnected" : "Live updates connected"));
-  if (activity.length) {
-    const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-    box.replaceChildren(el("strong", t("Live update")), el("span", activity.slice(0, 3).join("  ·  ")),
-      el("time", time, "muted mono"));
-    box.hidden = false;
-  }
-}
-
 function stateTag(item) {
   const status = item.decision || item.status;
   const tagNode = tag(status);
@@ -112,8 +77,7 @@ function overview() {
   return wrap("div", "stack", stats(tiles),
     wrap("div", "console-twocol", panel("Recent decisions", ...(cases.length ? [applicationTable(cases.slice(0, 10), "summary")] :
       [el("p", "Submitted applications appear here.", "muted")])),
-    wrap("div", "stack", panel("System", stats([["Credit model", state.model_ready ? "Ready" : "Awaiting training"],
-      ["Live connection", $("connection").dataset.live === "true" ? "Connected" : "Connecting"]])),
+    wrap("div", "stack", panel("System", stats([["Credit model", state.model_ready ? "Ready" : "Awaiting training"]])),
     panel("Review an application", button("Decision workbench", () => setSection("workbench"), true),
       button("Online applications", () => setSection("applications"), true)))));
 }
@@ -212,7 +176,7 @@ function renderConsole(workbench, selectedCase) {
     report: () => panel("Held-out evaluation", button("Open model and risk report", openReport)),
     fraud: fraudQueue,
     models: () => wrap("div", "stack", wrap("div", "model-grid",
-      panel("Credit stack", el("p", state.model_ready ? "Live scoring · 19 model inputs" : "Awaiting training"), el("p", "XGBoost, LightGBM, MLP and a logistic meta-learner", "muted")),
+      panel("Credit stack", el("p", state.model_ready ? "Ready · 19 model inputs" : "Awaiting training"), el("p", "XGBoost, LightGBM, MLP and a logistic meta-learner", "muted")),
       panel("Logistic benchmark", el("p", "Credit model comparison")),
       panel("Offer ranker", el("p", "Eligibility and total-cost ranking")),
       panel("Payment review", el("p", "Active · Synthetic payment signals"))),

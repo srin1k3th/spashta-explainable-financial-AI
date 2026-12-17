@@ -30,8 +30,6 @@ let state, socket, formDefinition, selected, editor, form, applications, trainBu
 let retry = 500;
 let authenticated = false;
 let retryTimer;
-let previousLiveState;
-let recovering = false;
 const noteDrafts = new Map();
 
 function el(tag, text, classes) {
@@ -90,12 +88,6 @@ async function api(path, body, method = body === undefined ? "GET" : "POST") {
   return res.status === 204 ? undefined : res.json();
 }
 
-function connection(text, live = false) {
-  $("connection").dataset.label = text;
-  $("connection").textContent = t(text);
-  $("connection").dataset.live = live;
-}
-
 function showSignIn() {
   authenticated = false;
   clearTimeout(retryTimer);
@@ -105,19 +97,15 @@ function showSignIn() {
     socket = null;
   }
   state = null;
-  previousLiveState = null;
-  recovering = false;
   form = null;
   formDefinition = null;
   selected = null;
-  $("live-news").hidden = true;
   for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
   workspace.hidden = true;
   $("toolbar").hidden = true;
   $("sign-in").hidden = false;
   signInForm(role, connect, $("login-content"));
   document.body.classList.remove("signed-in");
-  connection("Sign-in required");
 }
 
 async function connect() {
@@ -134,15 +122,10 @@ async function connect() {
     userToolbar();
     if (role !== "monitor") trackActivity();
     render(initial);
-    connection("Connecting");
     socket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/" + role);
     socket.onmessage = ({ data }) => {
       const next = JSON.parse(data);
-      showLiveChanges(previousLiveState, next, recovering);
-      previousLiveState = next;
-      recovering = false;
       retry = 500;
-      connection("Live", true);
       render(next);
     };
     socket.onclose = scheduleReconnect;
@@ -154,8 +137,6 @@ async function connect() {
 
 function scheduleReconnect() {
   if (!authenticated && !$("sign-in").hidden) return;
-  recovering = true;
-  connection("Reconnecting");
   retryTimer = setTimeout(connect, retry);
   retry = Math.min(retry * 2, 8000);
 }
@@ -400,8 +381,6 @@ function translatePage() {
   switcher.textContent = language === "ta" ? "English" : "தமிழ்";
   switcher.lang = language === "ta" ? "en" : "ta";
   switcher.hidden = role !== "applicant";
-  const indicator = $("connection");
-  connection(indicator.dataset.label || "Connecting", indicator.dataset.live === "true");
 }
 
 document.body.dataset.role = role;

@@ -215,3 +215,24 @@ Object.assign(tamil, {
   Time: "நேரம்",
   Action: "செயல்",
 });
+
+Object.assign(tamil, {
+  Continue: "தொடரவும்", "Customer ID": "வாடிக்கையாளர் அடையாளம்", "Staff ID": "அலுவலர் அடையாளம்",
+  Password: "கடவுச்சொல்", "Sign in with your demo account.": "மாதிரிக் கணக்கைப் பயன்படுத்தி உள்நுழையுங்கள்.",
+  "Verify and sign in": "குறியீட்டைச் சரிபார்த்து உள்நுழையுங்கள்", "Send a new code": "புதிய குறியீட்டை அனுப்புக",
+  "Back to sign in": "உள்நுழைவுக்குத் திரும்புக", "Account ID or password is incorrect.": "கணக்கு அடையாளம் அல்லது கடவுச்சொல் தவறானது.",
+  "Live update": "நேரலைப் புதுப்பிப்பு", "Live updates connected": "நேரலைப் புதுப்பிப்புகள் இணைக்கப்பட்டுள்ளன",
+  Reconnected: "மீண்டும் இணைக்கப்பட்டது", "Credit model ready": "கடன் கணிப்பு மாதிரி தயாராக உள்ளது",
+  "Program consultations updated": "திட்ட ஆலோசனைகள் புதுப்பிக்கப்பட்டன",
+  Payment: "பணம் செலுத்தல்", Payments: "பணம் செலுத்தல்கள்", Allowed: "அனுமதிக்கப்பட்டது", "Payment held": "பணம் செலுத்தல் நிறுத்தி வைக்கப்பட்டது",
+  "Customer confirmed": "வாடிக்கையாளர் உறுதிசெய்தார்", "Customer reported": "வாடிக்கையாளர் புகாரளித்தார்",
+  Released: "விடுவிக்கப்பட்டது", Blocked: "தடுக்கப்பட்டது", "Synthetic payments only": "மாதிரிப் பணப்பரிமாற்றங்கள் மட்டும்",
+  "We paused this payment while we check it.": "மதிப்பாய்வு முடியும் வரை இந்தப் பணப்பரிமாற்றம் நிறுத்தி வைக்கப்பட்டுள்ளது.",
+  "Simulate a routine payment": "வழக்கமான பணப்பரிமாற்றத்தைச் சோதிக்கவும்",
+  "Simulate a new-recipient payment": "புதிய பெறுநருக்கான பணப்பரிமாற்றத்தைச் சோதிக்கவும்",
+  "Simulate unusual activity": "வழக்கத்திற்கு மாறான பணப்பரிமாற்றத்தைச் சோதிக்கவும்",
+  "This was me": "இதை நான்தான் செய்தேன்", "Confirm payment": "பணப்பரிமாற்றத்தை உறுதிசெய்க",
+  "I don’t recognise this": "இந்தப் பணப்பரிமாற்றம் எனக்குத் தெரியாது",
+  "Report this payment": "இந்தப் பணப்பரிமாற்றத்தைப் புகாரளிக்கவும்",
+  "Report payment": "புகாரளிக்கவும்", "Send this payment to the banker for review.": "இந்தப் பணப்பரிமாற்றத்தை வங்கி அலுவலரின் பரிசீலனைக்கு அனுப்புங்கள்.",
+});

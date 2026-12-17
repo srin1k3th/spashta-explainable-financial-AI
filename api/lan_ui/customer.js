@@ -119,7 +119,7 @@ function translateEditor() {
   if (!form) return;
   renderApplicantIdentity();
   const update = Boolean(form.dataset.case);
-  form.querySelector(".customer-applicant-name").textContent = activeApplicantName(draftFixture);
+  form.querySelector(".customer-applicant-name").textContent = applicantName(draftFixture);
   form.elements.fixture.setAttribute("aria-label", t("Switch applicant profile"));
   form.querySelector("button[type=submit]").textContent = t(update ? "Review my changes" : "Review my application");
   editor.querySelector("h2").textContent = t(update ? "Update your application" : "Apply for a loan");
@@ -280,8 +280,8 @@ function applicationCard(c, openSections, readOnly = false) {
     el("h3", t(title), "customer-status " + tone),
     el("p", t(next), "muted"), wrap("div", "meta customer-case-profile",
       el("strong", caseApplicantName(c) || t("Applicant")), el("span", c.reference, "mono muted"),
-      ...(c.display_name && applicantName(c.online?.fixture) ?
-        [el("span", t("Demo profile") + " · " + applicantName(c.online.fixture), "muted")] : [])),
+      ...(c.display_name && c.display_name !== caseApplicantName(c) ?
+        [el("span", t("Account") + " · " + c.display_name, "muted")] : [])),
     ...(c.decision_note ? [el("p", c.decision_note, "note")] : []),
     ...disputeDetails(c.dispute),
     ...(c.decision === "approved" ? terms.slice(2) : []),

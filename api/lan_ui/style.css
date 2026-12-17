@@ -343,6 +343,8 @@ body[data-role=applicant].signed-in .intro {
 body[data-role=applicant].signed-in .intro-identity {
   display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; column-gap:.75rem;
 }
+#profile-account { grid-column:2; font-size:.8rem; }
+.intro-identity:has(#profile-account:not([hidden])) #profile-avatar { grid-row:span 2; }
 #profile-avatar {
   display:grid; place-items:center; width:2.7rem; aspect-ratio:1;
   border-radius:50%; background:var(--soft); color:var(--accent); font:700 1.25rem Georgia,serif;

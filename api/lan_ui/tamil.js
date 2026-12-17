@@ -102,6 +102,9 @@ const tamil = {
   "What raised the estimated risk of missed payments": "தவணை தவறும் வாய்ப்பு அதிகரிக்கக் காரணமான விவரங்கள்",
   "The automated check didn’t identify a specific detail to show here.": "இங்கு காட்டக்கூடிய குறிப்பிட்ட விவரம் எதையும் தானியக்கச் சோதனை கண்டறியவில்லை.",
   "Test a different amount or repayment time": "வேறு கடன் தொகை அல்லது செலுத்தும் காலத்தைச் சோதியுங்கள்",
+  "See payment activity or report a payment you don’t recognise.": "பணம் செலுத்திய விவரங்களைப் பார்க்கவும் அல்லது அறிமுகமில்லாத பரிவர்த்தனையைத் தெரிவிக்கவும்.",
+  "Explore options for you or ask to speak with the bank.": "உங்களுக்கான வாய்ப்புகளைப் பார்க்கவும் அல்லது வங்கியுடன் பேசக் கோரவும்.",
+  "See when someone signed in to your account.": "உங்கள் கணக்கில் எப்போது உள்நுழைந்தார்கள் என்பதைப் பார்க்கவும்.",
 };
 
 Object.assign(tamil, {

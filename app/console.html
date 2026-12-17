@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>Spashta · Loan test console</title>
+  <style>
+    :root {
+      font:
+        15px/1.5 system-ui,
+        sans-serif;
+      color: #1c2925;
+      background: #f6f8f6;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+    }
+    header {
+      background: #17352d;
+      color: white;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      padding: 14px 4vw;
+    }
+    header a {
+      color: #e4ece7;
+    }
+    header strong {
+      margin-right: auto;
+    }
+    main {
+      max-width: 1400px;
+      margin: 24px auto;
+      padding: 0 3vw;
+    }
+    h1 {
+      font-size: 28px;
+      letter-spacing: -1px;
+    }
+    h2 {
+      font-size: 18px;
+      margin: 0 0 12px;
+    }
+    section {
+      background: white;
+      border: 1px solid #cad5cf;
+      border-radius: 6px;
+      padding: 16px;
+      min-width: 0;
+    }
+    #layout {
+      display: grid;
+      grid-template-columns: minmax(300px, 0.82fr) minmax(360px, 1.18fr);
+      gap: 14px;
+      align-items: start;
+    }
+    label {
+      font-weight: 600;
+      display: block;
+      margin-bottom: 5px;
+    }
+    select,
+    button,
+    textarea {
+      font: inherit;
+    }
+    select,
+    button {
+      padding: 7px 10px;
+      border: 1px solid #acbcb3;
+      background: white;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    select {
+      max-width: 100%;
+    }
+    textarea,
+    pre,
+    code {
+      font:
+        13px/1.55 ui-monospace,
+        monospace;
+    }
+    textarea,
+    pre {
+      background: #f5f7f5;
+      color: #172d24;
+      border: 1px solid #d6e0db;
+      border-radius: 4px;
+      padding: 12px;
+      width: 100%;
+    }
+    textarea {
+      min-height: 220px;
+      resize: vertical;
+    }
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      max-height: 65vh;
+      overflow: auto;
+      margin: 8px 0;
+    }
+    #run {
+      background: #165744;
+      color: white;
+    }
+    button:disabled {
+      opacity: 0.55;
+    }
+    p {
+      margin: 8px 0;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 10px 0;
+    }
+    #endpoint,
+    #status,
+    #hint {
+      color: #41594e;
+    }
+    .history {
+      margin-top: 14px;
+    }
+    ol {
+      padding-left: 23px;
+    }
+    li {
+      padding: 2px;
+    }
+    li button {
+      border: 0;
+      text-align: left;
+      text-decoration: underline;
+    }
+    a {
+      color: #175c46;
+    }
+    @media (max-width: 780px) {
+      #layout {
+        grid-template-columns: 1fr;
+      }
+      header {
+        gap: 12px;
+      }
+    }
+  </style>
+  <header>
+    <strong>Spashta</strong><a href="/applicant">Applicant preview</a
+    ><a href="/docs">API docs</a>
+  </header>
+  <main>
+    <h1>Loan test console</h1>
+    <div id="layout">
+      <section>
+        <h2>Request</h2>
+        <label for="op">Operation</label
+        ><select id="op"></select>
+        <p id="hint"></p>
+        <div class="row" id="presets">
+          <label for="preset">Test case</label
+          ><select id="preset"></select>
+        </div>
+        <p><code id="endpoint"></code></p>
+        <label for="body">Request JSON</label
+        ><textarea id="body" spellcheck="false"></textarea>
+        <div class="row">
+          <button id="run">Run request</button
+          ><button id="reset">Reset input</button
+          ><button id="suite">Run loan checks</button>
+        </div>
+      </section>
+      <section>
+        <h2>Response</h2>
+        <p id="status" role="status">
+          Run an operation to inspect its response.
+        </p>
+        <div class="row" id="views" hidden>
+          <label for="view">Inspect</label
+          ><select id="view"></select
+          ><button id="save">Download JSON</button>
+        </div>
+        <pre id="output">—</pre>
+      </section>
+    </div>
+    <section class="history">
+      <h2>Run history</h2>
+      <ol id="history"></ol>
+    </section>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      pretty = (x) => (typeof x === "string" ? x : JSON.stringify(x, null, 2));
+    const bank = {
+      fico_score: 700,
+      annual_income_usd: 58000,
+      dti_percent: 18.25,
+      loan_amount_usd: 15000,
+      term_months: 60,
+    };
+    const credit = {
+      credit_score: 680,
+      monthly_income: 28000,
+      monthly_debt: 3000,
+      loan_amount: 150000,
+      tenure_months: 24,
+      days_past_due: 75,
+    };
+    const cases = {
+      "Meena · disputed payment": {
+        persona: "meena",
+        evidence: "original",
+        application: {
+          loan_amount: 150000,
+          loan_tenure_months: 24,
+          monthly_income: 28000,
+        },
+        statement: {},
+      },
+      "Meena · missing payment evidence": {
+        persona: "meena",
+        evidence: "missing_payment",
+      },
+      "Meena · conflicting evidence": {
+        persona: "meena",
+        evidence: "late_payment",
+      },
+      "Farida · original decline": { persona: "farida" },
+      "Farida · approved alternative": {
+        persona: "farida",
+        application: { loan_tenure_months: 24 },
+      },
+      "Farida · loan reported open": {
+        persona: "farida",
+        evidence: "closed_loan",
+      },
+      "Farida · wrong card balance": {
+        persona: "farida",
+        evidence: "card_balance",
+      },
+    };
+    const actions = [],
+      service = (id, label, desc, body) =>
+        add(id, label, "POST", "/api/console/service/" + id, desc, body);
+    function add(id, label, method, path, hint, body) {
+      actions.push({ id, label, method, path, hint, body });
+    }
+    let token = "",
+      ticket = "",
+      hash = "",
+      busy = false,
+      active,
+      shown;
+    add(
+      "review",
+      "Bank X · live review",
+      "POST",
+      "/api/console/review",
+      "Edit application and statement fields, then inspect model inputs, attribution, evidence, correction and recourse.",
+      () => cases[$("preset").value],
+    );
+    add(
+      "schema",
+      "Bank X · input schema",
+      "GET",
+      "/api/console/schema",
+      "Inspect the accepted fields, ranges, categories and derived inputs.",
+    );
+    for (const who of ["meena", "farida"]) {
+      add(
+        "fixture-" + who,
+        "Source records · " + who,
+        "GET",
+        "/api/console/fixture/" + who,
+        "Inspect the synthetic application, bureau report and bank statement.",
+      );
+      add(
+        "saved-" + who,
+        "Saved response · " + who,
+        "GET",
+        "/api/examples/" + who,
+        "Inspect the recorded example without scoring a new decision.",
+      );
+    }
+    add(
+      "replay",
+      "Bank X · replay decision",
+      "GET",
+      "/api/replay/",
+      "Replay a live decision by its record hash.",
+      () => ({ digest: hash }),
+    );
+    add(
+      "eval",
+      "Evaluation · error detector",
+      "GET",
+      "/api/console/evaluate",
+      "Run the detector on the held-out synthetic split. Compare true positives, false positives and misses for each rule.",
+    );
+    service(
+      "bank",
+      "Simulated bank · yes/no",
+      "Query the binary bank directly with the five LendingClub inputs.",
+      () => bank,
+    );
+    service(
+      "surrogate",
+      "LendingClub · surrogate and bank probes",
+      "Compare the surrogate prediction with the bank reply and each tested alternative.",
+      () => bank,
+    );
+    service(
+      "bank-demo",
+      "LendingClub · demo assessment",
+      "Run the standard LendingClub application.",
+      () => ({}),
+    );
+    service(
+      "credit",
+      "Go · credit assessment",
+      "Score a custom application with the Go credit model.",
+      () => credit,
+    );
+    service(
+      "credit-demo",
+      "Go · credit demo",
+      "Score the standard credit-correction case.",
+      () => ({}),
+    );
+    service(
+      "explain",
+      "Go · explanation and plan",
+      "Run a Go assessment first. Its signed token is filled in here. Change language to en or ta. Inspect source for LLM or template output.",
+      () => ({ token, language: "en" }),
+    );
+    service(
+      "ticket",
+      "Go · create grievance",
+      "Create or retrieve the demo correction ticket.",
+      () => ({}),
+    );
+    service(
+      "ticket-replay",
+      "Go · replay ticket",
+      "Replay the ticket returned by the grievance operation.",
+      () => ({ ticket }),
+    );
+    function option(select, value, text) {
+      select.add(new Option(text, value));
+    }
+    actions.forEach((a) => option($("op"), a.id, a.label));
+    Object.keys(cases).forEach((k) => option($("preset"), k, k));
+    function reset() {
+      active = actions.find((a) => a.id === $("op").value);
+      $("hint").textContent = active.hint;
+      $("endpoint").textContent =
+        active.method +
+        " " +
+        active.path +
+        (active.id === "replay" ? "{digest}" : "");
+      $("presets").style.display = active.id === "review" ? "flex" : "none";
+      $("body").disabled = !active.body;
+      $("body").value = active.body ? pretty(active.body()) : "";
+    }
+    $("op").onchange = $("preset").onchange = $("reset").onclick = reset;
+    function state(on) {
+      busy = on;
+      for (const k of ["run", "suite", "op", "reset", "preset"])
+        $(k).disabled = on;
+    }
+    async function request(a, body) {
+      let path = a.path;
+      if (a.id === "replay") {
+        if (!body.digest)
+          throw Error(
+            "Run a live Bank X review first or enter its record hash.",
+          );
+        path += encodeURIComponent(body.digest);
+      }
+      const start = performance.now(),
+        res = await fetch(path, {
+          method: a.method,
+          headers:
+            a.method === "POST" ? { "Content-Type": "application/json" } : {},
+          body: a.method === "POST" ? JSON.stringify(body) : undefined,
+        });
+      const raw = await res.text();
+      let data;
+      try {
+        data = JSON.parse(raw);
+      } catch {
+        data = raw;
+      }
+      return {
+        label: a.label,
+        path,
+        method: a.method,
+        body,
+        status: res.status,
+        ms: Math.round(performance.now() - start),
+        data,
+      };
+    }
+    const runs = [];
+    function record(r) {
+      runs.unshift(r);
+      if (runs.length > 30) runs.pop();
+      $("history").replaceChildren(
+        ...runs.map((x) => {
+          const li = document.createElement("li"),
+            b = document.createElement("button");
+          b.textContent = x.label + " · " + x.status + " · " + x.ms + " ms";
+          b.onclick = () => display(x);
+          li.append(b);
+          return li;
+        }),
+      );
+      display(r);
+    }
+    function display(r) {
+      shown = r;
+      const d = r.data?.decision,
+        a = r.data?.assessment;
+      const sections = {
+        "Full response": r.data,
+        "Submitted request": { method: r.method, path: r.path, body: r.body },
+      };
+      if (d && typeof d === "object")
+        Object.assign(sections, {
+          "Outcome and threshold": {
+            outcome: d.outcome,
+            score_logodds: d.score_logodds,
+            threshold_logodds: d.threshold_logodds,
+            model: d.model,
+          },
+          "Model inputs": r.data.model_inputs ?? d.officer?.feature_values,
+          "Tested reasons": d.reasons,
+          "Source groups": d.group_values,
+          "Evidence and re-score": d.error_suspects,
+          "Dispute draft": d.correction_packet,
+          "Improvement plan": d.fix,
+          "Tested alternatives": r.data.scenarios,
+          "Sensitive factor review": d.sensitive_routed,
+          "Reference and tests": {
+            reference: d.reference,
+            sufficiency: d.sufficiency,
+            flags: d.flags,
+            officer: d.officer,
+          },
+          "Audit record": { digest: d.record_hash, rows: d.rows_by_step },
+          "Source records": r.data.source_records,
+        });
+      if (a)
+        Object.assign(sections, {
+          "Assessment JSON": a,
+          "Bank probes": a.bank?.probes,
+          "Bank findings": a.bank?.findings,
+          "Tested reasons": a.tested_reasons,
+          "Improvement options": a.tested_improvement_options,
+        });
+      $("views").hidden = false;
+      $("view").replaceChildren();
+      for (const [key, value] of Object.entries(sections))
+        if (value !== undefined) option($("view"), key, key);
+      $("view").value =
+        d && typeof d === "object" ? "Outcome and threshold" : "Full response";
+      $("view").onchange = () => {
+        $("output").textContent = pretty(sections[$("view").value]);
+      };
+      $("view").onchange();
+      $("status").textContent =
+        r.label + " · " + r.status + " · " + r.ms + " ms";
+    }
+    $("save").onclick = () => {
+      if (!shown) return;
+      const a = document.createElement("a"),
+        url = URL.createObjectURL(
+          new Blob([JSON.stringify(shown.data, null, 2)], {
+            type: "application/json",
+          }),
+        );
+      a.href = url;
+      a.download = "loan-test-response.json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    $("run").onclick = async () => {
+      state(true);
+      $("status").textContent = "Running " + active.label + "…";
+      try {
+        const body = active.body ? JSON.parse($("body").value) : undefined;
+        const r = await request(active, body);
+        if (r.status === 200) {
+          if (r.data?.explanation_token) token = r.data.explanation_token;
+          if (r.data?.ticket) ticket = r.data.ticket;
+          if (r.data?.decision?.record_hash) hash = r.data.decision.record_hash;
+        }
+        record(r);
+      } catch (e) {
+        $("status").textContent = e.message;
+        $("output").textContent = "—";
+        $("views").hidden = true;
+      } finally {
+        state(false);
+      }
+    };
+    $("suite").onclick = async () => {
+      state(true);
+      const checks = [],
+        start = performance.now();
+      for (const [name, body] of Object.entries(cases)) {
+        const begin = performance.now();
+        $("status").textContent = "Checking " + name + "…";
+        try {
+          const r = await request(actions[0], body),
+            d = r.data.decision;
+          record(r);
+          if (r.status !== 200) {
+            checks.push({
+              name,
+              pass: false,
+              http_status: r.status,
+              error: r.data,
+              ms: r.ms,
+            });
+            continue;
+          }
+          const expectedOutcome =
+            body.evidence === "closed_loan" || body.evidence === "card_balance"
+              ? null
+              : body.persona === "farida" &&
+                  body.application?.loan_tenure_months === 24
+                ? "approved"
+                : "denied";
+          const expected =
+            {
+              missing_payment: [],
+              late_payment: [],
+              closed_loan: ["loan_closed"],
+              card_balance: ["card_balance"],
+              original: ["late_payment"],
+            }[body.evidence] ?? [];
+          const observed = d.error_suspects.map((s) => s.rule_id);
+          const pass =
+            expected.length === observed.length &&
+            expected.every((k) => observed.includes(k)) &&
+            (!expectedOutcome || d.outcome === expectedOutcome) &&
+            (body.evidence === "original"
+              ? d.error_suspects[0]?.redecision?.outcome === "approved"
+              : true);
+          checks.push({
+            name,
+            pass,
+            outcome: d.outcome,
+            expected_outcome: expectedOutcome,
+            expected_rules: expected,
+            observed_rules: observed,
+            ms: r.ms,
+          });
+          hash = d.record_hash;
+        } catch (e) {
+          checks.push({
+            name,
+            pass: false,
+            error: e.message,
+            ms: Math.round(performance.now() - begin),
+          });
+        }
+      }
+      record({
+        label: "Loan checks",
+        path: "/api/console/review",
+        method: "POST",
+        body: cases,
+        status:
+          checks.filter((c) => c.pass).length + "/" + checks.length + " passed",
+        ms: Math.round(performance.now() - start),
+        data: checks,
+      });
+      state(false);
+    };
+    reset();
+  </script>
+</html>

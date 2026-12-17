@@ -23,7 +23,10 @@ from loans.data.api import OUT
 from loans.data.checks import persona
 from record.chain import RecordChain, canonical_json, loans_entry
 
+from app.console import ConsoleCase, prepare, router
+
 app = FastAPI(title="Spashta Loan Review")
+app.include_router(router)
 lock = Lock()
 engine = lru_cache(maxsize=1)(Engine.from_m1)
 
@@ -211,7 +214,7 @@ def chain():
     return RecordChain(os.getenv("SPASHTA_RECORD", OUT / "demo-audit.jsonl"))
 
 
-@app.get("/")
+@app.get("/applicant")
 def page():
     return FileResponse(Path(__file__).with_name("loans.html"))
 
@@ -223,6 +226,19 @@ def review(request: Application):
         a["application"]["loan_amount"] = request.amount
     if request.months is not None:
         a["application"]["loan_tenure_months"] = request.months
+    return run_review(a)
+
+
+@app.post("/api/console/review")
+def console_review(request: ConsoleCase):
+    a = prepare(request)
+    result = run_review(a)
+    result["model_inputs"] = to_model_row(a)
+    result["source_records"] = a
+    return result
+
+
+def run_review(a):
     if (
         to_model_row(a)["foir_after_loan"]
         > load_schema().feature("foir_after_loan")["max"]

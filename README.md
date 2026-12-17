@@ -12,7 +12,7 @@ python3.11 -m venv .venv
 PYTHON=.venv/bin/python ./app/run-loans.sh
 ```
 
-Open [the loan review](http://127.0.0.1:8767). On first launch the script generates seeded synthetic data and builds the 12-unit ONNX model. Subsequent launches load the saved model. The live path runs offline once dependencies are installed. For a quick preview without generating data, run `.venv/bin/python -m uvicorn app.loan_demo:app --port 8767` and choose **Open saved example**. Saved results are labelled in the UI.
+Open [the backend test console](http://127.0.0.1:8767). Use **Run loan checks** to exercise seven seeded cases, or choose a single operation, edit its JSON and inspect the response. **Inspect** switches between source records, model inputs, reasons, evidence, proposed corrections, scenarios and audit details. The history retains the last 30 requests in the tab. The [applicant preview](http://127.0.0.1:8767/applicant) provides the English and Tamil walkthrough. The Go, bank, and optional LLM operations use the services in the LendingClub section below. On first launch the script generates seeded synthetic data and builds the 12-unit ONNX model. Subsequent launches load the saved model. The live path runs offline once dependencies are installed. For a quick preview without generating data, run `.venv/bin/python -m uvicorn app.loan_demo:app --port 8767` and choose a **Saved response** operation. Saved results are labelled in the UI.
 
 | Try this | What you can inspect |
 |---|---|

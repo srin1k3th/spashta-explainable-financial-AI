@@ -59,3 +59,9 @@ All 27 Python tests passed. The three-session Chrome check covered queue navigat
 The banker section navigation runs horizontally below the masthead. Page actions sit beside the heading, and the workbench uses the width freed by the former sidebar. Score, evidence, payment and decision-status elements use neutral styling while retaining their text labels.
 
 Chrome checks covered widths from 320 to 1440 pixels, including all 11 navigation links fitting at 1440 and reaching the last section by scrolling at 320. The three-session check exercised banker sign-out and sign-in, loan review, dispute and payment updates. Implementation commit `5b59bb0`.
+
+## Named applicant profiles
+
+The customer heading shows the selected synthetic applicant with an initial and a visible profile selector. The name appears on the form, signing screens and saved case beside its reference. Reloading restores the most recently submitted demo profile. Bankers can see applicant names in the queue, workbench and online applications, and search the queue by name. The UI uses the existing fixture values saved on each application.
+
+All 27 Python tests passed. Three Chrome sessions switched between demo profiles, signed separate Meena and Arjun cases, verified their names in both roles and reloaded Arjun’s profile. A separate browser check found Arjun using a case-insensitive name search and opened the matching case reference. Implementation commit `bd7b389`.

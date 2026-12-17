@@ -391,14 +391,32 @@ async function openPrograms() {
   if (!model.programs.length) body.append(el("p", t("No program currently fits this profile."), "muted"));
 }
 
-function consultationList(items, staff) {
+function consultationList(items, staff, expanded = new Set()) {
+  if (!staff) {
+    if (!items.length) return [];
+    const labels = { open: "Awaiting reply", follow_up: "Follow-up", enrolled: "Enrolled", not_interested: "Not interested" };
+    const rows = items.map(item => {
+      const status = labels[item.outcome || item.status] || item.status;
+      const summary = wrap("span", "consultation-summary", el("strong", t(products[item.program_id])),
+        el("span", t(status), "tag"));
+      const row = wrap("details", "consultation-row", wrap("summary", "", summary),
+        wrap("div", "consultation-details",
+          el("p", t("Reference") + " · " + item.id.slice(0, 8), "mono muted"),
+          ...(item.reference ? [el("p", item.reference, "mono muted")] : []),
+          ...(item.note ? [el("p", item.note, "note")] : []),
+          wrap("ul", "", ...item.history.map(h => el("li", t(labels[h.step] || h.step) +
+            (h.note && h.note !== item.note ? " · " + h.note : ""))))));
+      row.dataset.consultId = item.id;
+      row.open = expanded.has(item.id);
+      return row;
+    });
+    return [el("h3", t("Your consultations")), ...rows];
+  }
   const nodes = items.map(item => {
-    const title = t(products[item.program_id]) + " · " + item.id.slice(0, 8);
     const content = [el("p", t(item.outcome || item.status), "tag"),
       ...(item.reference ? [el("p", item.reference, "mono muted")] : []),
       ...(item.note ? [el("p", item.note, "note")] : []),
       wrap("ul", "", ...item.history.map(h => el("li", t(h.step) + (h.note ? " · " + h.note : ""))))];
-    if (!staff) return details(title, wrap("div", "stack", ...content));
     if (item.status === "open") {
       const [note, value] = noteControl(item.id, "Review note for the applicant");
       content.push(note, wrap("div", "actions", ...[
@@ -410,7 +428,7 @@ function consultationList(items, staff) {
     }
     return programCard(item.program, content, true);
   });
-  return nodes.length ? [details(t(staff ? "Program consultations" : "Your consultations"), wrap("div", "stack", ...nodes))] : [];
+  return nodes.length ? [details(t("Program consultations"), wrap("div", "stack", ...nodes))] : [];
 }
 
 function bankerQueue(c) {

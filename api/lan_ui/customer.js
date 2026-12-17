@@ -285,9 +285,9 @@ function renderApplicantApplications() {
 }
 
 function renderCustomerHelp() {
-  const previousRequests = customerHelp.querySelector(".customer-help-requests details");
-  const requests = consultationList(state.consults || [], false);
-  if (requests.length && previousRequests?.open) requests[0].open = true;
+  const previousRequests = customerHelp.querySelectorAll(".consultation-row[open]");
+  const expanded = new Set(Array.from(previousRequests, row => row.dataset.consultId));
+  const requests = consultationList(state.consults || [], false, expanded);
   if (customerHelp.dataset.language !== language) {
     customerHelp.dataset.language = language;
     const actions = [

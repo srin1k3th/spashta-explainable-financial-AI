@@ -105,6 +105,9 @@ const tamil = {
   "See payment activity or report a payment you don’t recognise.": "பணம் செலுத்திய விவரங்களைப் பார்க்கவும் அல்லது அறிமுகமில்லாத பரிவர்த்தனையைத் தெரிவிக்கவும்.",
   "Explore options for you or ask to speak with the bank.": "உங்களுக்கான வாய்ப்புகளைப் பார்க்கவும் அல்லது வங்கியுடன் பேசக் கோரவும்.",
   "See when someone signed in to your account.": "உங்கள் கணக்கில் எப்போது உள்நுழைந்தார்கள் என்பதைப் பார்க்கவும்.",
+  "Awaiting reply": "பதிலுக்காகக் காத்திருக்கிறது",
+  "Follow-up": "தொடர் நடவடிக்கை",
+  "Reference": "குறிப்பு எண்",
 };
 
 Object.assign(tamil, {

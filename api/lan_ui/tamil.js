@@ -108,6 +108,13 @@ const tamil = {
   "Awaiting reply": "பதிலுக்காகக் காத்திருக்கிறது",
   "Follow-up": "தொடர் நடவடிக்கை",
   "Reference": "குறிப்பு எண்",
+  "Dispute conversation": "மறுபரிசீலனை உரையாடல்",
+  "Write a reply": "பதிலை எழுதுங்கள்",
+  "Send reply": "பதிலை அனுப்புங்கள்",
+  "You": "நீங்கள்",
+  "Bank": "வங்கி",
+  "Dispute accepted": "மறுபரிசீலனை கோரிக்கை ஏற்கப்பட்டது",
+  "Dispute dismissed": "மறுபரிசீலனை கோரிக்கை நிராகரிக்கப்பட்டது",
 };
 
 Object.assign(tamil, {

@@ -36,6 +36,10 @@ class Note(BaseModel):
     note: str = Field(min_length=1, max_length=1000)
 
 
+class DisputeMessage(Note):
+    revision: int
+
+
 class Review(Note):
     revision: int
     outcome: Literal["accepted", "dismissed", "documents_requested"]
@@ -614,12 +618,14 @@ def create_app(path, codes):
         demo, sid = require(request, "applicant")
         case = demo.get_case(case_id, sid)
         previous = case["dispute"]
-        if case["decision"] != "rejected" or (previous and previous["outcome"] != "documents_requested"):
+        if case["decision"] != "rejected" or (previous and previous["outcome"] not in ("open", "documents_requested")):
             raise HTTPException(409, "A dispute requires a rejection or a request for documents.")
         note = note_text(body)
+        step = "Submitted" if not previous else (
+            "Documents supplied" if previous["outcome"] == "documents_requested" else "Applicant message")
         dispute = {**(previous or {}), "note": note, "outcome": "open",
                    "history": [*(previous or {}).get("history", []),
-                               {"at": wf.iso(), "step": "Documents supplied" if previous else "Submitted", "note": note}]}
+                               {"at": wf.iso(), "step": step, "note": note}]}
         demo.update(case, "dispute_opened", dispute=dispute)
         return {"outcome": "open"}
 
@@ -637,6 +643,21 @@ def create_app(path, codes):
             online = wf.event_time(online, "Banker " + body.decision)
         demo.update(case, "banker_decision", decision=body.decision, decision_note=body.note.strip(), online=online)
         return {"decision": body.decision}
+
+    @app.post("/lan/banker/{case_id}/dispute-message")
+    async def banker_dispute_message(case_id: str, body: DisputeMessage, request: Request):
+        demo, actor = require(request, "banker")
+        case = demo.get_case(case_id)
+        dispute = case["dispute"]
+        if (body.revision != case["revision"] or not dispute
+                or dispute["outcome"] not in ("open", "documents_requested")):
+            raise HTTPException(409, "This dispute can no longer receive replies.")
+        message = {"at": wf.iso(), "step": "Bank message", "note": note_text(body)}
+        demo.security.event("banker", actor, "dispute_message", case_id)
+        demo.update(case, "dispute_message", dispute={
+            **dispute, "history": [*dispute.get("history", []), message],
+        })
+        return {"outcome": dispute["outcome"]}
 
     @app.post("/lan/banker/{case_id}/review")
     async def review(case_id: str, body: Review, request: Request):

@@ -204,13 +204,15 @@ function customerExplanation(c, readOnly) {
     }
   }
   if (findings.length) {
-    parts.push(...findings.map(customerRecordCheck));
+    const records = findings.map(customerRecordCheck);
     if (!readOnly) {
-      const pdf = el("a", t("Download the correction letter (PDF)"), "customer-text-link");
+      const pdf = wrap("a", "customer-document-link",
+        el("span", t("Download correction letter")), el("span", "PDF", "customer-document-format"));
       pdf.href = `/lan/applicant/${c.id}/packet.pdf`;
       pdf.download = "";
-      parts.push(pdf);
+      records[0].append(pdf);
     }
+    parts.push(...records);
   }
   return parts.length ? wrap("section", "customer-explanation",
     el("h4", t(c.decision === "rejected" ? "Why was my loan declined?" : "Check your records")), ...parts) : null;

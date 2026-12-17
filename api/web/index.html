@@ -12,7 +12,32 @@
     <header><span class="brand">Spashta</span><button id="language" type="button" lang="ta">தமிழ்</button></header>
     <p class="eyebrow" data-copy="profile">Meena · Synthetic applicant</p>
     <h1 data-copy="title">Loan decision review</h1>
+    <details class="evidence">
+      <summary data-copy="try">Try different credit inputs</summary>
+      <form id="application">
+        <div class="inputs">
+          <label><span data-copy="credit">Credit score</span><input name="credit_score" type="number" min="300" max="900" value="645" required></label>
+          <label><span data-copy="income">Monthly income (₹)</span><input name="monthly_income" type="number" min="1000" max="10000000" value="42000" required></label>
+          <label><span data-copy="debt">Monthly debt payments (₹)</span><input name="monthly_debt" type="number" min="0" max="10000000" value="10000" required></label>
+          <label><span data-copy="loan">Requested loan (₹)</span><input name="loan_amount" type="number" min="1000" max="10000000" value="230000" required></label>
+          <label><span data-copy="tenure">Loan term (months)</span><input name="tenure_months" type="number" min="6" max="84" value="24" required></label>
+          <label><span data-copy="days">Days past due</span><input name="days_past_due" type="number" min="0" max="365" value="74" required></label>
+        </div>
+        <button id="assess" type="submit" data-copy="assess">Assess test application</button>
+        <button id="restore" type="button" data-copy="restore">Return to Meena’s case</button>
+      </form>
+    </details>
     <p id="status" role="status"></p>
+    <section id="explanation" class="evidence" hidden aria-live="polite">
+      <h2 id="explanation-title"></h2>
+      <p id="summary"></p>
+      <ul id="reasons"></ul>
+      <div id="plan-section" hidden>
+        <h2 data-copy="plan">Tested improvement plan</h2>
+        <ol id="plan"></ol>
+      </div>
+      <p id="source"></p>
+    </section>
     <section id="decision" hidden>
       <div class="evidence">
         <h2 data-copy="reason">Late payment on your credit report</h2>

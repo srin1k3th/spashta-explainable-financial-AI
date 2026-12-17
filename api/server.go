@@ -9,20 +9,24 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"os"
 	"reflect"
 	"time"
 
 	"github.com/srin1k3th/k_hacks_finals/engine/record"
 	"github.com/srin1k3th/k_hacks_finals/engine/review"
+	credit "github.com/srin1k3th/k_hacks_finals/loans/core"
 )
 
 //go:embed web
 var assets embed.FS
 
 type savedDecision struct {
-	Case       review.Case   `json:"case"`
-	Result     review.Result `json:"result"`
-	RecordedAt time.Time     `json:"recorded_at"`
+	Case       review.Case        `json:"case"`
+	Result     review.Result      `json:"result"`
+	Assessment *credit.Assessment `json:"assessment,omitempty"`
+	Input      *credit.Applicant  `json:"credit_input,omitempty"`
+	RecordedAt time.Time          `json:"recorded_at"`
 }
 
 type ticketResponse struct {
@@ -39,7 +43,13 @@ type replayResponse struct {
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8080", "local demo listen address")
 	path := flag.String("db", "spashta-demo.sqlite", "path to the demo database")
+	llmURL := flag.String("llm-url", os.Getenv("SPASHTA_LLM_URL"), "OpenAI-compatible LLM base URL (including /v1)")
+	llmModel := flag.String("llm-model", os.Getenv("SPASHTA_LLM_MODEL"), "LLM model identifier")
 	flag.Parse()
+	model, err := credit.EmbeddedModel()
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	store, err := record.Open(*path)
 	if err != nil {
@@ -49,10 +59,10 @@ func main() {
 
 	server := &http.Server{
 		Addr:              *addr,
-		Handler:           routes(store, review.DemoScorer{}),
+		Handler:           routes(store, model, newNarrator(*llmURL, *llmModel)),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
-		WriteTimeout:      10 * time.Second,
+		WriteTimeout:      25 * time.Second,
 	}
 	log.Printf("Spashta synthetic demo at http://%s", *addr)
 	if err := server.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
@@ -60,23 +70,16 @@ func main() {
 	}
 }
 
-func routes(store *record.Store, scorer review.Scorer) http.Handler {
+func routes(store *record.Store, model credit.Model, llm *narrator) http.Handler {
 	mux := http.NewServeMux()
 	web, err := fs.Sub(assets, "web")
 	if err != nil {
 		panic(err)
 	}
 	mux.Handle("GET /", http.FileServerFS(web))
-	mux.HandleFunc("GET /api/demo", func(w http.ResponseWriter, r *http.Request) {
-		result, err := review.Evaluate(review.DemoCase(), scorer)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		writeJSON(w, result)
-	})
+	assessmentEndpoints(mux, model, llm)
 	mux.HandleFunc("POST /api/demo/grievance", func(w http.ResponseWriter, r *http.Request) {
-		c := review.DemoCase()
+		c, input := credit.Demo()
 		entry, err := store.GetVerified(r.Context(), c.ID)
 		if err == nil {
 			writeJSON(w, ticketResponse{Ticket: entry.Ticket, Hash: entry.Hash})
@@ -87,12 +90,12 @@ func routes(store *record.Store, scorer review.Scorer) http.Handler {
 			return
 		}
 
-		result, err := review.Evaluate(c, scorer)
+		assessment, err := model.Assess(c, input)
 		if err != nil {
 			fail(w, err)
 			return
 		}
-		body, err := json.Marshal(savedDecision{Case: c, Result: result, RecordedAt: time.Now().UTC()})
+		body, err := json.Marshal(savedDecision{Case: c, Result: assessment.Review, Assessment: &assessment, Input: &input, RecordedAt: time.Now().UTC()})
 		if err != nil {
 			fail(w, err)
 			return
@@ -119,18 +122,27 @@ func routes(store *record.Store, scorer review.Scorer) http.Handler {
 			fail(w, err)
 			return
 		}
-		if saved.Result.ModelVersion != scorer.Version() {
-			http.Error(w, "Recorded model version unavailable", http.StatusConflict)
-			return
+		var result review.Result
+		matchesAssessment := true
+		if saved.Input != nil {
+			var assessment credit.Assessment
+			assessment, err = model.Assess(saved.Case, *saved.Input)
+			result = assessment.Review
+			matchesAssessment = saved.Assessment == nil || reflect.DeepEqual(*saved.Assessment, assessment)
+		} else {
+			result, err = review.Evaluate(saved.Case, review.DemoScorer{})
 		}
-		result, err := review.Evaluate(saved.Case, scorer)
 		if err != nil {
 			fail(w, err)
 			return
 		}
+		if saved.Result.ModelVersion != result.ModelVersion {
+			http.Error(w, "Recorded model version unavailable", http.StatusConflict)
+			return
+		}
 		writeJSON(w, replayResponse{
 			ticketResponse: ticketResponse{Ticket: entry.Ticket, Hash: entry.Hash},
-			Matches:        reflect.DeepEqual(saved.Result, result),
+			Matches:        matchesAssessment && reflect.DeepEqual(saved.Result, result),
 			Result:         result,
 		})
 	})

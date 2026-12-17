@@ -1,6 +1,11 @@
 const translations = {
   en: {
     profile: "Meena · Synthetic applicant", title: "Loan decision review",
+    try: "Try different credit inputs", credit: "Credit score", income: "Monthly income (₹)", debt: "Monthly debt payments (₹)",
+    loan: "Requested loan (₹)", tenure: "Loan term (months)", days: "Days past due", assess: "Assess test application",
+    restore: "Return to Meena’s case", synthetic: "Synthetic test application", explanation: "What drove the result",
+    plan: "Tested improvement plan", llm: "Local AI selected the wording from tested results.",
+    template: "Standard explanation from tested results.", explaining: "Preparing the explanation…",
     reason: "Late payment on your credit report", correction: "If the record is corrected",
     supported: "Your bank statement shows on-time payments for the same loan. The credit report may need a correction.",
     missing: "We could not find enough matching payment evidence. A reviewer can check the record.",
@@ -16,6 +21,11 @@ const translations = {
   },
   ta: {
     profile: "மீனா · மாதிரி விண்ணப்பதாரர்", title: "கடன் முடிவு மறுஆய்வு",
+    try: "வேறு கடன் விவரங்களைச் சோதியுங்கள்", credit: "கடன் மதிப்பெண்", income: "மாத வருமானம் (₹)", debt: "மாதக் கடன் செலுத்தல் (₹)",
+    loan: "கோரும் கடன் தொகை (₹)", tenure: "கடன் காலம் (மாதங்கள்)", days: "தாமத நாட்கள்", assess: "மாதிரி விண்ணப்பத்தை மதிப்பிடு",
+    restore: "மீனாவின் விண்ணப்பத்திற்குத் திரும்பு", synthetic: "மாதிரி சோதனை விண்ணப்பம்", explanation: "முடிவைப் பாதித்த காரணங்கள்",
+    plan: "சோதித்த மேம்பாட்டு வழிகள்", llm: "சோதனை முடிவுகளின் அடிப்படையில் உள்ளூர் AI உரையைத் தேர்ந்தெடுத்தது.",
+    template: "சோதனை முடிவுகளின் அடிப்படையிலான விளக்கம்.", explaining: "விளக்கம் தயாராகிறது…",
     reason: "கடன் அறிக்கையில் தாமதமான தவணை", correction: "பதிவைத் திருத்தினால்",
     supported: "அதே கடனுக்கான தவணைகள் காலத்தில் செலுத்தப்பட்டதை வங்கி அறிக்கை காட்டுகிறது. கடன் பதிவைத் திருத்த வேண்டியிருக்கலாம்.",
     missing: "பொருந்தும் தவணை ஆதாரம் போதுமானதாக இல்லை. அதிகாரி பதிவை ஆய்வு செய்யலாம்.",
@@ -32,7 +42,7 @@ const translations = {
 };
 
 const byId = (id) => document.getElementById(id);
-const state = { language: "en", decision: null, ticket: null, replay: null, status: "loading", busy: false };
+const state = { language: "en", decision: null, ticket: null, replay: null, status: "loading", busy: false, demo: true, explanation: null, explaining: false };
 
 function addDetail(list, label, value) {
   const term = document.createElement("dt");
@@ -50,8 +60,18 @@ function render() {
   document.querySelectorAll("[data-copy]").forEach((node) => {
     node.textContent = copy[node.dataset.copy];
   });
+  document.querySelector("[data-copy=profile]").textContent = state.demo ? copy.profile : copy.synthetic;
   byId("status").textContent = copy[state.status] ?? "";
-  byId("decision").hidden = !state.decision;
+  byId("decision").hidden = !state.decision || !state.demo;
+  byId("assess").disabled = state.busy;
+  byId("restore").disabled = state.busy;
+  byId("explanation").hidden = !state.decision;
+  byId("explanation-title").textContent = copy.explanation;
+  byId("summary").textContent = state.explanation?.summary ?? (state.explaining ? copy.explaining : "");
+  renderList("reasons", state.explanation?.reasons ?? []);
+  renderList("plan", state.explanation?.improvement_plan ?? []);
+  byId("plan-section").hidden = !state.explanation?.improvement_plan.length;
+  byId("source").textContent = copy[state.explanation?.source] ?? "";
   byId("reviewer").hidden = !state.ticket;
   byId("request").disabled = state.busy || Boolean(state.ticket);
   byId("replay").disabled = state.busy;
@@ -75,15 +95,53 @@ function render() {
   }
 }
 
-async function load(path, key, method = "GET") {
+function renderList(id, items) {
+  byId(id).replaceChildren(...items.map((text) => {
+    const item = document.createElement("li");
+    item.textContent = text;
+    return item;
+  }));
+}
+
+let explanationRun = 0;
+async function loadExplanation() {
+  const run = ++explanationRun;
+  state.explanation = null;
+  state.explaining = true;
+  render();
+  try {
+    const response = await fetch("/api/loans/explain", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: state.decision.explanation_token, language: state.language }),
+    });
+    if (!response.ok) throw new Error("Explanation failed");
+    const result = await response.json();
+    if (run === explanationRun) state.explanation = result;
+  } catch {
+    if (run === explanationRun) state.status = "failed";
+  } finally {
+    if (run === explanationRun) {
+      state.explaining = false;
+      render();
+    }
+  }
+}
+
+async function load(path, key, method = "GET", data) {
   state.busy = true;
   state.status = "loading";
   render();
   try {
-    const response = await fetch(path, { method });
+    const request = { method };
+    if (data) {
+      request.headers = { "Content-Type": "application/json" };
+      request.body = JSON.stringify(data);
+    }
+    const response = await fetch(path, request);
     if (!response.ok) throw new Error("Request failed");
     state[key] = await response.json();
     state.status = "";
+    if (key === "decision") loadExplanation();
   } catch {
     state.status = "failed";
   } finally {
@@ -94,10 +152,23 @@ async function load(path, key, method = "GET") {
 
 byId("language").addEventListener("click", () => {
   state.language = state.language === "en" ? "ta" : "en";
-  render();
+  if (state.decision) loadExplanation();
+  else render();
 });
 byId("request").addEventListener("click", () => load("/api/demo/grievance", "ticket", "POST"));
 byId("replay").addEventListener("click", () => {
   load(`/api/tickets/${encodeURIComponent(state.ticket.ticket)}/replay`, "replay");
 });
-load("/api/demo", "decision");
+function assess(demo, data) {
+  explanationRun++;
+  Object.assign(state, { demo, decision: null, explanation: null, ticket: null, replay: null });
+  if (demo) load("/api/demo", "decision");
+  else load("/api/loans/assess", "decision", "POST", data);
+}
+byId("application").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const data = Object.fromEntries(Array.from(new FormData(event.currentTarget), ([name, value]) => [name, Number(value)]));
+  assess(false, data);
+});
+byId("restore").addEventListener("click", () => assess(true));
+assess(true);

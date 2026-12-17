@@ -122,8 +122,8 @@ function renderDecision(full, view, appView) {
       <div class="card"><h3>Payload sent to the customer app</h3><pre class="json">${esc(JSON.stringify(appView, null, 2))}</pre></div></div>`;
   }
   const kp = `<div class="kpis">${kpi("Score (log-odds of default)", num(d.score_logodds, 3))}${kpi("Cut-off", num(d.threshold_logodds, 3))}
-    ${kpi("Margin", (d.margin_logodds > 0 ? "+" : "") + num(d.margin_logodds, 3))}${kpi("P(default)", pct(d.prob_default, 1))}
-    ${kpi("Model rows used", Object.values(d.rows_by_step).reduce((x, y) => x + y, 0).toLocaleString())}${kpi("Engine time", (o.seconds ?? 0) + " s")}</div>`;
+    ${kpi("P(default)", pct(d.prob_default, 1))}
+    ${(() => { const n = Object.values(d.rows_by_step).reduce((x, y) => x + y, 0); return kpi("Model rows used", n ? n.toLocaleString() : "0 new (cached)"); })()}${kpi("Engine time", (o.seconds ?? 0) + " s")}</div>`;
   const gv = Object.entries(d.group_values);
   const maxAbs = Math.max(...gv.map(([, v]) => Math.abs(v)), 1e-9);
   const groups = `<div class="card"><h3>Influence by data source (group Shapley, log-odds)</h3><p class="small muted">Against ${esc(d.reference.name)} (${d.reference.n_medoids} weighted medoids of ${d.reference.pool_size}). Sum of positive values Σφ⁺ = ${num(d.sum_positive, 3)}.</p>

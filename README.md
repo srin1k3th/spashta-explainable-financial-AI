@@ -12,7 +12,7 @@ python3.11 -m venv .venv
 PYTHON=.venv/bin/python ./app/run-loans.sh
 ```
 
-Open [the backend test console](http://127.0.0.1:8767). Choose **Score a loan application** to edit the application fields, credit accounts, enquiries and payment records. Add or remove rows, then select **Score application**. The request JSON mirrors the form. **What do you want to test?** also gives access to individual backend actions. **Run loan checks** exercises seven seeded cases. **Inspect** switches between source records, model inputs, reasons, evidence, proposed corrections, scenarios and audit details. The history retains the last 30 requests in the tab. The [applicant preview](http://127.0.0.1:8767/applicant) provides the English and Tamil walkthrough. The Go, bank, and optional LLM operations use the services in the LendingClub section below. On first launch the script generates seeded synthetic data and builds the 12-unit ONNX model. Subsequent launches load the saved model. The live path runs offline once dependencies are installed. For a quick preview without generating data, run `.venv/bin/python -m uvicorn app.loan_demo:app --port 8767` and choose a **Saved response** operation. Saved results are labelled in the UI.
+Open [the backend test console](http://127.0.0.1:8767). Choose **Score a loan application** to edit the application fields, credit accounts, enquiries and payment records. Add or remove rows, then select **Score application**. The request JSON mirrors the form. **Test area** and **Action** also gives access to individual backend actions. **Run loan checks** exercises seven seeded cases. **Inspect** switches between source records, model inputs, reasons, evidence, proposed corrections, scenarios and audit details. The history retains the last 30 requests in the tab. The [applicant preview](http://127.0.0.1:8767/applicant) provides the English and Tamil walkthrough. The Go, bank, and optional LLM operations use the services in the LendingClub section below. On first launch the script generates seeded synthetic data and builds the 12-unit ONNX model. Subsequent launches load the saved model. The live path runs offline once dependencies are installed. For a quick preview without generating data, run `.venv/bin/python -m uvicorn app.loan_demo:app --port 8767` and choose a **Saved response** operation. Saved results are labelled in the UI.
 
 | Try this | What you can inspect |
 |---|---|
@@ -42,6 +42,8 @@ go run ./cmd/mockbank
 # Terminal 2. Set SPASHTA_LLM_URL and SPASHTA_LLM_MODEL for local narration.
 go run ./api -addr 127.0.0.1:8765 -db /tmp/spashta-demo.sqlite
 ```
+
+With the Go API and bank running, change **Simulated bank** in the console to start a training run. The standard and stricter banks apply different cutoffs to the LendingClub risk model. The scorecard uses FICO, debt-to-income and loan-to-income rules. Spashta queries 1,250 distinct synthetic applications, fits logistic regression on 1,000 replies and reports agreement on the other 250. The log shows query counts, training loss, evaluation and activation. The successful bank/model pair stays active for the lifetime of the Go API process. Failed runs preserve the last working pair. **Test an application on this bank** opens the matching assessment.
 
 Open [the LendingClub experiment](http://127.0.0.1:8765/?model=lendingclub). Its deterministic explanation also works without an LLM. The primary research demo above uses model-tested English and Tamil explanations.
 

@@ -29,6 +29,8 @@ func assessmentEndpoints(mux *http.ServeMux, model credit.Model, llm *narrator, 
 	if err != nil {
 		panic(err) // The checked-in artifact is validated by the model tests.
 	}
+	room := newRoom(bank, surrogate)
+	room.endpoints(mux)
 	var key [32]byte
 	rand.Read(key[:])
 
@@ -80,7 +82,8 @@ func assessmentEndpoints(mux *http.ServeMux, model credit.Model, llm *narrator, 
 			http.Error(w, "The simulated bank is offline", http.StatusServiceUnavailable)
 			return
 		}
-		a, err := surrogate.Assess(r.Context(), input, bank.Query)
+		active := room.snapshot()
+		a, err := active.model.Assess(r.Context(), input, active.client.Query)
 		if errors.Is(err, credit.ErrBankUnavailable) {
 			http.Error(w, "The simulated bank did not return a decision", http.StatusBadGateway)
 			return
@@ -89,6 +92,8 @@ func assessmentEndpoints(mux *http.ServeMux, model credit.Model, llm *narrator, 
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
+		a.Bank.Profile = active.profile
+		a.Bank.ModelID = active.id
 		sendAssessment(w, a, &input)
 	}
 	mux.HandleFunc("GET /api/lendingclub/demo", func(w http.ResponseWriter, r *http.Request) {

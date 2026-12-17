@@ -15,7 +15,7 @@ func Handler() (http.Handler, error) {
 		return nil, err
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /v1/decision", func(w http.ResponseWriter, r *http.Request) {
+	decide := func(w http.ResponseWriter, r *http.Request) {
 		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048))
 		dec.DisallowUnknownFields()
 		input := credit.LendingClubApplicant{DTIPercent: math.NaN()}
@@ -26,10 +26,23 @@ func Handler() (http.Handler, error) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		answer := "no\n"
-		if fitted.risk(input.Features()) < fitted.Cutoff {
+		approved := fitted.risk(input.Features()) < fitted.Cutoff
+		switch r.PathValue("profile") {
+		case "", "standard":
+		case "conservative":
+			approved = fitted.risk(input.Features()) < 1500
+		case "scorecard":
+			approved = input.FICO >= 695 && input.DTIPercent <= 32 && float64(input.LoanAmount)/float64(input.AnnualIncome) <= 0.35
+		default:
+			http.Error(w, "unknown bank profile", http.StatusNotFound)
+			return
+		}
+		if approved {
 			answer = "yes\n"
 		}
 		io.WriteString(w, answer)
-	})
+	}
+	mux.HandleFunc("POST /v1/decision", decide)
+	mux.HandleFunc("POST /v1/profiles/{profile}/decision", decide)
 	return mux, nil
 }

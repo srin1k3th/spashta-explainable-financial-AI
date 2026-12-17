@@ -184,6 +184,20 @@
       font-size: 12px;
       margin: 3px;
     }
+    #training {
+      margin-bottom: 16px;
+    }
+    #terminal {
+      background: #10261e;
+      color: #dcefe4;
+      min-height: 5em;
+      max-height: 19em;
+    }
+    #trainStatus {
+      font:
+        13px ui-monospace,
+        monospace;
+    }
   </style>
   <header>
     <strong>Spashta</strong><a href="/applicant">Applicant preview</a
@@ -191,10 +205,36 @@
   </header>
   <main>
     <h1>Loan test console</h1>
+    <section id="training">
+      <h2>Train Spashta on a simulated bank</h2>
+      <p>
+        Choose a black box. Spashta sends it test applications, learns from its
+        yes/no replies, then checks its predictions on unseen applications.
+        Restarting the Go API restores the bundled model.
+      </p>
+      <div class="row">
+        <label for="bankProfile">Simulated bank</label
+        ><select id="bankProfile" disabled>
+          <option value="standard">Standard LendingClub policy</option>
+          <option value="conservative">Stricter LendingClub policy</option>
+          <option value="scorecard">Rule-based credit scorecard</option>
+        </select>
+        <button id="retrain" disabled>Retrain selected model</button
+        ><button id="testTrained" disabled>
+          Test an application on this bank
+        </button>
+      </div>
+      <p id="trainStatus" role="status">Connecting to training service…</p>
+      <pre id="terminal" aria-label="Live model training log">
+Waiting for training status…</pre
+      >
+    </section>
     <div id="layout">
       <section>
         <h2>Request</h2>
-        <label for="op">What do you want to test?</label
+        <label for="area">Test area</label
+        ><select id="area"></select>
+        <label for="op">Action</label
         ><select id="op"></select>
         <p id="hint"></p>
         <div class="row" id="presets">
@@ -401,7 +441,52 @@
     function option(select, value, text) {
       select.add(new Option(text, value));
     }
-    actions.forEach((a) => option($("op"), a.id, a.label));
+    const areas = {
+      "Loan application": ["application", "review"],
+      "Simulated bank and explanation": [
+        "surrogate",
+        "bank",
+        "bank-demo",
+        "explain",
+      ],
+      "Reference data and model checks": [
+        "schema",
+        "fixture-meena",
+        "fixture-farida",
+        "saved-meena",
+        "saved-farida",
+        "eval",
+        "replay",
+      ],
+      "Credit and correction tickets": [
+        "credit",
+        "credit-demo",
+        "ticket",
+        "ticket-replay",
+        "explain",
+      ],
+    };
+    for (const name of Object.keys(areas)) option($("area"), name, name);
+    function fillActions() {
+      $("op").replaceChildren();
+      for (const id of areas[$("area").value]) {
+        const a = actions.find((x) => x.id === id);
+        option($("op"), a.id, a.label);
+      }
+    }
+    fillActions();
+    $("area").onchange = () => {
+      fillActions();
+      reset();
+    };
+    $("testTrained").onclick = () => {
+      $("area").value = "Simulated bank and explanation";
+      fillActions();
+      $("op").value = "surrogate";
+      reset();
+      $("layout").scrollIntoView({ behavior: "smooth" });
+    };
+
     Object.keys(cases).forEach((k) => option($("preset"), k, k));
     let version = 0;
     async function reset() {
@@ -473,8 +558,9 @@
     $("op").onchange = $("preset").onchange = $("reset").onclick = reset;
     function state(on) {
       busy = on;
-      for (const k of ["run", "suite", "op", "reset", "preset"])
+      for (const k of ["run", "suite", "area", "op", "reset", "preset"])
         $(k).disabled = on;
+      $("testTrained").disabled = busy || !trainingReady;
     }
     async function request(a, body) {
       let path = a.path;
@@ -690,6 +776,78 @@
       });
       state(false);
     };
+    let trainingReady = false,
+      trainTimer,
+      trainingGeneration = 0;
+    async function trainingRequest(endpoint, payload = {}) {
+      const res = await fetch("/api/console/service/" + endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const message = await res.text();
+        throw Error("HTTP " + res.status + " · " + message);
+      }
+      return res.json();
+    }
+    function showTraining(info) {
+      const running = info.state === "training";
+      $("bankProfile").value = running ? info.target : info.active;
+      $("bankProfile").disabled = running;
+      $("retrain").disabled = running;
+      trainingReady = !running;
+      $("testTrained").disabled = busy || !trainingReady;
+      $("trainStatus").textContent =
+        (running
+          ? "Training " + info.target
+          : info.state === "failed"
+            ? "Training failed"
+            : "Ready") +
+        " · Active model " +
+        info.version;
+      $("terminal").textContent = info.lines.join("\n");
+      $("terminal").scrollTop = $("terminal").scrollHeight;
+    }
+    async function refreshTraining(generation) {
+      try {
+        const info = await trainingRequest("training-status");
+        if (generation !== trainingGeneration) return;
+        showTraining(info);
+        trainTimer = setTimeout(
+          () => refreshTraining(generation),
+          info.state === "training" ? 100 : 3000,
+        );
+      } catch (err) {
+        if (generation !== trainingGeneration) return;
+        $("trainStatus").textContent =
+          "Training service unavailable. Start the Go API and simulated bank.";
+        $("terminal").textContent = err.message;
+        trainingReady = false;
+        $("testTrained").disabled = true;
+        $("bankProfile").disabled = $("retrain").disabled = true;
+        trainTimer = setTimeout(() => refreshTraining(generation), 3000);
+      }
+    }
+    async function startTraining() {
+      clearTimeout(trainTimer);
+      const generation = ++trainingGeneration;
+      const profile = $("bankProfile").value;
+      trainingReady = false;
+      $("testTrained").disabled = true;
+      $("bankProfile").disabled = $("retrain").disabled = true;
+      try {
+        const info = await trainingRequest("train", { profile });
+        showTraining(info);
+        token = "";
+      } catch (err) {
+        $("trainStatus").textContent = "Could not start training";
+        $("terminal").textContent = err.message;
+      }
+      trainTimer = setTimeout(() => refreshTraining(generation), 100);
+    }
+    $("bankProfile").onchange = $("retrain").onclick = startTraining;
+    refreshTraining(trainingGeneration);
     reset();
   </script>
 </html>

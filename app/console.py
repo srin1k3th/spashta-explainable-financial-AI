@@ -133,6 +133,9 @@ def evaluation():
 
 # Paths are selected by the server. Browser input never selects a host or URL.
 GO = {
+    "bank": ("POST", "/api/active-bank/decision"),
+    "train": ("POST", "/api/training"),
+    "training-status": ("GET", "/api/training"),
     "credit": ("POST", "/api/loans/assess"),
     "credit-demo": ("GET", "/api/demo"),
     "surrogate": ("POST", "/api/lendingclub/assess"),
@@ -145,10 +148,7 @@ GO = {
 
 @router.post("/api/console/service/{action}")
 def service(action: str, payload: dict):
-    if action == "bank":
-        method, path = "POST", "/v1/decision"
-        base = os.getenv("SPASHTA_BANK_URL", "http://127.0.0.1:8766")
-    elif action in GO:
+    if action in GO:
         method, path = GO[action]
         base = os.getenv("SPASHTA_GO_URL", "http://127.0.0.1:8765")
         if action == "ticket-replay":

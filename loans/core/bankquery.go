@@ -32,6 +32,14 @@ func NewBankClient(baseURL string) *BankClient {
 	}}
 }
 
+// Profile selects a separately addressable bank policy without mutating in-flight queries.
+func (b *BankClient) Profile(name string) *BankClient {
+	if name == "standard" {
+		return b
+	}
+	return &BankClient{endpoint: strings.TrimSuffix(b.endpoint, "/v1/decision") + "/v1/profiles/" + name + "/decision", client: b.client}
+}
+
 func (b *BankClient) Query(ctx context.Context, input LendingClubApplicant) (string, error) {
 	body, err := json.Marshal(input)
 	if err != nil {
@@ -86,6 +94,8 @@ func EmbeddedSurrogate() (Surrogate, error) {
 }
 
 type BankTrace struct {
+	Profile        string       `json:"bank_profile,omitempty"`
+	ModelID        string       `json:"surrogate_version,omitempty"`
 	BaselineReply  string       `json:"bank_reply"`
 	LearnedReply   string       `json:"surrogate_prediction"`
 	TrainRows      int          `json:"surrogate_training_queries"`

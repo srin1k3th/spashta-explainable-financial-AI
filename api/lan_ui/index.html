@@ -20,7 +20,15 @@
     <button id="language" class="secondary" type="button" lang="ta" hidden>தமிழ்</button>
   </header>
   <main>
-    <header class="intro"><div><div class="eyebrow" id="role-context"></div><h1 id="title"></h1></div><div id="toolbar"></div></header>
+    <header class="intro">
+      <div class="intro-identity">
+        <span id="profile-avatar" aria-hidden="true" hidden></span>
+        <div class="eyebrow" id="role-context"></div>
+        <h1 id="title"></h1>
+      </div>
+      <div id="profile-selector" hidden></div>
+      <div id="toolbar"></div>
+    </header>
     <section id="sign-in" class="panel login" hidden>
       <h2 id="sign-in-title">Sign in</h2>
       <div id="login-content"></div>

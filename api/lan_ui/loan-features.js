@@ -35,6 +35,8 @@ const dateTime = (value) => new Date(typeof value === "number" ? value * 1000 : 
 let selectedProduct = "personal";
 let quoteController;
 let quoteTimer;
+const applicantProfiles = { meena: "Meena", arjun: "Arjun", farida: "Farida" };
+const applicantName = fixture => Object.hasOwn(applicantProfiles, fixture) ? applicantProfiles[fixture] : "";
 let draftFixture = "meena";
 let lastActivity = 0;
 let statusInfo;
@@ -95,18 +97,17 @@ function readInputs(target) {
 function formSelection() {
   const select = el("select");
   select.name = "fixture";
-  select.append(...["meena", "arjun", "farida"].map(key => option(key, key[0].toUpperCase() + key.slice(1))));
-  select.onchange = async () => {
-    select.disabled = true;
-    try {
-      const data = await api("applicant/form?fixture=" + select.value);
-      fillForm(data.example, undefined, select.value);
-    } catch (error) {
-      select.value = draftFixture;
-      setNotice(error.message);
-    } finally {
-      select.disabled = Boolean(form.dataset.case);
-    }
+  select.setAttribute("form", "customer-loan-form");
+  select.append(...Object.entries(applicantProfiles).map(([key, name]) => option(key, name)));
+  select.onchange = () => {
+    const fixture = select.value;
+    select.dataset.loading = "true";
+    updateSubmit();
+    perform(async () => {
+      try { await loadApplicantProfile(fixture); }
+      catch (error) { select.value = draftFixture; throw error; }
+      finally { delete select.dataset.loading; }
+    }, select).then(updateSubmit);
   };
   const purpose = el("select");
   purpose.name = "purpose";
@@ -222,12 +223,17 @@ function confirmCode(body, challenge, id, label, send) {
 }
 
 async function reviewSubmission() {
-  const inputs = readInputs(form);
   const caseId = form.dataset.case || null;
-  const revision = caseId ? Number(form.dataset.revision) : null;
-  const offer = selectedProduct;
-  const loanQuote = await api("applicant/quote?product=" + offer,
-    { amount: inputs.loan_amount, months: inputs.loan_tenure_months });
+  const id = requestId();
+  const draft = {
+    inputs: readInputs(form), request_id: id, case_id: caseId,
+    revision: caseId ? Number(form.dataset.revision) : null,
+    purpose: form.elements.purpose.value, fixture: draftFixture, offer: selectedProduct,
+    gold_value: Number(form.elements.gold_value.value),
+    willing_to_pledge: form.elements.willing_to_pledge.checked,
+  };
+  const loanQuote = await api("applicant/quote?product=" + draft.offer,
+    { amount: draft.inputs.loan_amount, months: draft.inputs.loan_tenure_months });
   const consents = {};
   const consentCopy = {
     bureau: "Use my credit record to review my loan.",
@@ -247,14 +253,11 @@ async function reviewSubmission() {
     el("p", t("Tick the first three boxes to continue. The last box is optional.")),
     ...list);
   const consentForm = wrap("form", "stack", permissions, submit);
-  const { dialog, body } = loanDialog("Check your loan details",
+  const identity = wrap("dl", "review-applicant", termPair("Applicant", applicantName(draft.fixture)));
+  const { dialog, body } = loanDialog("Check your loan details", identity,
     el("p", t(products[loanQuote.product]) + " · " + inr(loanQuote.amount_inr) + " · " + loanQuote.months + " " + t("months")),
     reviewTerms(loanQuote), consentForm);
   dialog.classList.add("loan-review");
-  const id = requestId();
-  const draft = { inputs, request_id: id, case_id: caseId, revision, purpose: form.elements.purpose.value,
-    fixture: draftFixture, offer, gold_value: Number(form.elements.gold_value.value),
-    willing_to_pledge: form.elements.willing_to_pledge.checked };
   consentForm.onsubmit = event => {
     event.preventDefault();
     perform(async () => {
@@ -273,6 +276,7 @@ async function reviewSubmission() {
         customerSection("applications", true);
         setNotice("Application sent. You can check the bank’s reply here.");
       });
+      body.prepend(identity);
     }, submit);
   };
 }
@@ -419,7 +423,7 @@ function consultationList(items, staff) {
 
 function bankerQueue(c) {
   const search = el("input");
-  Object.assign(search, { type: "search", value: bankerSearch, placeholder: "Reference or application ID" });
+  Object.assign(search, { type: "search", value: bankerSearch, placeholder: "Name, reference or application ID" });
   const filter = el("select");
   filter.append(...[
     ["", "All applications"], ["pending", "Ready for decision"], ["scoring", "Queued or scoring"],
@@ -438,12 +442,15 @@ function bankerQueue(c) {
       const dispute = ["open", "documents_requested"].includes(item.dispute?.outcome);
       const withdrawn = Object.values(item.online?.consents || {}).some(x => x.withdrawn);
       const matched = bankerFilter === "dispute" ? dispute : bankerFilter === "withdrawn" ? withdrawn : status === bankerFilter;
-      return (!bankerFilter || matched) && `${item.reference} ${item.id}`.toLowerCase().includes(query);
+      const name = applicantName(item.online?.fixture);
+      return (!bankerFilter || matched) && `${name} ${item.reference} ${item.id}`.toLowerCase().includes(query);
     });
     result.sort((a, b) => bankerQueuePriority(a) - bankerQueuePriority(b) || b.updated_at - a.updated_at);
     list.replaceChildren(...result.map(item => {
       const control = button("", () => openCase(item), true);
-      control.append(wrap("span", "banker-queue-reference", el("span", item.reference, "mono"),
+      const name = applicantName(item.online?.fixture);
+      control.append(wrap("span", "banker-queue-reference",
+        ...(name ? [el("strong", name)] : []), el("span", item.reference, "mono"),
         el("span", inr(item.inputs.loan_amount) + " · " + item.inputs.loan_tenure_months + " mo")),
       bankerCaseBadge(item));
       control.classList.add("queue-item", "banker-queue-item");

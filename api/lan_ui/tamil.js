@@ -265,7 +265,7 @@ Object.assign(tamil, {
 });
 
 Object.assign(tamil, {
-  "Your loan": "உங்கள் கடன்", "Customer app": "வாடிக்கையாளர் செயலி", "Customer menu": "வாடிக்கையாளர் பட்டியல்",
+  "Applicant profile": "விண்ணப்பதாரர் சுயவிவரம்", "Customer app": "வாடிக்கையாளர் செயலி", "Customer menu": "வாடிக்கையாளர் பட்டியல்",
   Apply: "விண்ணப்பிக்கவும்", "My applications": "என் விண்ணப்பங்கள்", "Help & payments": "உதவியும் பணப்பரிமாற்றங்களும்",
   "Apply for a loan": "கடனுக்கு விண்ணப்பிக்கவும்", "Update your application": "உங்கள் விண்ணப்பத்தை மாற்றுங்கள்",
   "How much do you need? (₹)": "உங்களுக்கு எவ்வளவு தேவை? (₹)",
@@ -275,6 +275,7 @@ Object.assign(tamil, {
   "What is the loan for?": "கடன் எதற்காக?",
   "Salary slip": "சம்பளச் சீட்டு", "Income tax return": "வருமான வரிக் கணக்கு",
   "Bank statement": "வங்கிக் கணக்கறிக்கை", "My own estimate": "என் சொந்த மதிப்பீடு",
+  "Applicant": "விண்ணப்பதாரர்",
   "Demo profile": "மாதிரி விவரங்கள்", "Other application details": "மற்ற விண்ணப்ப விவரங்கள்",
   "Reset to demo details": "மாதிரி விவரங்களை மீண்டும் ஏற்றுக",
   "Enter the amount you need and see what you could pay each month.": "தேவையான தொகையை உள்ளிட்டு மாதத் தவணை எவ்வளவு எனப் பாருங்கள்.",

@@ -115,6 +115,8 @@ const tamil = {
   "Bank": "வங்கி",
   "Dispute accepted": "மறுபரிசீலனை கோரிக்கை ஏற்கப்பட்டது",
   "Dispute dismissed": "மறுபரிசீலனை கோரிக்கை நிராகரிக்கப்பட்டது",
+  "No messages in this conversation.": "இந்த உரையாடலில் செய்திகள் இல்லை.",
+  "You can reply to the bank below.": "கீழே வங்கிக்குப் பதிலளிக்கலாம்.",
 };
 
 Object.assign(tamil, {

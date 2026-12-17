@@ -125,7 +125,7 @@ function grievances() {
     revisions.map(({ item, revision, current }) => [
       item.reference, String(revision.revision), current ? tag(revision.dispute.outcome) :
         el("span", statusNames[revision.dispute.outcome] || revision.dispute.outcome, "tag"),
-      revision.dispute.note,
+      revision.dispute.note || "—",
       button("Open decision", () => openCase(item), true),
     ])));
 }

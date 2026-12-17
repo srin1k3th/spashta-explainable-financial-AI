@@ -138,7 +138,11 @@ function customerSection(page, moveFocus = false) {
 
 function customerStatus(c) {
   if (c.online?.acceptance) return ["You accepted the loan", "You’ll find your loan terms below.", "approved"];
-  if (c.dispute?.outcome === "documents_requested") return ["More information needed", "Read the bank’s message and reply below.", "pending"];
+  if (c.dispute?.outcome === "documents_requested") {
+    const replyHint = c.dispute.history?.length || c.dispute.review_note ?
+      "Read the bank’s message and reply below." : "You can reply to the bank below.";
+    return ["More information needed", replyHint, "pending"];
+  }
   if (c.dispute?.outcome === "open") return ["The bank is checking your request", "The bank will post its reply here.", "pending"];
   if (c.decision === "approved") return ["Loan approved", "Read the loan terms. You can accept the offer when you’re ready.", "approved"];
   if (c.decision === "rejected") return ["Loan declined", "You can check the reason or ask the bank to review it.", "rejected"];

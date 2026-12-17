@@ -1,13 +1,16 @@
 // Router, top bar, landing page and the stage view. Hash routes:
 //   #/                      landing
-//   #/c?filter=&q=          customer picker          #/c/:aid               C1 home
+//   #/c                     sign-in, then own home   #/c/:aid               C1 home (own record only)
+//   #/c/:aid/apply          online loan application
 //   #/c/:aid/loan           C2 decision
 //   #/c/:aid/act?tab=       C4 what can I do         #/c/:aid/draft         C5 correction draft
 //   #/c/:aid/offers         C6 offers                #/c/:aid/payment       C7 held payment
-//   #/b  #/b/work[/:aid|new]  #/b/tickets[/:tid]  #/b/record  #/b/report  #/b/models  #/b/audit  #/b/fraud
+//   #/b  #/b/work[/:aid|new]  #/b/tickets[/:tid]  #/b/apps  #/b/record  #/b/report  #/b/models  #/b/audit
+//   #/b/fraud  #/b/security (auditor)          Both apps need sign-in (js/auth.js); roles come from the server.
 //   #/stage[/:aid]          customer app and bank console side by side, live
 // Append ?embed=1 to hide the top bar (used inside the stage view's frames).
-import { state, t, loadCopy, setLang, icon, esc, api } from "./core.js";
+import { state, t, loadCopy, setLang, icon, esc, api, whoami, signOut, ago } from "./core.js";
+import { login } from "./auth.js";
 import * as C from "./customer.js";
 import * as B from "./bank.js";
 
@@ -23,6 +26,7 @@ function parse() {
 
 function topbar(area) {
   if (state.embed) return "";
+  const me = area === "b" ? state.me.bank : area === "c" ? state.me.customer : null;
   return `<header class="top"><div class="in">
     <a class="brand" href="#/"><span class="disc">S</span><span class="name">${esc(t("app.name"))}</span></a>
     <nav>
@@ -31,6 +35,8 @@ function topbar(area) {
       <a href="#/stage" class="${area === "stage" ? "on" : ""}">${icon("split")} <span class="lbl">${esc(t("nav.stage"))}</span></a>
     </nav>
     <span class="grow"></span>
+    ${me ? `<span class="who small"><span class="t">${esc(me.name)}</span>${me.last_sign_in ? ` · ${esc(t("auth.last", { when: ago(me.last_sign_in) }))}` : ""}</span>
+      <button class="btn sm ghost" id="signout">${esc(t("auth.signout"))}</button>` : ""}
     <span class="chip warn">${esc(t("chip.synthetic"))}</span>
     <div class="seg" role="group" aria-label="Language"><button data-tl="en" class="${state.lang === "en" ? "on" : ""}">EN</button><button data-tl="ta" class="${state.lang === "ta" ? "on" : ""}">தமிழ்</button></div>
     <div class="seg" role="group" aria-label="${esc(t("a11y.title"))}">
@@ -40,30 +46,43 @@ function topbar(area) {
   </div></header>`;
 }
 
+let signedOutNote = "";
+window.addEventListener("sp-signed-out", () => { signedOutNote = t("auth.signedout"); route(); });
+
+async function gate(view, app) {
+  if (state.me[app] || await whoami(app)) return state.me[app];
+  const note = signedOutNote; signedOutNote = "";
+  await login(view, { app, note, onDone: () => route() });
+  return null;
+}
+
 async function route() {
   if (cleanup) { try { cleanup(); } catch { /* ignore */ } cleanup = null; }
   const { parts, params } = parse();
   const area = parts[0] || "";
+  const appName = area === "b" ? "bank" : area === "c" ? "customer" : null;
+  if (appName && !state.me[appName]) await whoami(appName);
   document.body.classList.toggle("embed", state.embed);
   app.innerHTML = topbar(area) + `<div id="view"></div>`;
   const view = document.getElementById("view");
-  app.querySelectorAll("[data-tl]").forEach((b) => b.addEventListener("click", () => { setLang(b.dataset.tl); route(); }));
-  app.querySelectorAll("[data-a11y]").forEach((b) => b.addEventListener("click", () => {
-    document.body.classList.toggle(b.dataset.a11y);
-    localStorage.setItem("sp.a11y", [...document.body.classList].filter((c) => c === "lg" || c === "hc").join(" "));
-    route();
-  }));
+  rebindTop();
   let r;
   if (area === "c") {
+    const me = await gate(view, "customer");
+    if (!me) return;
     const aid = parts[1];
-    if (!aid) r = C.picker(view, params);
-    else if (!parts[2]) r = C.home(view, { aid });
+    if (!aid || aid !== me.user_id) { location.replace(`#/c/${me.user_id}${parts[2] ? "/" + parts.slice(2).join("/") : ""}`); return; }
+    if (!parts[2]) r = C.home(view, { aid });
+    else if (parts[2] === "apply") r = C.apply(view, { aid });
     else if (parts[2] === "loan") r = C.loan(view, { aid });
     else if (parts[2] === "act") r = C.act(view, { aid, tab: params.tab });
     else if (parts[2] === "draft") r = C.draft(view, { aid });
     else if (parts[2] === "offers") r = C.offers(view, { aid });
     else if (parts[2] === "payment") r = C.payment(view, { aid });
   } else if (area === "b") {
+    const me = await gate(view, "bank");
+    if (!me) return;
+    state.role = me.role;
     const s = parts[1] || "";
     if (s === "") r = B.overview(view);
     else if (s === "work") r = B.workbench(view, { aid: parts[2] });
@@ -73,13 +92,31 @@ async function route() {
     else if (s === "models") r = B.models(view);
     else if (s === "audit") r = B.audit(view);
     else if (s === "fraud") r = B.fraud(view);
+    else if (s === "apps") r = B.applications(view);
+    else if (s === "security") r = B.security(view);
   } else if (area === "stage") {
-    r = stage(view, parts[1]);
+    r = stage(view);
   } else {
     landing(view);
   }
   const res = await r;
   if (typeof res === "function") cleanup = res;
+}
+
+function rebindTop() {
+  app.querySelectorAll("[data-tl]").forEach((b) => b.addEventListener("click", () => { setLang(b.dataset.tl); route(); }));
+  app.querySelectorAll("[data-a11y]").forEach((b) => b.addEventListener("click", () => {
+    document.body.classList.toggle(b.dataset.a11y);
+    localStorage.setItem("sp.a11y", [...document.body.classList].filter((c) => c === "lg" || c === "hc").join(" "));
+    route();
+  }));
+  const so = app.querySelector("#signout");
+  if (so) so.addEventListener("click", async () => {
+    const bank = location.hash.startsWith("#/b");
+    await signOut(bank ? "bank" : "customer");
+    const target = bank ? "#/b" : "#/c";
+    if (location.hash === target) route(); else location.hash = target;
+  });
 }
 
 function landing(view) {
@@ -95,17 +132,10 @@ function landing(view) {
   </div>`;
 }
 
-async function stage(view, aid) {
-  if (!aid) {
-    try {
-      const d = await api("/api/applicants?filter=denied_flagged&limit=1");
-      aid = d.items[0]?.applicant_id;
-    } catch { /* ignore */ }
-  }
+async function stage(view) {
   view.innerHTML = `<div class="stage">
-    <div class="pane"><h3>${icon("user")} ${esc(t("nav.customer"))} · <span class="mono">${esc(aid || "")}</span>
-      <a class="small" href="#/c?filter=denied_flagged" style="margin-left:auto">change</a></h3>
-      <iframe title="Customer app" src="/?embed=1#/c/${aid}/loan"></iframe></div>
+    <div class="pane"><h3>${icon("user")} ${esc(t("nav.customer"))}</h3>
+      <iframe title="Customer app" src="/?embed=1#/c"></iframe></div>
     <div class="pane bank"><h3>${icon("bank")} ${esc(t("nav.bank"))}</h3>
       <iframe title="Bank console" src="/?embed=1#/b/tickets"></iframe></div>
   </div>`;

@@ -5,11 +5,15 @@ export const state = {
   role: localStorage.getItem("sp.role") || "officer",
   embed: new URLSearchParams(location.search).has("embed") || location.hash.includes("embed=1"),
   copy: { en: {}, ta: {} },
+  me: { customer: null, bank: null }, // signed-in session per app (from /api/auth/me)
 };
+
+// Which app this page is: the bank console under #/b, otherwise the customer app.
+export const currentApp = () => (location.hash.startsWith("#/b") ? "bank" : "customer");
 
 // ---------------------------------------------------------------- copy (EN / TA)
 export async function loadCopy() {
-  for (const f of ["common", "loans"]) {
+  for (const f of ["common", "loans", "apply"]) {
     const j = await (await fetch(`/copy/${f}.json`)).json();
     Object.assign(state.copy.en, j.en);
     Object.assign(state.copy.ta, j.ta);
@@ -27,9 +31,14 @@ export function setLang(l) {
 }
 
 // ---------------------------------------------------------------- API
-export async function api(path, body, method) {
-  const opt = body !== undefined ? { method: method || "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { method: method || "GET" };
+export async function api(path, body, method, app) {
+  const headers = { "X-Spashta-App": app || currentApp() };
+  const opt = body !== undefined ? { method: method || "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify(body) } : { method: method || "GET", headers };
   const r = await fetch(path, opt);
+  if (r.status === 401 && !path.startsWith("/api/auth/")) {
+    state.me[app || currentApp()] = null;
+    window.dispatchEvent(new CustomEvent("sp-signed-out", { detail: app || currentApp() }));
+  }
   let data = null;
   try { data = await r.json(); } catch { /* non-JSON */ }
   if (!r.ok) {
@@ -112,6 +121,7 @@ let evSeq = null;
 const evSubs = new Set();
 export function onEvents(fn) { evSubs.add(fn); return () => evSubs.delete(fn); }
 async function pollEvents() {
+  if (!state.me[currentApp()]) { setTimeout(pollEvents, 1500); return; }
   try {
     if (evSeq === null) {
       const all = await api("/api/events?since=0");
@@ -127,3 +137,38 @@ async function pollEvents() {
   setTimeout(pollEvents, 1500);
 }
 pollEvents();
+
+// ---------------------------------------------------------------- session and idle sign-out
+export async function whoami(app) {
+  try { state.me[app] = await api("/api/auth/me", undefined, "GET", app); }
+  catch { state.me[app] = null; }
+  return state.me[app];
+}
+export async function signOut(app) {
+  try { await api("/api/auth/logout", {}, "POST", app); } catch { /* already out */ }
+  state.me[app] = null;
+}
+// Client-side idle timer mirrors the server's: warn one minute before, then sign out.
+let lastActive = Date.now();
+["click", "keydown", "touchstart"].forEach((ev) => document.addEventListener(ev, () => { lastActive = Date.now(); }, { passive: true }));
+setInterval(async () => {
+  const app = currentApp();
+  const me = state.me[app];
+  if (!me) return;
+  const idle = (Date.now() - lastActive) / 1000;
+  let bar = document.getElementById("idlebar");
+  if (idle > me.idle_seconds) {
+    if (bar) bar.remove();
+    await signOut(app);
+    window.dispatchEvent(new CustomEvent("sp-signed-out", { detail: app, reason: "idle" }));
+  } else if (idle > me.idle_seconds - 60) {
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "idlebar";
+      bar.className = "idlebar";
+      bar.innerHTML = `<span>${esc(t("auth.idle.warn"))}</span> <button class="btn sm">${esc(t("auth.idle.stay"))}</button>`;
+      bar.querySelector("button").onclick = async () => { lastActive = Date.now(); await whoami(app); bar.remove(); };
+      document.body.appendChild(bar);
+    }
+  } else if (bar) bar.remove();
+}, 5000);

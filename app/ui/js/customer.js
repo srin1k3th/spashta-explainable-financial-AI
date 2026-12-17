@@ -1,6 +1,6 @@
 // Customer app (phone column): picker, C1 home, C2 loan decision,
 // C4 what can I do, C5 correction draft, C6 offers, C7 held payment. Spec: docs/APP-SPEC.md §2.
-import { state, t, api, inr, pct, esc, icon, on, toast, loading, errorBox, onEvents, valueLabel, reasonText, setLang } from "./core.js";
+import { state, t, api, inr, pct, esc, icon, on, toast, loading, errorBox, onEvents, valueLabel, reasonText, setLang, ago } from "./core.js";
 
 // ---------------------------------------------------------------- phone chrome
 function phone(title, back, body) {
@@ -30,42 +30,10 @@ async function loanView(aid, fresh = false) {
 }
 export function invalidate(aid) { loanCache.delete(aid); }
 
-// ---------------------------------------------------------------- picker
-export async function picker(el, params) {
-  const filter = params.filter || "denied_flagged";
-  const render = async () => {
-    el.innerHTML = phone(t("picker.title"), "#/", loading());
-    bindLang(el, render);
-    try {
-      const q = params.q || "";
-      const d = await api(`/api/applicants?filter=${filter}&q=${encodeURIComponent(q)}&limit=25`);
-      const filters = ["denied_flagged", "denied", "approved", "custom", "all"];
-      document.getElementById("ph").innerHTML = `
-        <p class="muted">${esc(t("picker.body"))}</p>
-        <div class="row wrap">${filters.map((f) => `<a class="chip ${f === filter ? "navy" : ""}" href="#/c?filter=${f}">${esc(t("picker.filter." + f))}</a>`).join("")}</div>
-        <form id="sf" class="row"><input type="text" name="q" value="${esc(q)}" placeholder="${esc(t("common.search"))}" aria-label="${esc(t("common.search"))}"><button class="btn sm" aria-label="search">${icon("search")}</button></form>
-        <p class="small muted">${esc(t("picker.count", { n: d.total }))}</p>
-        <div class="stack">${d.items.map((a) => `
-          <a class="action" href="#/c/${a.applicant_id}">
-            <span class="disc">${esc(a.name[0])}</span>
-            <span class="grow"><span class="t">${esc(a.name)}</span> <span class="small muted mono">${a.applicant_id}</span><br>
-              <span class="s">${esc(t("occupation." + a.occupation))} · ${inr(a.amount)} · ${a.months} ${esc(t("common.months"))}</span></span>
-            ${a.denied === true ? `<span class="chip red">${esc(t("home.card.loan.denied"))}</span>` : a.denied === false ? `<span class="chip navy">${esc(t("home.card.loan.approved"))}</span>` : ""}
-          </a>`).join("") || `<p class="muted">–</p>`}</div>
-        <a class="btn ghost block" href="#/b/work/new">${icon("plus")} ${esc(t("picker.new"))}</a>`;
-      document.getElementById("sf").addEventListener("submit", (e) => {
-        e.preventDefault();
-        location.hash = `#/c?filter=${filter}&q=${encodeURIComponent(new FormData(e.target).get("q"))}`;
-      });
-    } catch (e) { document.getElementById("ph").innerHTML = errorBox(e); }
-  };
-  render();
-}
-
 // ---------------------------------------------------------------- C1 home
 export async function home(el, { aid }) {
   const render = async () => {
-    el.innerHTML = phone(t("app.name"), "#/c", loading());
+    el.innerHTML = phone(t("app.name"), null, loading());
     bindLang(el, render);
     try {
       const h = await api(`/api/customers/${aid}/home`);
@@ -78,6 +46,9 @@ export async function home(el, { aid }) {
         if (c.kind === "offers") return `<a class="action" href="#/c/${aid}/offers"><span class="disc">${icon("tag")}</span>
           <span class="grow"><span class="t">${esc(t("home.card.offers"))}</span><br><span class="s">${esc(t("home.card.offers.body", { n: c.n_eligible }))}</span>
           ${c.steering_flag ? `<br><span class="chip warn">${esc(t("home.card.offers.flag"))}</span>` : ""}</span><span class="chev">${icon("chevron")}</span></a>`;
+        if (c.kind === "applications") return c.items.length ? `<div class="card tight"><b>${esc(t("apply.mine"))}</b>${c.items.map((x) => `
+          <a class="row spread" href="#/c/${aid}/apply?ref=${encodeURIComponent(x.ref)}" style="margin-top:.4rem"><span class="mono small">${esc(x.ref)}</span>
+          <span class="chip ${x.status === "accepted" ? "navy" : x.outcome === "denied" ? "red" : "outline"}">${esc(t("apply.status." + (x.status === "decided" ? x.outcome : x.status)))}</span></a>`).join("")}</div>` : "";
         if (c.kind === "payment") return `<a class="action" href="#/c/${aid}/payment"><span class="disc warn">${icon("shield")}</span>
           <span class="grow"><span class="t">${esc(t("home.card.payment"))} · ${inr(c.amount)}</span><br><span class="s">${esc(t("home.card.payment.held"))}</span></span><span class="chev">${icon("chevron")}</span></a>`;
         return "";
@@ -87,13 +58,27 @@ export async function home(el, { aid }) {
       document.getElementById("ph").innerHTML = `
         <div class="row"><span class="disc">${esc(h.name[0])}</span><div class="grow"><h2>${esc(t("home.hello", { name: h.name }))}</h2><span class="muted">${esc(t("home.sub"))}</span></div></div>
         ${synthChip()}
+        <a class="action" href="#/c/${aid}/apply"><span class="disc">${icon("plus")}</span><span class="grow"><span class="t">${esc(t("apply.cta"))}</span><br>
+          <span class="s">${esc(t("apply.cta.sub"))}</span></span><span class="chev">${icon("chevron")}</span></a>
         <div class="stack">${cards}</div>${tickets}
+        ${secCard()}
         ${!h.cards.some((c) => c.kind === "payment") ? `<a class="action" href="#/c/${aid}/payment"><span class="disc grey">${icon("shield")}</span><span class="grow"><span class="t">${esc(t("home.card.payment"))}</span></span><span class="chev">${icon("chevron")}</span></a>` : ""}`;
     } catch (e) { document.getElementById("ph").innerHTML = errorBox(e); }
   };
   render();
   const off = onEvents((ev) => { if (ev.body.applicant_id === aid && ev.kind.startsWith("ticket")) { invalidate(aid); render(); } });
   return off;
+}
+
+function secCard() {
+  const me = state.me.customer;
+  if (!me) return "";
+  const hist = (me.history || []).slice(0, 4);
+  return `<details class="card tight"><summary>${icon("lock")} ${esc(t("sec.title"))}</summary>
+    <dl class="kv small" style="margin-top:.5rem"><dt>${esc(t("sec.mobile"))}</dt><dd class="mono">${esc(me.mobile || "")}</dd>
+      <dt>${esc(t("sec.last"))}</dt><dd>${me.last_sign_in ? esc(new Date(me.last_sign_in * 1000).toLocaleString(state.lang === "ta" ? "ta-IN" : "en-IN")) : esc(t("sec.first"))}</dd></dl>
+    <ul class="small plain">${hist.map((h) => `<li>${h.ok ? icon("check") : icon("x")} ${esc(t("sec.event." + h.step))} · ${esc(ago(h.ts))}</li>`).join("")}</ul>
+    <p class="small muted">${esc(t("sec.notyou"))}</p></details>`;
 }
 
 // ---------------------------------------------------------------- C2 loan decision
@@ -351,4 +336,176 @@ export async function payment(el, { aid }) {
     }
   };
   render();
+}
+
+// ---------------------------------------------------------------- C8 online loan application
+// Steps: details -> loan and quote -> consents -> review and sign with a code -> decision (and KFS).
+export async function apply(el, { aid }) {
+  const ref0 = new URLSearchParams(location.hash.split("?")[1] || "").get("ref");
+  let pre = null, step = ref0 ? 5 : 1, f = null, consents = {}, quote = null, challenge = null, result = null, err = "", accChallenge = null;
+  const STEPS = ["apply.s1", "apply.s2", "apply.s3", "apply.s4", "apply.s5"];
+  const lockedLabel = (k, v) => k === "occupation" ? t("occupation." + v) : k === "city_tier" ? t("apply.tier", { n: v }) : String(v);
+  const sms = (c) => c && c.demo_code ? `<div class="sms" role="status"><div class="small muted">${esc(t("auth.sms.label"))}</div><div>${esc(t("apply.sms", { code: c.demo_code }))}</div></div>` : "";
+  const quoteBox = (q) => q ? `<div class="card soft"><dl class="kv small">
+      <dt>${esc(t("kfs.emi"))}</dt><dd><b>${inr(q.emi_inr)}</b></dd><dt>${esc(t("kfs.rate"))}</dt><dd>${q.rate_pct}%</dd>
+      <dt>${esc(t("kfs.apr"))}</dt><dd><b>${q.apr_pct}%</b></dd><dt>${esc(t("kfs.fee"))}</dt><dd>${inr(q.fee_inr)}</dd>
+      <dt>${esc(t("kfs.interest"))}</dt><dd>${inr(q.interest_inr)}</dd><dt>${esc(t("kfs.total"))}</dt><dd><b>${inr(q.total_repayable_inr)}</b></dd></dl>
+      <p class="small muted">${esc(t("kfs.apr.note"))}</p></div>` : "";
+  let qTimer = null;
+  const refreshQuote = () => {
+    clearTimeout(qTimer);
+    qTimer = setTimeout(async () => {
+      try { quote = await api("/api/apply/quote", { amount: f.loan_amount, months: f.loan_tenure_months }); const b = document.getElementById("qb"); if (b) b.innerHTML = quoteBox(quote); }
+      catch { /* keep last */ }
+    }, 200);
+  };
+
+  const body = () => {
+    const bar = `<ol class="steps small" aria-label="${esc(t("apply.title"))}">${STEPS.map((k, i) => `<li class="${i + 1 === step ? "on" : i + 1 < step ? "done" : ""}">${esc(t(k))}</li>`).join("")}</ol>`;
+    const e = err ? `<div class="note-red" role="alert">${esc(err)}</div>` : "";
+    if (step === 1) return bar + e + `
+      <p class="muted small">${esc(t("apply.s1.sub"))}</p>
+      <div class="card tight"><b>${icon("lock")} ${esc(t("apply.locked"))}</b>
+        <dl class="kv small">${Object.entries(pre.locked).map(([k, v]) => `<dt>${esc(t("apply.f." + k))}</dt><dd>${esc(lockedLabel(k, v))}</dd>`).join("")}</dl>
+        <p class="small muted">${esc(t("apply.locked.why"))}</p></div>
+      <form id="af" class="stack">
+        <label>${esc(t("apply.f.monthly_income"))}<input type="number" name="monthly_income" min="${pre.limits.monthly_income[0]}" max="${pre.limits.monthly_income[1]}" step="1" value="${f.monthly_income}" required></label>
+        <label>${esc(t("apply.f.work_tenure_months"))}<input type="number" name="work_tenure_months" min="0" max="480" value="${f.work_tenure_months}" required></label>
+        <label>${esc(t("apply.f.income_proof"))}<select name="income_proof">${pre.proofs.map((x) => `<option value="${x}" ${x === f.income_proof ? "selected" : ""}>${esc(t("proof." + x))}</option>`).join("")}</select></label>
+        <button class="btn block">${esc(t("common.next"))}</button></form>`;
+    if (step === 2) return bar + e + `
+      <form id="af" class="stack">
+        <label>${esc(t("apply.f.loan_amount"))} <b id="amt">${inr(f.loan_amount)}</b><input type="range" name="loan_amount" min="25000" max="1000000" step="5000" value="${f.loan_amount}"></label>
+        <label>${esc(t("apply.f.loan_tenure_months"))} <b id="mo">${f.loan_tenure_months} ${esc(t("common.months"))}</b><input type="range" name="loan_tenure_months" min="6" max="60" step="6" value="${f.loan_tenure_months}"></label>
+        <label>${esc(t("apply.f.purpose"))}<select name="purpose">${pre.purposes.map((x) => `<option value="${x}" ${x === f.purpose ? "selected" : ""}>${esc(t("purpose." + x))}</option>`).join("")}</select></label>
+        <div id="qb">${quoteBox(quote)}</div>
+        <div class="row"><button type="button" class="btn ghost" data-back>${esc(t("common.back"))}</button><button class="btn grow">${esc(t("common.next"))}</button></div></form>`;
+    if (step === 3) return bar + e + `
+      <p class="muted small">${esc(t("apply.s3.sub"))}</p>
+      <form id="af" class="stack">${Object.entries(pre.consents).map(([k, c]) => `
+        <label class="consent"><input type="checkbox" name="${k}" ${consents[k] ? "checked" : ""}>
+          <span><b>${esc(t("consent." + k))}</b> ${c.required ? `<span class="chip outline">${esc(t("apply.required"))}</span>` : `<span class="chip">${esc(t("apply.optional"))}</span>`}
+          <br><span class="small muted">${esc(t("consent." + k + ".why"))}</span></span></label>`).join("")}
+        <p class="small muted">${esc(t("apply.consent.withdraw", { v: pre.consent_version }))}</p>
+        <div class="row"><button type="button" class="btn ghost" data-back>${esc(t("common.back"))}</button><button class="btn grow">${esc(t("common.next"))}</button></div></form>`;
+    if (step === 4) return bar + e + `
+      <div class="card tight"><dl class="kv small">
+        <dt>${esc(t("apply.f.loan_amount"))}</dt><dd>${inr(f.loan_amount)}</dd><dt>${esc(t("apply.f.loan_tenure_months"))}</dt><dd>${f.loan_tenure_months} ${esc(t("common.months"))}</dd>
+        <dt>${esc(t("apply.f.purpose"))}</dt><dd>${esc(t("purpose." + f.purpose))}</dd><dt>${esc(t("apply.f.monthly_income"))}</dt><dd>${inr(f.monthly_income)}</dd>
+        <dt>${esc(t("apply.f.income_proof"))}</dt><dd>${esc(t("proof." + f.income_proof))}</dd>
+        <dt>${esc(t("apply.consents"))}</dt><dd>${Object.entries(consents).filter(([, v]) => v).map(([k]) => esc(t("consent." + k))).join(", ")}</dd></dl></div>
+      ${quoteBox(quote)}
+      ${challenge ? `<p>${esc(t("auth.code.sent", { to: challenge.sent_to }))}</p>${sms(challenge)}
+        <form id="cf" class="stack"><label>${esc(t("auth.code"))}<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code"></label>
+        <button class="btn block">${icon("check")} ${esc(t("apply.sign"))}</button></form>`
+      : `<p class="small muted">${esc(t("apply.sign.sub"))}</p><div class="row"><button type="button" class="btn ghost" data-back>${esc(t("common.back"))}</button>
+        <button class="btn grow" id="getcode">${icon("lock")} ${esc(t("apply.getcode"))}</button></div>`}
+      <div class="note small">${icon("shield")} ${esc(t("auth.warn"))}</div>`;
+    // step 5: the result
+    const a = result;
+    const tl = `<ul class="timeline">${a.timeline.map((x) => `<li class="done"><span class="dot"></span>${esc(t("apply.tl." + (x.step.startsWith("consent_withdrawn") ? "withdrawn" : x.step)))} <span class="small muted">${esc(x.at.replace("T", " ").slice(0, 16))}</span></li>`).join("")}</ul>`;
+    const consentsList = `<details class="card tight"><summary>${esc(t("apply.consents"))}</summary>${Object.entries(a.consents).filter(([, c]) => c.given).map(([k, c]) => `
+      <div class="row spread" style="margin-top:.4rem"><span class="small">${esc(t("consent." + k))}<br><span class="muted">${c.withdrawn ? esc(t("apply.consent.withdrawn_at", { at: c.withdrawn.slice(0, 16).replace("T", " ") })) : esc(t("apply.consent.given_at", { at: c.at.slice(0, 16).replace("T", " "), v: c.version }))}</span></span>
+      ${c.withdrawn ? "" : `<button class="btn sm ghost" data-withdraw="${k}">${esc(t("apply.consent.withdraw_btn"))}</button>`}</div>`).join("")}</details>`;
+    let out = `<div class="card ${a.outcome === "approved" ? "note-navy" : ""}"><div class="row spread"><b>${esc(t("apply.ref"))}</b><span class="mono">${esc(a.ref)}</span></div>
+      <h2 style="margin-top:.4rem">${esc(t("apply.status." + (a.status === "decided" ? a.outcome : a.status)))}</h2>${tl}</div>` + e;
+    if (a.outcome === "denied") {
+      out += `<div class="help">${esc(t("apply.denied.body"))}</div><a class="btn block" href="#/c/${aid}/loan">${esc(t("apply.denied.why"))}</a>`;
+    } else if (a.kfs) {
+      const k = a.kfs;
+      out += `<div class="card"><h3>${esc(t("kfs.title"))}</h3><p class="small muted">${esc(t("kfs.sub"))}</p><dl class="kv small">
+        <dt>${esc(t("kfs.lender"))}</dt><dd>${esc(k.lender)}</dd><dt>${esc(t("kfs.amount"))}</dt><dd>${inr(k.amount_inr)}</dd>
+        <dt>${esc(t("kfs.net"))}</dt><dd>${inr(k.net_disbursed_inr)}</dd><dt>${esc(t("apply.f.loan_tenure_months"))}</dt><dd>${k.months} ${esc(t("common.months"))}</dd>
+        <dt>${esc(t("kfs.emi"))}</dt><dd><b>${inr(k.emi_inr)}</b></dd><dt>${esc(t("kfs.rate"))}</dt><dd>${k.rate_pct}%</dd>
+        <dt>${esc(t("kfs.apr"))}</dt><dd><b>${k.apr_pct}%</b></dd><dt>${esc(t("kfs.fee"))}</dt><dd>${inr(k.fee_inr)}</dd>
+        <dt>${esc(t("kfs.interest"))}</dt><dd>${inr(k.interest_inr)}</dd><dt>${esc(t("kfs.total"))}</dt><dd><b>${inr(k.total_repayable_inr)}</b></dd>
+        <dt>${esc(t("kfs.cooling"))}</dt><dd>${esc(t("kfs.cooling.v", { n: k.cooling_off_days }))}</dd>
+        <dt>${esc(t("kfs.recovery"))}</dt><dd>${esc(t("kfs.recovery.v"))}</dd><dt>${esc(t("kfs.grievance"))}</dt><dd>${esc(t("kfs.grievance.v"))}</dd></dl></div>`;
+      if (a.status === "accepted") out += `<div class="note-navy"><b>${icon("check")} ${esc(t("apply.accepted"))}</b><p class="small">${esc(t("apply.accepted.body", { d: a.accepted.cooling_off_ends }))}</p></div>`;
+      else if (a.status === "decided") out += accChallenge
+        ? `<p>${esc(t("auth.code.sent", { to: accChallenge.sent_to }))}</p>${sms(accChallenge)}<form id="acf" class="stack"><label>${esc(t("auth.code"))}<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code"></label>
+           <button class="btn block">${icon("check")} ${esc(t("apply.accept"))}</button></form>`
+        : `<button class="btn block" id="accgo">${icon("lock")} ${esc(t("apply.accept.code"))}</button>`;
+    }
+    if (a.status === "withdrawn") out += `<div class="note-warn small">${esc(t("apply.withdrawn.body"))}</div>`;
+    return out + consentsList + `<p class="small muted">${esc(t("apply.simulated"))}</p>`;
+  };
+
+  const render = () => {
+    el.innerHTML = phone(t("apply.title"), `#/c/${aid}`, body());
+    bindLang(el, render);
+    bind();
+  };
+  const go = (n) => { step = n; err = ""; render(); };
+
+  const bind = () => {
+    const af = document.getElementById("af");
+    on(el, "[data-back]", "click", () => go(step - 1));
+    if (af && step === 1) af.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const d = new FormData(af);
+      f.monthly_income = Number(d.get("monthly_income")); f.work_tenure_months = Number(d.get("work_tenure_months")); f.income_proof = d.get("income_proof");
+      go(2); refreshQuote();
+    });
+    if (af && step === 2) {
+      af.addEventListener("input", () => {
+        const d = new FormData(af);
+        f.loan_amount = Number(d.get("loan_amount")); f.loan_tenure_months = Number(d.get("loan_tenure_months")); f.purpose = d.get("purpose");
+        document.getElementById("amt").textContent = inr(f.loan_amount);
+        document.getElementById("mo").textContent = `${f.loan_tenure_months} ${t("common.months")}`;
+        refreshQuote();
+      });
+      af.addEventListener("submit", (e) => { e.preventDefault(); go(3); });
+    }
+    if (af && step === 3) af.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const d = new FormData(af);
+      consents = Object.fromEntries(Object.keys(pre.consents).map((k) => [k, d.get(k) === "on"]));
+      const missing = Object.entries(pre.consents).filter(([k, c]) => c.required && !consents[k]);
+      if (missing.length) { err = t("apply.consent.missing", { list: missing.map(([k]) => t("consent." + k)).join(", ") }); render(); return; }
+      challenge = null; go(4);
+    });
+    const gc = document.getElementById("getcode");
+    if (gc) gc.addEventListener("click", async () => {
+      gc.disabled = true;
+      try { challenge = await api("/api/apply/sign", { fields: f, consents }); err = ""; } catch (x) { err = x.message; }
+      render();
+    });
+    const cf = document.getElementById("cf");
+    if (cf) cf.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      cf.querySelector("button").disabled = true;
+      try {
+        result = await api("/api/apply/submit", { challenge_id: challenge.challenge_id, code: String(new FormData(cf).get("code")).trim() });
+        invalidate(aid); step = 5; err = "";
+        history.replaceState(null, "", `#/c/${aid}/apply?ref=${encodeURIComponent(result.ref)}`);
+      } catch (x) { err = x.message; if (x.status === 410 || x.status === 429) challenge = null; }
+      render();
+    });
+    const ag = document.getElementById("accgo");
+    if (ag) ag.addEventListener("click", async () => {
+      ag.disabled = true;
+      try { accChallenge = await api(`/api/apply/${encodeURIComponent(result.ref)}/accept-code`, {}); err = ""; } catch (x) { err = x.message; }
+      render();
+    });
+    const acf = document.getElementById("acf");
+    if (acf) acf.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try { result = await api(`/api/apply/${encodeURIComponent(result.ref)}/accept`, { challenge_id: accChallenge.challenge_id, code: String(new FormData(acf).get("code")).trim() }); accChallenge = null; err = ""; }
+      catch (x) { err = x.message; if (x.status === 410 || x.status === 429) accChallenge = null; }
+      render();
+    });
+    on(el, "[data-withdraw]", "click", async (e, b) => {
+      if (!confirm(t("apply.consent.confirm"))) return;
+      try { result = await api(`/api/apply/${encodeURIComponent(result.ref)}/consents/${b.dataset.withdraw}/withdraw`, {}); } catch (x) { err = x.message; }
+      render();
+    });
+  };
+
+  el.innerHTML = phone(t("apply.title"), `#/c/${aid}`, loading());
+  try {
+    if (ref0) { result = await api(`/api/apply/${encodeURIComponent(ref0)}`); }
+    else { pre = await api("/api/apply/prefill"); f = { ...pre.fields }; quote = pre.quote; }
+    render();
+  } catch (e) { document.getElementById("ph").innerHTML = errorBox(e); }
 }

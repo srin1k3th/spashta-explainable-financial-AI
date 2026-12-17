@@ -3,7 +3,8 @@
 import { state, t, api, inr, pct, num, esc, icon, on, toast, loading, errorBox, onEvents, ago, reasonText } from "./core.js";
 
 const NAV = [
-  ["", "Overview", "home"], ["work", "Decision workbench", "search"], ["tickets", "Grievance queue", "list"],
+  ["", "Overview", "home"], ["work", "Decision workbench", "search"], ["apps", "Online applications", "file"],
+  ["tickets", "Grievance queue", "list"],
   ["record", "Record", "link"], ["report", "Report card", "chart"], ["fraud", "Fraud queue", "shield"],
   ["models", "Models", "layers"], ["audit", "Bias and proxy audit", "scale"],
 ];
@@ -13,14 +14,13 @@ const GROUP = (g) => (state.copy.en["group." + g] || g);
 function shell(section, body) {
   return `<div class="console"><aside class="side">
     <div class="sec">Bank X · console</div>
-    ${NAV.map(([k, label, ic]) => `<a href="#/b${k ? "/" + k : ""}" class="${section === k ? "on" : ""}">${icon(ic)} ${label}${k === "tickets" ? `<span class="count hidden" id="tkcount"></span>` : ""}</a>`).join("")}
-    <div class="sec">Viewing as</div>
-    <div style="padding:0 .7rem"><select id="rolesel" aria-label="Role">${["officer", "analyst", "auditor"].map((r) => `<option ${state.role === r ? "selected" : ""} value="${r}">${r[0].toUpperCase() + r.slice(1)}</option>`).join("")}</select></div>
+    ${NAV.concat(state.role === "auditor" ? [["security", "Security and access", "lock"]] : []).map(([k, label, ic]) => `<a href="#/b${k ? "/" + k : ""}" class="${section === k ? "on" : ""}">${icon(ic)} ${label}${k === "tickets" ? `<span class="count hidden" id="tkcount"></span>` : ""}</a>`).join("")}
+    <div class="sec">Signed in</div>
+    <div class="small" style="padding:0 .7rem">${esc(state.me.bank?.name || "")}<br><span class="chip navy">${esc(state.role)}</span>
+      <span class="muted mono">${esc(state.me.bank?.user_id || "")}</span></div>
   </aside><main class="main" id="bm">${body}</main></div>`;
 }
 function bindShell(el, rerender) {
-  const sel = el.querySelector("#rolesel");
-  if (sel) sel.addEventListener("change", () => { state.role = sel.value; localStorage.setItem("sp.role", sel.value); rerender(); });
   api("/api/grievances?status=open").then((l) => { const c = el.querySelector("#tkcount"); if (c && l.length) { c.textContent = l.length; c.classList.remove("hidden"); } }).catch(() => {});
 }
 const M = () => document.getElementById("bm");
@@ -77,11 +77,11 @@ export async function workbench(el, { aid }) {
       <div class="row spread"><h1>Decision workbench</h1><span class="chip warn">Synthetic data</span></div>
       <form id="wf" class="row"><input type="text" name="aid" placeholder="Applicant ID, e.g. A40055" value="${esc(aid || "")}" aria-label="Applicant ID" style="max-width:280px">
         <button class="btn">${icon("search")} Explain</button><a class="btn ghost" href="#/b/work/new">${icon("plus")} New applicant</a>
-        <a class="btn ghost" href="#/c?filter=denied_flagged">Pick from population</a></form>
-      <div id="wb">${aid ? loading("Running the engine: reference cohort, group Shapley, reason tests, record checks…") : `<div class="help">Enter an applicant ID, pick one from the population, or create a new applicant. Every result is computed live by the engine.</div>`}</div>`);
+        </form>
+      <div id="wb">${aid ? loading("Running the engine: reference cohort, group Shapley, reason tests, record checks…") : `<div class="help">Enter an applicant ID, pick one from the population below, or create a new applicant. Every result is computed live by the engine.</div><div id="pop"></div>`}</div>`);
     bindShell(el, render);
     document.getElementById("wf").addEventListener("submit", (e) => { e.preventDefault(); const v = new FormData(e.target).get("aid").trim().toUpperCase(); if (v) location.hash = `#/b/work/${v}`; });
-    if (!aid) return;
+    if (!aid) return population(document.getElementById("pop"), "denied_flagged");
     const box = document.getElementById("wb");
     try {
       const role = view === "applicant" ? "applicant" : view;
@@ -108,7 +108,7 @@ export async function workbench(el, { aid }) {
 
 function renderDecision(full, view, appView) {
   const d = full.decision, o = d.officer || {}, a = full.source_records.application;
-  const seg = `<div class="seg" role="group" aria-label="Disclosure level">${["applicant", "officer", "auditor"].map((v) => `<button data-view="${v}" class="${view === v ? "on" : ""}">${v[0].toUpperCase() + v.slice(1)} view</button>`).join("")}</div>`;
+  const seg = `<div class="seg" role="group" aria-label="Disclosure level">${["applicant", "officer", "auditor"].filter((v) => v !== "auditor" || state.role === "auditor").map((v) => `<button data-view="${v}" class="${view === v ? "on" : ""}">${v[0].toUpperCase() + v.slice(1)} view</button>`).join("")}</div>`;
   const head = `<div class="card"><div class="row spread wrap">
       <div class="row"><span class="disc ${d.outcome === "denied" ? "red" : ""}">${esc(full.name[0])}</span><div><h2>${esc(full.name)} <span class="mono muted">${d.applicant_id}</span></h2>
       <div class="small muted">${esc(state.copy.en["occupation." + a.occupation] || a.occupation)} · income ${inr(a.monthly_income)} · asks ${inr(a.loan_amount)} over ${a.loan_tenure_months} months</div></div></div>
@@ -479,4 +479,81 @@ function benchCard(b) {
       <tr><td>Seconds per decision (p50)</td><td>${num(o.seconds_p50, 2)}</td><td>${num(sh.seconds_p50, 2)}</td><td>${num(li.seconds_p50, 2)}</td></tr>
       ${li.r2_p50 != null ? `<tr><td>LIME local fit R² (p50)</td><td>–</td><td>–</td><td>${num(li.r2_p50, 2)}</td></tr>` : ""}</table>
     <p class="small muted">${esc(b.note)} Our method's rows include the reason test and the record checks; SHAP and LIME give attributions only, with no test. Reproduce: <span class="mono">python -m app.compare bench --n ${b.n}</span>.</p></div>`;
+}
+
+// ================================================================= population picker (moved from the customer side)
+async function population(box, filter) {
+  const filters = [["denied_flagged", "Declined, record disagrees"], ["denied", "Declined"], ["approved", "Approved"], ["custom", "Created here"], ["all", "All"]];
+  box.innerHTML = loading();
+  try {
+    const d = await api(`/api/applicants?filter=${filter}&limit=25`);
+    box.innerHTML = `<div class="card"><div class="row wrap">${filters.map(([f, l]) => `<button class="chip ${f === filter ? "navy" : ""}" data-pf="${f}">${l}</button>`).join("")}
+      <span class="small muted">${d.total} applicants</span></div>
+      <table class="t"><tr><th>Applicant</th><th>Occupation</th><th>Asks</th><th>Outcome</th></tr>
+      ${d.items.map((a) => `<tr class="click" data-aid="${a.applicant_id}"><td>${esc(a.name)} <span class="mono muted">${a.applicant_id}</span></td>
+        <td>${esc(state.copy.en["occupation." + a.occupation] || a.occupation || "")}</td><td>${inr(a.amount)} · ${a.months} mo</td>
+        <td>${a.denied === true ? outcomeChip("denied") : a.denied === false ? outcomeChip("approved") : ""}</td></tr>`).join("")}</table></div>`;
+    on(box, "[data-pf]", "click", (e, b) => population(box, b.dataset.pf));
+    on(box, "[data-aid]", "click", (e, r) => { location.hash = `#/b/work/${r.dataset.aid}`; });
+  } catch (e) { box.innerHTML = errorBox(e); }
+}
+
+// ================================================================= B9 online applications
+const CONSENT_LABEL = { bureau: "Credit record", statement: "Statement", processing: "Processing", updates: "Updates" };
+export async function applications(el) {
+  const render = async () => {
+    el.innerHTML = shell("apps", loading());
+    bindShell(el, render);
+    try {
+      const list = await api("/api/applications");
+      M().innerHTML = `<div class="row spread"><div><h1>Online applications</h1>
+        <p class="muted">Applications customers signed in the app with a one-time code. Each was decided live by the engine; consents are stored with time and wording version.</p></div>
+        <span class="chip warn">Synthetic data</span></div>
+        <div class="card">${list.length ? `<table class="t"><tr><th>Reference</th><th>Applicant</th><th>Asks</th><th>Purpose</th><th>Consents</th><th>Outcome</th><th>Status</th><th></th></tr>
+        ${list.map((a) => `<tr class="click" data-aid="${a.applicant_id}"><td class="mono">${esc(a.ref)}</td><td class="mono">${esc(a.applicant_id)}</td>
+          <td>${inr(a.amount)} · ${a.months} mo</td><td>${esc(a.purpose.replace("_", " "))}</td>
+          <td>${Object.entries(a.consents).map(([k, v]) => `<span class="chip ${v ? "outline" : "red"}" title="${v ? "given" : "not given or withdrawn"}">${v ? icon("check") : icon("x")} ${CONSENT_LABEL[k] || k}</span>`).join(" ")}</td>
+          <td>${a.outcome ? outcomeChip(a.outcome) : ""}</td><td>${esc(a.status)}</td><td class="muted small">${ago(a.created)}</td></tr>`).join("")}</table>`
+        : `<p class="muted">No online applications yet. Sign in to the customer app and choose "Apply for a personal loan".</p>`}</div>`;
+      on(M(), "[data-aid]", "click", (e, r) => { location.hash = `#/b/work/${r.dataset.aid}`; });
+    } catch (e) { M().innerHTML = errorBox(e); }
+  };
+  render();
+  return onEvents((ev) => { if (ev.kind === "application") render(); });
+}
+
+// ================================================================= B10 security and access (auditor)
+export async function security(el) {
+  const render = async () => {
+    el.innerHTML = shell("security", loading());
+    bindShell(el, render);
+    try {
+      const s = await api("/api/security/overview");
+      const st = s.settings;
+      M().innerHTML = `<div class="row spread"><div><h1>Security and access</h1>
+        <p class="muted">Who looked at what, who is signed in, and whether the bank's model is the one it was trained as.</p></div>
+        <span class="chip warn">Synthetic data</span></div>
+        <div class="kpis">
+          ${kpi("Model file matches manifest", s.model_integrity.ok ? "Yes" : "No")}
+          ${kpi("Active sessions", s.sessions.length)}
+          ${kpi("Sign-in", "Password + one-time code")}
+          ${kpi("Code expiry", `${st.otp_seconds / 60} min, ${st.otp_tries} tries`)}
+          ${kpi("Lock after", `${st.lock_after} failures, ${st.lock_minutes} min`)}
+          ${kpi("Idle sign-out", `customer ${st.idle_minutes.customer} min, staff ${st.idle_minutes.bank} min`)}
+        </div>
+        ${st.demo_codes_on_screen ? `<div class="note small">Demo mode: one-time codes are shown on screen as a simulated text message. Set SPASHTA_DEMO=0 to turn this off.</div>` : ""}
+        <div class="two">
+          <div class="card"><h2>Access log</h2><p class="small muted">Every staff view of a decision, model inputs, application or ticket action.</p>
+            <table class="t"><tr><th>When</th><th>Who</th><th>Role</th><th>Action</th><th>Target</th></tr>
+            ${s.access_log.map((r) => `<tr><td class="small muted">${ago(r.ts)}</td><td class="mono">${esc(r.user_id)}</td><td>${esc(r.role)}</td><td>${esc(r.action.replaceAll("_", " "))}</td><td class="mono small">${esc(r.target)}</td></tr>`).join("")}</table></div>
+          <div class="stack">
+            <div class="card"><h2>Signed in now</h2><table class="t"><tr><th>App</th><th>User</th><th>Role</th><th>Last active</th></tr>
+              ${s.sessions.map((x) => `<tr><td>${x.app}</td><td class="mono">${esc(x.user_id)}</td><td>${esc(x.role)}</td><td class="small muted">${ago(x.last_seen)}</td></tr>`).join("")}</table></div>
+            <div class="card"><h2>Model integrity</h2><dl class="kv"><dt>Expected (manifest)</dt><dd class="mono">${esc(s.model_integrity.expected || "–")}</dd>
+              <dt>Actual (file)</dt><dd class="mono">${esc(s.model_integrity.actual || "–")}</dd></dl>
+              <p class="small muted">If these differ, the server refuses to make decisions until the model is restored.</p></div>
+          </div></div>`;
+    } catch (e) { M().innerHTML = errorBox(e); }
+  };
+  render();
 }

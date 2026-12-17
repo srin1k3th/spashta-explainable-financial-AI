@@ -1,0 +1,22 @@
+let lang=0, cases=[], key='meena', sequence=0;
+const by=id=>document.getElementById(id), t=(a,b)=>lang?b:a, label=pair=>pair[lang];
+async function api(path,method='GET',body){const res=await fetch('/api/'+path,{method,headers:{'content-type':'application/json'},body:body?JSON.stringify(body):undefined});if(!res.ok)throw Error(res.status===409?t('Correction limit reached','திருத்த வரம்பை அடைந்தது'):t('Request could not be completed','கோரிக்கையை நிறைவேற்ற முடியவில்லை'));return res.json()}
+function node(tag,text,parent){const n=document.createElement(tag);n.textContent=text;parent.append(n);return n}
+function button(text,cb,p){const n=node('button',text,p);n.onclick=()=>Promise.resolve(cb()).catch(showError);return n}
+function showError(e){node('output',e.message,by('panel'))}
+async function render(){const ticket=++sequence,c=cases.find(v=>v.id===key),path='cases/'+key;const d=await api(path);if(ticket!==sequence)return;const p=by('panel');p.replaceChildren();by('cases').replaceChildren();cases.forEach(v=>button(v.name,()=>{key=v.id;return render()},by('cases')).setAttribute('aria-current',v.id===key));by('language').textContent=t('தமிழ்','English');document.documentElement.lang=t('en','ta');by('audit').textContent=t('Officer & auditor view','அதிகாரி மற்றும் தணிக்கை பார்வை');node('small',c.name+' · '+t('synthetic applicant','செயற்கை விண்ணப்பதாரர்'),p);node('h1',label(c.title),p);
+function section(title){const s=node('section','',p);node('h2',title,s);return s}
+function auth(action,code,caption,done){const s=section(caption);node('p',t('Offline demo code','மாதிரிக் குறியீடு')+' · '+code,s);const input=node('input','',s);input.setAttribute('aria-label',caption);button(t('Continue','தொடரவும்'),async()=>{await api(path+'/'+action,'POST',{code:input.value});await done()},s)}
+if(d.locked){auth('authenticate','246810',t('This was me','இந்தப் பரிவர்த்தனை என்னுடையது'),render);return}
+node('h2',label(d.outcome),p);if(d.offers.length){const s=section(t('Offers by model score','மாதிரி மதிப்பெண் வரிசை'));d.offers.forEach(([en,ta,apr],i)=>node('p',(i+1)+'. '+t(en,ta)+' · '+apr+'% APR',s));button(t('Request business loan anyway','தொழில் கடனுக்கு விண்ணப்பிக்கவும்'),()=>act('apply'),s)}
+const reasons=section(t('Why this result?','இந்த முடிவு ஏன்?'));d.reasons.forEach(r=>node('p',label(r.field)+' · '+(r.confirmed?t('Confirmed driver','முடிவில் தாக்கம் உறுதி'):t('Inconclusive','தெளிவற்ற தாக்கம்'))+' · '+Math.round(100*r.share)+'%',reasons));if(!d.reasons.length)node('p',t('No individual reason passed the tests.','தனிப்பட்ட காரணத்தை உறுதிசெய்ய முடியவில்லை.'),reasons);
+const band=i=>[t('Lower range','குறைந்த வரம்பு'),t('Middle range','நடுத்தர வரம்பு'),t('Upper range','உயர் வரம்பு')][i];
+const s=section(t('Data used','பயன்படுத்திய தரவு'));d.inputs.forEach(f=>node('p',label(f.field)+' · '+band(f.band),s));
+async function act(action){const r=await api(path+'/'+action,'POST');node('output',(r.outcome?label(r.outcome):t('Request recorded','கோரிக்கை பதிவானது'))+' · '+r.receipt.slice(0,12),p)}
+if(d.errors.length){const s=section(t('Check the record','பதிவைச் சரிபார்க்கவும்'));d.errors.forEach(e=>node('p',label(e.label),s));if(c.locked)auth('step-up','135790',t('Confirm correction','திருத்தத்தை உறுதிசெய்யவும்'),()=>act('correct'));else button(t('Correct and re-decide','திருத்தி மீண்டும் மதிப்பிடு'),()=>act('correct'),s)}
+if(d.options.length){const s=section(t('Tested changes','சோதிக்கப்பட்ட மாற்றங்கள்'));d.options.forEach(o=>node('p',o.changes.map(f=>label(f.field)+' · '+band(f.band)).join(' + ')+(o.fragile?t(' (unstable)',' (நிலையற்றது)'):''),s))}
+if(d.flag)node('p',t('Changing a sensitive input affected the outcome. Officer review requested.','உணர்திறன் உள்ள தரவு மாற்றத்தால் முடிவு மாறியது. அதிகாரி ஆய்வு தேவை.'),p);
+button(t('File a grievance','குறை பதிவு செய்க'),()=>act('grievance'),p)}
+by('language').onclick=()=>{lang=1-lang;render().catch(showError)};
+by('audit').onclick=async()=>{try{const code=prompt(t('Offline staff code · 864200','அதிகாரி மாதிரிக் குறியீடு · 864200'));if(!code)return;await api('staff','POST',{code});const d=await api('audit');const p=by('panel');p.replaceChildren();node('h1',t('Decision records','முடிவு பதிவுகள்'),p);node('p',d.intact?t('Record chain intact','பதிவுச் சங்கிலி பொருந்துகிறது'):t('Record mismatch','பதிவு பொருந்தவில்லை'),p);node('pre',JSON.stringify(d,null,2),p)}catch(e){showError(e)}};
+api('cases').then(v=>{cases=v;return render()}).catch(showError)

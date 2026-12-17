@@ -32,3 +32,5 @@ summary { cursor: pointer; font-weight: 650; }
 .model-nav [aria-current] { font-weight: 750; text-decoration-thickness: 2px; }
 .inputs select { width: 100%; min-height: 40px; padding: 5px 8px; border: 1px solid #aec2b8; border-radius: 5px; font: inherit; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .83rem; }
+
+.bank-answer { font-weight: 750; font-size: 28px; margin: 0 0 6px; }

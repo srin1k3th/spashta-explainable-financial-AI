@@ -1,9 +1,12 @@
 const translations = {
   en: {
-    syntheticMode: "Meena’s case", lendingProfile: "LendingClub · Test application",
-    lendingInputs: "LendingClub model inputs", fico: "FICO score", annualUSD: "Annual income (USD)",
+    syntheticMode: "Meena’s case", bankMode: "Simulated bank", lendingProfile: "LendingClub-trained simulator · Test application",
+    bankResponse: "Bank response", bankYes: "Yes", bankNo: "No", bankLearned: "Spashta model predicted",
+    bankQueries: "Live bank requests", bankOffline: "The simulated bank did not return a decision.",
+    bankExplanation: "What the bank returned in our tests",
+    lendingInputs: "Bank application inputs", fico: "FICO score", annualUSD: "Annual income (USD)",
     dti: "Debt-to-income ratio (%)", loanUSD: "Requested loan (USD)", reset: "Reset example", json: "Decision JSON",
-    lendingNote: "Historical U.S. issued loans. This estimates charge-off risk and applies a demo cutoff.",
+    lendingNote: "Send a test application to the separately running simulated bank. The bank responds with Yes or No.",
     profile: "Meena · Synthetic applicant", title: "Loan decision review",
     try: "Try different credit inputs", credit: "Credit score", income: "Monthly income (₹)", debt: "Monthly debt payments (₹)",
     loan: "Requested loan (₹)", tenure: "Loan term (months)", days: "Days past due", assess: "Assess test application",
@@ -24,10 +27,13 @@ const translations = {
     version: "Scorer version", hash: "Audit hash",
   },
   ta: {
-    syntheticMode: "மீனாவின் விண்ணப்பம்", lendingProfile: "LendingClub · சோதனை விண்ணப்பம்",
-    lendingInputs: "LendingClub மாதிரி உள்ளீடுகள்", fico: "FICO மதிப்பெண்", annualUSD: "ஆண்டு வருமானம் (USD)",
+    syntheticMode: "மீனாவின் விண்ணப்பம்", bankMode: "மாதிரி வங்கி", lendingProfile: "LendingClub தரவில் பயிற்சி பெற்ற மாதிரி வங்கி",
+    bankResponse: "வங்கியின் பதில்", bankYes: "ஆம்", bankNo: "இல்லை", bankLearned: "Spashta மாதிரியின் கணிப்பு",
+    bankQueries: "வங்கிக்கு அனுப்பிய கோரிக்கைகள்", bankOffline: "மாதிரி வங்கியிடமிருந்து முடிவு கிடைக்கவில்லை.",
+    bankExplanation: "சோதனையில் வங்கி அளித்த பதில்கள்",
+    lendingInputs: "வங்கி விண்ணப்ப விவரங்கள்", fico: "FICO மதிப்பெண்", annualUSD: "ஆண்டு வருமானம் (USD)",
     dti: "கடன்-வருமான விகிதம் (%)", loanUSD: "கோரும் கடன் (USD)", reset: "மாதிரியை மீட்டமை", json: "முடிவின் JSON",
-    lendingNote: "அமெரிக்காவில் வழங்கப்பட்ட பழைய கடன்களின் தரவு. இடர் மதிப்பைச் சோதனை வரம்புடன் ஒப்பிடுகிறது.",
+    lendingNote: "தனி மாதிரி வங்கிக்கு சோதனை விண்ணப்பம் அனுப்பப்படுகிறது. வங்கி ஆம் அல்லது இல்லை என்று பதிலளிக்கும்.",
     profile: "மீனா · மாதிரி விண்ணப்பதாரர்", title: "கடன் முடிவு மறுஆய்வு",
     try: "வேறு கடன் விவரங்களைச் சோதியுங்கள்", credit: "கடன் மதிப்பெண்", income: "மாத வருமானம் (₹)", debt: "மாதக் கடன் செலுத்தல் (₹)",
     loan: "கோரும் கடன் தொகை (₹)", tenure: "கடன் காலம் (மாதங்கள்)", days: "தாமத நாட்கள்", assess: "மாதிரி விண்ணப்பத்தை மதிப்பிடு",
@@ -83,7 +89,14 @@ function render() {
   byId("assess").disabled = state.busy;
   byId("restore").disabled = state.busy;
   byId("explanation").hidden = !state.decision;
-  byId("explanation-title").textContent = copy.explanation;
+  byId("explanation-title").textContent = lendingClub ? copy.bankExplanation : copy.explanation;
+  const bank = state.decision?.assessment.bank;
+  byId("bank-result").hidden = !bank;
+  if (bank) {
+    byId("bank-answer").textContent = bank.bank_reply === "yes" ? copy.bankYes : copy.bankNo;
+    byId("bank-surrogate").textContent = `${copy.bankLearned} ${bank.surrogate_prediction === "yes" ? copy.bankYes : copy.bankNo} · ${bank.holdout_matches}/${bank.holdout_queries}`;
+    byId("bank-queries").textContent = `${copy.bankQueries} ${bank.live_bank_requests}`;
+  }
   byId("summary").textContent = state.explanation?.summary ?? (state.explaining ? copy.explaining : "");
   renderList("reasons", state.explanation?.reasons ?? []);
   renderList("plan", state.explanation?.improvement_plan ?? []);
@@ -155,7 +168,10 @@ async function load(path, key, method = "GET", data) {
       request.body = JSON.stringify(data);
     }
     const response = await fetch(path, request);
-    if (!response.ok) throw new Error("Request failed");
+    if (!response.ok) {
+      state.status = lendingClub && (response.status === 502 || response.status === 503) ? "bankOffline" : "failed";
+      return;
+    }
     state[key] = await response.json();
     if (key === "decision" && lendingClub && state.demo) {
       for (const [name, value] of Object.entries(state.decision.lendingclub_inputs)) {

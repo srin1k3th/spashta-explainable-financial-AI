@@ -45,6 +45,7 @@ func main() {
 	path := flag.String("db", "spashta-demo.sqlite", "path to the demo database")
 	llmURL := flag.String("llm-url", os.Getenv("SPASHTA_LLM_URL"), "OpenAI-compatible LLM base URL (including /v1)")
 	llmModel := flag.String("llm-model", os.Getenv("SPASHTA_LLM_MODEL"), "LLM model identifier")
+	bankURL := flag.String("bank-url", "http://127.0.0.1:8766", "base URL of the simulated bank")
 	flag.Parse()
 	model, err := credit.EmbeddedModel()
 	if err != nil {
@@ -59,7 +60,7 @@ func main() {
 
 	server := &http.Server{
 		Addr:              *addr,
-		Handler:           routes(store, model, newNarrator(*llmURL, *llmModel)),
+		Handler:           routes(store, model, newNarrator(*llmURL, *llmModel), credit.NewBankClient(*bankURL)),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      25 * time.Second,
@@ -70,14 +71,14 @@ func main() {
 	}
 }
 
-func routes(store *record.Store, model credit.Model, llm *narrator) http.Handler {
+func routes(store *record.Store, model credit.Model, llm *narrator, bank *credit.BankClient) http.Handler {
 	mux := http.NewServeMux()
 	web, err := fs.Sub(assets, "web")
 	if err != nil {
 		panic(err)
 	}
 	mux.Handle("GET /", http.FileServerFS(web))
-	assessmentEndpoints(mux, model, llm)
+	assessmentEndpoints(mux, model, llm, bank)
 	mux.HandleFunc("POST /api/demo/grievance", func(w http.ResponseWriter, r *http.Request) {
 		c, input := credit.Demo()
 		entry, err := store.GetVerified(r.Context(), c.ID)

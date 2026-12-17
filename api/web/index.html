@@ -12,7 +12,7 @@
     <header><span class="brand">Spashta</span><button id="language" type="button" lang="ta">தமிழ்</button></header>
     <nav class="model-nav" aria-label="Credit model">
       <a id="synthetic-mode" href="/" data-copy="syntheticMode">Meena’s case</a>
-      <a id="lendingclub-mode" href="/?model=lendingclub">LendingClub</a>
+      <a id="lendingclub-mode" href="/?model=lendingclub" data-copy="bankMode">Simulated bank</a>
     </nav>
     <p class="eyebrow" data-copy="profile">Meena · Synthetic applicant</p>
     <h1 data-copy="title">Loan decision review</h1>
@@ -32,8 +32,8 @@
       </form>
     </details>
     <section class="evidence" id="lendingclub-inputs" hidden>
-      <h2 data-copy="lendingInputs">LendingClub model inputs</h2>
-      <p data-copy="lendingNote">Historical U.S. issued loans. This estimates charge-off risk and applies a demo cutoff.</p>
+      <h2 data-copy="lendingInputs">Bank application inputs</h2>
+      <p data-copy="lendingNote">Send a test application to the separately running simulated bank. The bank responds with Yes or No.</p>
       <form id="lendingclub-application">
         <div class="inputs">
           <label><span data-copy="fico">FICO score</span><input name="fico_score" type="number" min="660" max="850" value="662" required></label>
@@ -47,6 +47,12 @@
       </form>
     </section>
     <p id="status" role="status"></p>
+    <section id="bank-result" class="evidence" hidden aria-live="polite">
+      <h2 data-copy="bankResponse">Bank response</h2>
+      <p class="bank-answer" id="bank-answer"></p>
+      <p id="bank-surrogate"></p>
+      <p id="bank-queries"></p>
+    </section>
     <section id="explanation" class="evidence" hidden aria-live="polite">
       <h2 id="explanation-title"></h2>
       <p id="summary"></p>

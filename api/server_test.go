@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/srin1k3th/k_hacks_finals/engine/record"
+	"github.com/srin1k3th/k_hacks_finals/loans/bank"
 	credit "github.com/srin1k3th/k_hacks_finals/loans/core"
 )
 
@@ -23,7 +24,7 @@ func TestDemoFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler := routes(store, model, nil)
+	handler := routes(store, model, nil, nil)
 	call := func(handler http.Handler, method, path string, code int) *httptest.ResponseRecorder {
 		t.Helper()
 		response := httptest.NewRecorder()
@@ -55,7 +56,7 @@ func TestDemoFlow(t *testing.T) {
 	}
 	defer store.Close()
 
-	response = call(routes(store, model, nil), "GET", "/api/tickets/meena-trained-v1/replay", 200)
+	response = call(routes(store, model, nil, nil), "GET", "/api/tickets/meena-trained-v1/replay", 200)
 	var replay replayResponse
 	if err := json.Unmarshal(response.Body.Bytes(), &replay); err != nil || !replay.Matches || replay.Hash != ticket.Hash {
 		t.Fatalf("replay: %+v, %v", replay, err)
@@ -72,7 +73,7 @@ func TestSyntheticInputAndSignedExplanation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler := routes(store, model, nil)
+	handler := routes(store, model, nil, nil)
 	post := func(path string, data any, want int) []byte {
 		t.Helper()
 		body, err := json.Marshal(data)
@@ -123,8 +124,8 @@ func TestLendingClubDecisionAndExplanation(t *testing.T) {
 			t.Error(err)
 		}
 		facts := request.Messages[1].Content
-		if !strings.Contains(facts, "lendingclub") || !strings.Contains(facts, "simulated_decline") ||
-			!strings.Contains(facts, "lc_lower_dti") || strings.Contains(facts, "annual_income_usd") {
+		if !strings.Contains(facts, "simulated_bank") || !strings.Contains(facts, "bank_no") ||
+			!strings.Contains(facts, "bank_shorter_term") || strings.Contains(facts, "annual_income_usd") {
 			t.Errorf("unexpected LLM facts: %s", facts)
 		}
 		json.NewEncoder(w).Encode(map[string]any{"choices": []any{
@@ -132,7 +133,13 @@ func TestLendingClubDecisionAndExplanation(t *testing.T) {
 		}})
 	}))
 	defer llm.Close()
-	handler := routes(store, model, newNarrator(llm.URL, "test"))
+	bankHandler, err := bank.Handler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	bankServer := httptest.NewServer(bankHandler)
+	defer bankServer.Close()
+	handler := routes(store, model, newNarrator(llm.URL, "test"), credit.NewBankClient(bankServer.URL))
 	call := func(method, path string, body []byte, status int) []byte {
 		t.Helper()
 		response := httptest.NewRecorder()
@@ -144,8 +151,8 @@ func TestLendingClubDecisionAndExplanation(t *testing.T) {
 	}
 	var a assessmentResponse
 	if err := json.Unmarshal(call("GET", "/api/lendingclub/demo", nil, 200), &a); err != nil ||
-		a.Assessment.Source != "lendingclub" || a.LendingClubInput == nil ||
-		a.OriginalScore != 5959 || a.Assessment.Decision != "simulated_decline" {
+		a.Assessment.Source != "simulated_bank" || a.LendingClubInput == nil ||
+		a.Assessment.Bank == nil || a.Assessment.Bank.Requests != 7 || a.Assessment.Decision != "bank_no" {
 		t.Fatalf("LendingClub assessment: %+v, %v", a, err)
 	}
 	for _, language := range []string{"en", "ta"} {
@@ -163,7 +170,7 @@ func TestLendingClubDecisionAndExplanation(t *testing.T) {
 		[]byte(`{"fico_score":800,"annual_income_usd":100000,"loan_amount_usd":12000,"term_months":36}`), 400)
 	body := []byte(`{"fico_score":800,"annual_income_usd":100000,"dti_percent":10,"loan_amount_usd":12000,"term_months":36}`)
 	if err := json.Unmarshal(call("POST", "/api/lendingclub/assess", body, 200), &a); err != nil ||
-		a.Assessment.Decision != "below_demo_cutoff" {
+		a.Assessment.Decision != "bank_yes" {
 		t.Fatalf("edited LendingClub input: %+v, %v", a, err)
 	}
 }

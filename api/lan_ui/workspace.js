@@ -394,10 +394,6 @@ function renderApplicantIdentity() {
   const name = authenticated ? applicantName(draftFixture) : "";
   $("title").textContent = name || t("Applicant profile");
   document.title = $("title").textContent + " · Spashta";
-  const accountLabel = $("profile-account");
-  const account = authenticated ? state?.display_name : "";
-  accountLabel.hidden = !account;
-  accountLabel.textContent = account ? t("Signed in as") + " " + account : "";
   const avatar = $("profile-avatar");
   avatar.textContent = name.slice(0, 1);
   avatar.hidden = !name;

@@ -77,3 +77,7 @@ All 28 Python tests passed. A three-session Chrome check on a database copy veri
 The profile dropdown and Sign out share a row on desktop and mobile. The dropdown keeps its accessible name while the visible label is hidden. Loan cost details follow the form fields, and the offer checkbox aligns with its label and the gold-value field.
 
 Chrome checks covered five widths from 320 to 1440 pixels, the Tamil dropdown label, live quote updates, the cost breakdown position, invalid inputs and opening the gold-backed offer comparison. Implementation commit `fd6d971`.
+
+## Applicant profile switching
+
+The applicant screen now shows one profile identity. Changing the selection updates the name, initial and loan details, and starts a new draft if the customer was editing a saved application. Browser checks covered switching profiles, reviewing a quote and responsive alignment.

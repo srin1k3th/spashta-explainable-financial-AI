@@ -311,6 +311,123 @@
           node(tr, "td", v);
       }
     }
+    function decisionSummary(parent, d, scenarios) {
+      const terms = d.officer.feature_values;
+      const amount = terms.loan_amount,
+        months = terms.loan_tenure_months;
+      const formatTerms = (a, m) =>
+        money(a) + t(" over ", " / ") + m + t(" months", " மாதங்கள்");
+      node(
+        parent,
+        "p",
+        t("Application reviewed", "ஆய்வு செய்யப்பட்ட விண்ணப்பம்") +
+          " · " +
+          formatTerms(amount, months),
+      );
+      const dispute = d.error_suspects.find(
+        (s) => s.rule_id === "late_payment" && s.redecision,
+      );
+      if (dispute) {
+        const evidence = dispute.evidence_refs[0];
+        const month = new Intl.DateTimeFormat(ta ? "ta-IN" : "en-IN", {
+          year: "numeric",
+          month: "long",
+          timeZone: "UTC",
+        }).format(new Date(evidence.month + "-01T00:00:00Z"));
+        node(
+          parent,
+          "h3",
+          t(
+            "The payment record changed the risk estimate",
+            "தவணைப் பதிவு இடர் மதிப்பீட்டைப் பாதித்தது",
+          ),
+        );
+        node(
+          parent,
+          "p",
+          t(
+            `The bureau marked loan ${dispute.tradeline_id} as 61–90 days late. The statement shows a ${money(evidence.amount)} instalment paid on time in ${month} on that same loan.`,
+            `கடன் ${dispute.tradeline_id} இல் 61–90 நாட்கள் தாமதம் எனப் பதிவாகியுள்ளது. அதே கடனுக்கு ${month} மாதத்தில் ${money(evidence.amount)} உரிய நேரத்தில் செலுத்தியதாக வங்கி அறிக்கை காட்டுகிறது.`,
+          ),
+        );
+        node(
+          parent,
+          "p",
+          t(
+            "We corrected only that entry in a copy of the application and ran Bank X again.",
+            "விண்ணப்பத்தின் நகலில் அந்தப் பதிவை மட்டும் திருத்தி மீண்டும் சோதித்தோம்.",
+          ) +
+            " " +
+            outcome(d.outcome) +
+            " → " +
+            outcome(dispute.redecision.outcome) +
+            ".",
+        );
+      }
+      if (d.fix) {
+        const target = { loan_amount: amount, loan_tenure_months: months };
+        for (const c of d.fix.changes) target[c.field] = c.to;
+        const approved = scenarios.find(
+          (s) =>
+            s.outcome === "approved" &&
+            s.amount === target.loan_amount &&
+            s.months === target.loan_tenure_months,
+        );
+        if (approved) {
+          node(
+            parent,
+            "h3",
+            t(
+              "Which terms changed the answer?",
+              "எந்த நிபந்தனை முடிவை மாற்றியது?",
+            ),
+          );
+          node(
+            parent,
+            "p",
+            t(
+              `Bank X declined ${formatTerms(amount, months)} and approved ${formatTerms(approved.amount, approved.months)}. We kept the income, credit history and other application details fixed.`,
+              `வங்கி X ${formatTerms(amount, months)} கோரிக்கையை நிராகரித்தது. ${formatTerms(approved.amount, approved.months)} கோரிக்கையை ஏற்றது. வருமானம், கடன் வரலாறு மற்றும் பிற விவரங்கள் மாறவில்லை.`,
+            ),
+          );
+          const rate = 0.16 / 12,
+            payment = (amount * rate) / (1 - (1 + rate) ** -months);
+          const before = {
+            amount,
+            months,
+            installment: Math.round(payment),
+            interest: Math.round(payment * months - amount),
+            outcome: d.outcome,
+          };
+          scenarioTable(parent, [before, approved]);
+          node(
+            parent,
+            "small",
+            t(
+              "Monthly instalment and lifetime interest at an assumed fixed 16% annual rate, excluding fees.",
+              "ஆண்டுக்கு 16% நிலையான வட்டி எனக் கொண்டு கணக்கிட்ட மாதத் தவணையும் மொத்த வட்டியும். கட்டணங்கள் சேர்க்கப்படவில்லை.",
+            ),
+          );
+        }
+      } else if (scenarios.length) {
+        node(
+          parent,
+          "p",
+          t(
+            `We also tested ${scenarios.length} other amount and term combinations using the original credit report. Every one was declined.`,
+            `அசல் கடன் அறிக்கையுடன் தொகை மற்றும் காலத்தின் ${scenarios.length} மாற்றங்களையும் சோதித்தோம். அனைத்தும் நிராகரிக்கப்பட்டன.`,
+          ),
+        );
+      }
+      node(
+        parent,
+        "h3",
+        t(
+          "Which factors held up in testing?",
+          "சோதனையில் எந்தக் காரணிகளுக்கு ஆதாரம் கிடைத்தது?",
+        ),
+      );
+    }
     function render() {
       if (!current) return;
       const { decision: d, scenarios } = current,
@@ -334,15 +451,7 @@
         "tag",
       );
       node(first, "h2", outcome(d.outcome));
-      if (d.outcome === "denied")
-        node(
-          first,
-          "p",
-          t(
-            "Bank X estimated risk above its lending threshold. We compared this application with approvals closest to that threshold, then tested which differences mattered.",
-            "வங்கி X மதிப்பிட்ட இடர் அதன் கடன் வரம்பை மீறியது. அந்த வரம்புக்கு அருகில் ஒப்புதல் பெற்ற விண்ணப்பங்களுடன் ஒப்பிட்டு எந்த வேறுபாடுகள் தாக்கம் செலுத்தின என்று சோதித்தோம்.",
-          ),
-        );
+      if (d.outcome === "denied") decisionSummary(first, d, scenarios);
       if (d.outcome === "approved")
         node(
           first,
@@ -384,7 +493,9 @@
               "மதிப்பெண் உயர்வில் மதிப்பிடப்பட்ட பங்கு",
             ) +
               " ≈ " +
-              Math.round(r.share_rounded * 100) +
+              (r.share_rounded === 0
+                ? "< 5"
+                : Math.round(r.share_rounded * 100)) +
               "%",
           );
       }
@@ -426,11 +537,12 @@
             money(ref.amount ?? ref.closing_balance),
         );
         const challenge = node(ev, "details");
+        challenge.open = true;
         node(
           challenge,
           "summary",
           t(
-            "Would correcting this entry change the decision? Reveal the test",
+            "Result of correcting the disputed entry",
             "இந்தப் பதிவைத் திருத்தினால் முடிவு மாறுமா? சோதனையைக் காண்க",
           ),
         );
@@ -505,6 +617,8 @@
             t("Try these terms", "இந்த நிபந்தனைகளை முயற்சி செய்"),
           );
           apply.onclick = () => {
+            el("amount").value = d.officer.feature_values.loan_amount;
+            el("months").value = d.officer.feature_values.loan_tenure_months;
             for (const c of d.fix.changes) {
               el(c.field === "loan_amount" ? "amount" : "months").value = c.to;
             }

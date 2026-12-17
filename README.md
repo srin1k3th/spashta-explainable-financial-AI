@@ -12,6 +12,7 @@ One model-agnostic explanation engine for four financial decisions: a loan denia
 | Path | Contents |
 |---|---|
 | `SCOPE.md` | v6.2 scope, lanes, hour plan, 3-minute video (overrides the blueprint's scope) |
+| `PITCH.md` | The pitch on the five Cs (why, clarity, conviction, competency, character), competition incl. Temenos XAI, judge Q&A |
 | `PERSONAS-FEATURES.md` | One persona per feature (Meena, Selvi, Irfan, Aravind), with real-world sources |
 | `BLUEPRINT.md` | v6.1: methods, numbers, gate, evaluation, red lines, stage card |
 | `MASTER-PROMPTS.md` | Task prompts P1–P20 (P0 is replaced by `AGENTS.md`) |

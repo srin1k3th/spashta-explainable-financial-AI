@@ -602,19 +602,8 @@ async function openAudit(c) {
   try { await access(); }
   catch (error) {
     if (error.status !== 401) { body.replaceChildren(el("p", error.message, "notice")); return; }
-    const key = el("input");
-    Object.assign(key, { type: "password", required: true, autocomplete: "current-password" });
-    const signIn = el("button", "Open audit");
-    const gate = wrap("form", "stack", wrap("label", "", "Auditor or operator passcode", key), wrap("div", "actions", signIn));
-    gate.onsubmit = event => {
-      event.preventDefault();
-      perform(async () => {
-        const kind = statusInfo?.separate_auditor ? "auditor" : "monitor";
-        await api(kind + "/login", { code: key.value });
-        await access();
-      }, signIn);
-    };
-    body.replaceChildren(gate);
+    const kind = statusInfo?.separate_auditor ? "auditor" : "monitor";
+    signInForm(kind, access, body);
   }
 }
 
@@ -630,7 +619,7 @@ function userToolbar() {
     showSignIn();
   }, true)];
   $("toolbar").replaceChildren(wrap("div", "actions", ...(role === "applicant" ?
-    [button(t("Programs for you"), openPrograms, true)] :
+    [button(t("Payments"), openPayments, true), button(t("Programs for you"), openPrograms, true)] :
     [button("New applicant", () => editBankCase(), true), button("Model report", openReport, true),
       button("Audit", () => openAudit(state.cases.find(c => c.id === selected) || state.cases[0]), true)]), ...ends));
 }

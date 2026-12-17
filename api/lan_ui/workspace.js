@@ -30,6 +30,8 @@ let state, socket, formDefinition, selected, editor, form, applications, trainBu
 let retry = 500;
 let authenticated = false;
 let retryTimer;
+let previousLiveState;
+let recovering = false;
 const noteDrafts = new Map();
 
 function el(tag, text, classes) {
@@ -97,11 +99,24 @@ function connection(text, live = false) {
 function showSignIn() {
   authenticated = false;
   clearTimeout(retryTimer);
-  if (socket) socket.close();
+  if (socket) {
+    socket.onclose = null;
+    socket.close();
+    socket = null;
+  }
+  state = null;
+  previousLiveState = null;
+  recovering = false;
+  form = null;
+  formDefinition = null;
+  selected = null;
+  $("live-news").hidden = true;
   for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
   workspace.hidden = true;
   $("toolbar").hidden = true;
   $("sign-in").hidden = false;
+  signInForm(role, connect, $("login-content"));
+  document.body.classList.remove("signed-in");
   connection("Sign-in required");
 }
 
@@ -113,6 +128,7 @@ async function connect() {
       formDefinition = await api("applicant/form");
     }
     $("sign-in").hidden = true;
+    document.body.classList.add("signed-in");
     $("toolbar").hidden = false;
     workspace.hidden = false;
     userToolbar();
@@ -121,9 +137,13 @@ async function connect() {
     connection("Connecting");
     socket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/" + role);
     socket.onmessage = ({ data }) => {
+      const next = JSON.parse(data);
+      showLiveChanges(previousLiveState, next, recovering);
+      previousLiveState = next;
+      recovering = false;
       retry = 500;
       connection("Live", true);
-      render(JSON.parse(data));
+      render(next);
     };
     socket.onclose = scheduleReconnect;
   } catch (error) {
@@ -134,6 +154,7 @@ async function connect() {
 
 function scheduleReconnect() {
   if (!authenticated && !$("sign-in").hidden) return;
+  recovering = true;
   connection("Reconnecting");
   retryTimer = setTimeout(connect, retry);
   retry = Math.min(retry * 2, 8000);
@@ -145,6 +166,7 @@ function render(next) {
   if (role === "monitor") monitor();
   if (role === "applicant") applicant();
   if (role === "banker") banker();
+  refreshPaymentDialog();
 }
 
 function panel(title, ...children) {
@@ -250,7 +272,7 @@ function monitor() {
     `${c.id.slice(0, 8)} / r${c.revision} · ${c.stage}`, () => { selected = c.id; monitor(); }, true)) :
     [el("p", "Waiting for a synthetic loan application.", "muted")]));
   const selectedCase = ordered.find(c => c.id === selected) || ordered[0];
-  workspace.replaceChildren(wrap("div", "workspace-grid", wrap("div", "stack", peers, model, queue),
+  workspace.replaceChildren(wrap("div", "workspace-grid", wrap("div", "stack", peers, model, queue, paymentMonitor()),
     wrap("div", "stack", ...(selectedCase ? [
       panel("Application " + selectedCase.id.slice(0, 8), el("p", `Revision ${selectedCase.revision} · ${selectedCase.stage}`)),
       ...(selectedCase.partial_shap ? [shapPanel(selectedCase.partial_shap, true)] : explanations(selectedCase.result)),
@@ -395,7 +417,7 @@ function banker() {
       const [label, value] = noteControl(c.id + "/decision", "Optional decision note");
       const input = label.querySelector("textarea");
       input.required = false;
-      return [label, wrap("div", "actions", ...[
+      return [details("Add decision note", label, Boolean(input.value)), wrap("div", "actions", ...[
         ["Approve", "approved"], ["Reject", "rejected"],
       ].map(([label, decision]) => button(label, async () => {
         await api(`banker/${c.id}/decision`, { decision, revision: c.revision, note: input.value });
@@ -447,16 +469,15 @@ function banker() {
       loanDialog("Program fit", ...result.items.map(program => programCard(program, [], true)));
     }, true));
   }
-  workspace.replaceChildren(wrap("div", "workspace-grid",
-    wrap("div", "stack", bankerQueue(c), ...consultationList(state.consults || [], true)),
+  renderConsole(wrap("div", "workspace-grid", bankerQueue(c),
     wrap("div", "stack", ...(c ? [
       panel("Application " + c.reference, wrap("p", "meta", tag(c.decision || c.status), `Revision ${c.revision} · ${c.stage}`),
         ...decision, ...disputeDetails(c.dispute), ...actions, wrap("div", "actions", ...workbench),
         details("Submitted inputs", table(["Field", "Value"], Object.entries(c.inputs).map(([key, value]) => [
           labels[key], count(value),
         ]))), ...onlineDetails(c, true), ...showFindings(c), ...history(c.history)),
-      ...explanations(c.result),
-    ] : [panel("Review workspace", el("p", "Open an application to inspect its score and take action.", "muted"))]))));
+      ...workbenchMetrics(c.result), ...explanations(c.result),
+    ] : [panel("Review workspace", el("p", "Open an application to inspect its score and take action.", "muted"))]))), c);
 }
 
 function translatePage() {
@@ -466,8 +487,7 @@ function translatePage() {
   $("role-context").textContent = role === "applicant" ? t("Synthetic applicant") : "Spashta LAN demo";
   $("title").textContent = t(titles[role][0]);
   $("sign-in-title").textContent = t("Sign in");
-  $("code-label").textContent = t("Role passcode");
-  $("connect-button").textContent = t("Connect");
+  if (!$("sign-in").hidden) signInForm(role, connect, $("login-content"));
   const switcher = $("language");
   switcher.textContent = language === "ta" ? "English" : "தமிழ்";
   switcher.lang = language === "ta" ? "en" : "ta";
@@ -485,14 +505,5 @@ $("language").onclick = () => {
   translateEditor();
   if (authenticated) userToolbar();
   if (form) { refreshQuote(); applicant(); }
-};
-$("sign-in").onsubmit = (event) => {
-  event.preventDefault();
-  const login = event.currentTarget;
-  perform(async () => {
-    await api(role + "/login", { code: login.elements.code.value });
-    login.reset();
-    await connect();
-  }, login.querySelector("button"));
 };
 window.addEventListener("DOMContentLoaded", connect, { once: true });

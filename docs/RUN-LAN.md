@@ -23,7 +23,7 @@ export DYLD_LIBRARY_PATH="$(brew --prefix libomp)/lib"
 
 ## Start the server
 
-Generate three role passcodes and copy each passcode to the corresponding PC. Start one Uvicorn process.
+Generate three demo passwords and copy each password to the corresponding PC. Start one Uvicorn process.
 
 ```sh
 export SPASHTA_MONITOR_CODE="$(python -c 'import secrets; print(secrets.token_urlsafe(18))')"
@@ -37,11 +37,11 @@ OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
 
 Use the host's Wi-Fi IPv4 address in place of `HOST_IP`. On macOS, check Wi-Fi network details or try `ipconfig getifaddr en0`. On Windows, use `ipconfig` to find the host's Wi-Fi IPv4 address.
 
-| PC | Page | Passcode |
-| --- | --- | --- |
-| 1 | `http://HOST_IP:8766/monitor` | Monitor |
-| 2 | `http://HOST_IP:8766/applicant` | Applicant |
-| 3 | `http://HOST_IP:8766/banker` | Banker |
+| PC | Page | Account ID | Password from startup |
+| --- | --- | --- | --- |
+| 1 | `http://HOST_IP:8766/monitor` | `monitor` | Monitor |
+| 2 | `http://HOST_IP:8766/applicant` | `customer` | Applicant |
+| 3 | `http://HOST_IP:8766/banker` | `banker` | Banker |
 
 If the other PCs cannot reach the host, check the host firewall for incoming TCP 8766 and check whether the Wi-Fi isolates devices from one another. The addresses above use HTTP and are intended for synthetic data on the trusted demo LAN.
 
@@ -81,6 +81,16 @@ The applicant page still starts with a synthetic profile and editable loan terms
 3. With the Meena profile, the source evidence identifies a disputed overdue-days value. Test the evidence in **What-if check** or download a draft PDF. The banker can request document references, dismiss the dispute, accept it for applicant rescore, or apply the supported correction and queue a new revision. The original decision record remains available for replay.
 4. In **Programs for you**, request a consultation. The banker can see the program's fit signals, disclosures, and talking points, and record follow-up or closure. Run **Model report** for the held-out risk book, calibration, model comparison, attribution repeatability, and offer-ranking audit.
 
-Sign-in still uses role passcodes. Signing and offer acceptance each use a short-lived, single-use simulated code. The applicant and banker sessions idle out while retaining the browser's synthetic applicant association for a subsequent sign-in. The bank console's **Audit** button uses the operator passcode by default. Set a distinct `SPASHTA_AUDITOR_CODE` before launch to assign a separate auditor credential.
+Sign in with the account ID and its password, then enter the code shown in the simulated message. This code expires after three minutes. Signing and offer acceptance each have their own single-use code. The applicant and banker sessions idle out while retaining the browser's synthetic applicant association for a subsequent sign-in. The bank console's **Audit** button uses the operator passcode by default. Set a distinct `SPASHTA_AUDITOR_CODE` before launch to assign a separate `auditor` account. Set `SPASHTA_SECOND_CUSTOMER_CODE` to provision an isolated `customer2` account for access tests.
 
 The server archives matched model versions for same-model checks and replay. Replay requires the archived ONNX model. A prior revision whose model was replaced before this upgrade may have no archived artifact. The risk book uses synthetic application-time records and held-out labels. Correction drafts and document replies stay inside the demo.
+
+
+## Payment review walkthrough
+
+1. On the customer screen, open **Payments** and select **Simulate unusual activity**. The hold appears in **Fraud queue** and on the monitor over the same WebSocket connection.
+2. The banker sees the actual point breakdown for unusual amount, first-time recipient, new device and recent attempts. A routine payment is allowed. Both examples use fixed synthetic scenarios and a deterministic policy.
+3. For a recognised payment, the customer chooses **This was me** and confirms with a simulated code. The banker adds a note and chooses **Release payment**. For an unrecognised payment, the customer reports it and the banker can block it.
+4. The outcome is sent live to the customer and monitor and added to the hash-linked record.
+
+An existing synthetic customer who signs in from the old browser can link their previous records once after an upgrade if the host provides the prior applicant password in `SPASHTA_LEGACY_APPLICANT_CODE`. That password only validates the existing browser association. The new password and code control sign-in.

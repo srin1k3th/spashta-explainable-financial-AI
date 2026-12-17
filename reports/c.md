@@ -21,3 +21,11 @@ Ported the loan and banker workflows from `main-1` at `0d075a7` into the LAN scr
 The stack remains the live scorer, and banker approval remains final. The banker risk book and reports use the stack's own held-out split. The report measures calibration, explanation repeatability and agreement, offer steering and a separate logistic challenger. Model artifacts are archived by hash for replay. Role passcodes, signing codes, idle sessions, access history and an auditor view protect the synthetic workflow.
 
 All 26 Python tests passed. A three-session Chrome run exercised quotes, offer comparison, Tamil switching, signing, the evidence PDF, recorded-model what-if, document requests, correction and re-score, approval, acceptance, consultation, risk book, per-case model comparison, replay, and the audit-copy test. The live Wi-Fi demo on port 8766 continued running from the previous checkout during this work. Fraud has no connected engine on the source branch and is outside this port.
+
+## Account sign-in, banker console and live payment review
+
+Account sign-in has a password step and a browser-bound simulated OTP. Tests cover unauthenticated access, code replay, account isolation, and payment release only after customer confirmation. The banker console uses a screenshot-inspired sidebar with dedicated sections, decision metrics, hash-linked records, and a fraud queue. All three screens display recent WebSocket updates and recover state on reconnect. Applicant inputs and the live loan ensemble continue to use the existing schema and workflow.
+
+Payment review records the actual synthetic rule outcomes for amount, new recipient, new device and payment frequency. The customer can confirm with a transaction code or report an unfamiliar payment. Bankers can release confirmed payments or block suspicious ones. Actions are recorded and published by role. No bank or real payment service is connected.
+
+The full suite passed 27 tests. Three Chrome sessions passed OTP sign-in, loan submission and approval, fraud hold, confirmation and release, reconnect, and a mobile-width banker console check.

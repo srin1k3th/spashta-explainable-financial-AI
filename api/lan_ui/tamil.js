@@ -284,7 +284,7 @@ Object.assign(tamil, {
   "Email or customer ID": "மின்னஞ்சல் அல்லது வாடிக்கையாளர் அடையாள எண்",
   "No applications for this profile yet.": "இந்தச் சுயவிவரத்திற்கு இன்னும் விண்ணப்பங்கள் இல்லை.",
   "Switch applicant profile": "விண்ணப்பதாரர் சுயவிவரத்தை மாற்றுக",
-  "Demo profile": "மாதிரி விவரங்கள்", "Other application details": "மற்ற விண்ணப்ப விவரங்கள்",
+  "Other application details": "மற்ற விண்ணப்ப விவரங்கள்",
   "Reset to demo details": "மாதிரி விவரங்களை மீண்டும் ஏற்றுக",
   "Enter the amount you need and see what you could pay each month.": "தேவையான தொகையை உள்ளிட்டு மாதத் தவணை எவ்வளவு எனப் பாருங்கள்.",
   "Estimated monthly payment": "மதிப்பிடப்பட்ட மாதத் தவணை",

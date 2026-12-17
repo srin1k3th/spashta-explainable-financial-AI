@@ -360,7 +360,6 @@ function banker() {
     }, true));
   }
   const name = caseApplicantName(c);
-  const account = c?.display_name;
   const diagnostics = c?.result ? details("SHAP and LIME diagnostics", wrap("div", "stack", ...explanations(c.result)),
     openSections.has(diagnosticsKey)) : null;
   if (diagnostics) diagnostics.dataset.reviewKey = diagnosticsKey;
@@ -371,7 +370,6 @@ function banker() {
           el("h2", name || "Application " + c.reference), bankerCaseBadge(c)),
         wrap("div", "meta banker-revision muted", ...(name ? [el("span", c.reference, "mono")] : []),
           el("span", `Revision ${c.revision} · ${c.stage}`),
-          ...(account && account !== name ? [el("span", "Account · " + account)] : []),
           ...(c.decision && (c.online?.acceptance || ["open", "documents_requested"].includes(c.dispute?.outcome)) ?
             [wrap("span", "meta", "Bank decision", tag(c.decision))] : [])),
         ...(c.decision_note ? [el("p", c.decision_note, "banker-decision-note note")] : []),
@@ -391,7 +389,7 @@ function banker() {
 }
 
 function renderApplicantIdentity() {
-  const name = authenticated ? state?.display_name || applicantName(draftFixture) : "";
+  const name = authenticated ? caseApplicantName(state) || t("Applicant") : "";
   $("title").textContent = name || t("Applicant profile");
   document.title = $("title").textContent + " · Spashta";
   const avatar = $("profile-avatar");

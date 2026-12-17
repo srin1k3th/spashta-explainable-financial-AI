@@ -3,7 +3,7 @@
 const role = location.pathname.slice(1);
 const titles = {
   monitor: ["AI Control Centre", "Model operations"],
-  applicant: ["Loan application", "Synthetic applicant"],
+  applicant: ["Your loan", "Customer app"],
   banker: ["Loan review", "Banker console"],
 };
 let language = role === "applicant" && localStorage.getItem("spashta-language") === "ta" ? "ta" : "en";
@@ -284,71 +284,6 @@ function requestId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, "0")).join("");
 }
 
-function initApplicant() {
-  const fields = el("div", undefined, "fields");
-  for (const field of formDefinition.fields) {
-    const control = el("input");
-    Object.assign(control, { type: "number", name: field.key, min: field.min, max: field.max,
-      step: field.integer || field.key === "loan_amount" ? 1 : "any", required: true,
-      readOnly: formDefinition.locked.includes(field.key) });
-    if (["occupation", "income_proof", "city_tier", "region_cluster"].includes(field.key)) {
-      control.title = `Synthetic data code, ${field.min}–${field.max}`;
-    }
-    const name = el("span", t(labels[field.key]));
-    name.dataset.label = labels[field.key];
-    fields.append(wrap("label", "", name, control));
-  }
-  const send = el("button", "Submit application");
-  send.type = "submit";
-  const reset = button(t("Load synthetic example"), () => fillForm(formDefinition.example), true);
-  reset.id = "load-example";
-  const quote = el("section", undefined, "inline-quote");
-  quote.id = "quote-live";
-  quote.setAttribute("aria-live", "polite");
-  form = wrap("form", "", formSelection(), fields, quote, productOptions(), wrap("div", "actions", send, reset));
-  form.addEventListener("input", (event) => {
-    if (["loan_amount", "loan_tenure_months"].includes(event.target.name)) refreshQuote();
-  });
-  editor = panel(t("Application details"), el("p", t("Enter a synthetic profile or load an example. Repayment burden is calculated from your application."), "muted"), form);
-  applications = panel("Your applications");
-  workspace.replaceChildren(wrap("div", "workspace-grid", editor, applications));
-  fillForm(formDefinition.example);
-  form.onsubmit = event => {
-    event.preventDefault();
-    perform(reviewSubmission, send).then(updateSubmit);
-  };
-}
-
-function fillForm(values, existing, fixture = "meena") {
-  draftFixture = existing?.online?.fixture || fixture;
-  form.dataset.case = existing?.id || "";
-  form.dataset.revision = existing?.revision || "";
-  form.elements.fixture.value = draftFixture;
-  form.elements.fixture.disabled = Boolean(existing);
-  form.elements.purpose.value = existing?.online?.purpose || "other";
-  form.elements.gold_value.value = existing?.online?.gold_value || 0;
-  form.elements.willing_to_pledge.checked = existing?.online?.willing_to_pledge || false;
-  selectedProduct = existing?.online?.offer || "personal";
-  for (const [field, value] of Object.entries(values)) form.elements.namedItem(field).value = value;
-  translateEditor();
-  refreshQuote();
-  editor.scrollIntoView({ block: "nearest" });
-}
-
-function translateEditor() {
-  if (!form) return;
-  const caseId = form.dataset.case;
-  form.querySelector("button[type=submit], button:not([type])").textContent = t(caseId ? "Run rescore" : "Submit application");
-  editor.querySelector("h2").textContent = caseId ? t("Edit application") + " " + caseId.slice(0, 8) : t("Application details");
-  editor.querySelector("p").textContent = t("Enter a synthetic profile or load an example. Repayment burden is calculated from your application.");
-  $("load-example").textContent = t("Load synthetic example");
-  for (const label of form.querySelectorAll("[data-label]")) label.textContent = t(label.dataset.label);
-}
-
-function updateSubmit() {
-  if (form) form.querySelector("button[type=submit], button:not([type])").disabled = !state.model_ready;
-}
-
 function noteControl(key, placeholder) {
   const input = el("textarea");
   Object.assign(input, { maxLength: 1000, rows: 3, required: true, value: noteDrafts.get(key) || "" });
@@ -371,43 +306,6 @@ function history(entries) {
   return entries.length ? [details(t("Previous revisions"), wrap("div", "stack", ...entries.slice().reverse().map(entry =>
     wrap("div", "case", wrap("div", "meta", el("strong", t("Revision") + " " + entry.revision), tag(entry.decision || entry.status)),
       ...disputeDetails(entry.dispute)))))] : [];
-}
-
-function applicant() {
-  if (!form) initApplicant();
-  updateSubmit();
-  const cases = state.cases.map(c => {
-    const canRescore = ["scored", "failed"].includes(c.status) &&
-      !["open", "documents_requested"].includes(c.dispute?.outcome) && !c.online?.acceptance;
-    const actions = [];
-    if (canRescore) {
-      actions.push(button(t("Edit and rescore"), () => fillForm(c.inputs, c), true));
-    }
-    if (c.result) actions.push(button(t("What-if check"), () => whatIf(c), true));
-    if (c.result?.findings?.length) {
-      const pdf = el("a", t("Download correction draft"));
-      pdf.href = `/lan/applicant/${c.id}/packet.pdf`;
-      pdf.download = "";
-      actions.push(details(t("Evidence to review"), wrap("div", "stack", ...evidenceCards(c.result.findings), pdf)));
-    }
-    if (c.decision === "rejected" && (!c.dispute || c.dispute.outcome === "documents_requested")) {
-      const key = c.id + "/dispute";
-      const [label, value] = noteControl(key, "What should the banker review?");
-      actions.push(details(t(c.dispute ? "Reply with documents" : "Dispute this decision"), wrap("div", "stack", label, button(t("Send dispute"), async () => {
-        await api(`applicant/${c.id}/dispute`, { note: value() });
-        noteDrafts.delete(key);
-      })), noteDrafts.has(key)));
-    }
-    return wrap("article", "case", wrap("div", "meta", el("strong", c.reference), tag(c.decision || c.status)),
-      el("p", t("Revision") + " " + c.revision + " · " + t(c.stage), "muted"),
-      ...(c.result ? previewApplicantResult(c) : []),
-      ...(c.decision_note ? [el("p", c.decision_note, "note muted")] : []),
-      ...disputeDetails(c.dispute), ...actions, ...onlineDetails(c), ...history(c.history));
-  });
-  applications.replaceChildren(el("h2", t("Your applications")),
-    ...(!state.model_ready ? [el("p", t("Waiting for the operator to train the model."), "muted")] : []),
-    ...(cases.length ? cases : [el("p", t("Submitted applications appear here."), "muted")]),
-    ...consultationList(state.consults || [], false));
 }
 
 function banker() {
@@ -448,8 +346,7 @@ function banker() {
     }
     workbench.push(button("Applicant preview", async () => {
       const views = await api(`banker/${c.id}/details`);
-      loanDialog("Applicant preview", el("p", views.applicant.reference),
-        ...(views.applicant.result ? previewApplicantResult(views.applicant) : []), ...onlineDetails(views.applicant, true));
+      loanDialog("Applicant preview", applicationCard(views.applicant, new Set(), true));
     }, true));
     if (c.result) {
       workbench.push(button("Default risk", async () => {

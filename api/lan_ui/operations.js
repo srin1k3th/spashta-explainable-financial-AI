@@ -39,7 +39,8 @@ function showLiveChanges(previous, next, resumed) {
           old.online?.acceptance?.at !== item.online?.acceptance?.at) {
         const status = item.online?.acceptance ? t("Offer accepted") :
           item.dispute?.outcome !== old?.dispute?.outcome && item.dispute ? t(statusNames[item.dispute.outcome]) : t(caseStage(item));
-        return [t("Application") + " " + (item.reference || item.id.slice(0, 8)) + " · " + status];
+        return [role === "applicant" ? t(customerStatus(item)[0]) :
+          t("Application") + " " + (item.reference || item.id.slice(0, 8)) + " · " + status];
       }
       return [];
     });

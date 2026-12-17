@@ -23,7 +23,7 @@ def lime_training():
     return generate()[0][:40000:8,EDITABLE].astype(float)
 
 
-def explain(predict,row,references,weights,sensitive,limits,probability,progress=lambda stage, **metrics: None):
+def explain(predict,row,references,weights,sensitive,limits,probability,progress=lambda stage, **metrics: None, *, seed=17):
     sample=row[EDITABLE]
     def restore(batch):
         full=np.empty((len(batch),len(FIELDS)))
@@ -55,7 +55,7 @@ def explain(predict,row,references,weights,sensitive,limits,probability,progress
     with KERNEL_LOCK:
         state=np.random.get_state()
         try:
-            np.random.seed(17)
+            np.random.seed(seed)
             phi=kernel.shap_values(sample,nsamples=512,l1_reg=0,silent=True)
         finally:
             np.random.set_state(state)
@@ -67,7 +67,7 @@ def explain(predict,row,references,weights,sensitive,limits,probability,progress
     start=perf_counter()
     lime=LimeTabularExplainer(lime_training(),feature_names=NAMES,class_names=["repayment","default"],
                               categorical_features=[EDITABLE.index(i) for i in (5,7,17,18)],
-                              discretize_continuous=True,random_state=17,feature_selection="none")
+                              discretize_continuous=True,random_state=seed,feature_selection="none")
     fit=lime.explain_instance(sample,lime_scores,labels=(1,),num_features=len(sample),num_samples=2000)
     terms=[dict(**term(i,v),condition=condition) for (i,v),(condition,_) in
            zip(fit.local_exp[1],fit.as_list(label=1),strict=True)]

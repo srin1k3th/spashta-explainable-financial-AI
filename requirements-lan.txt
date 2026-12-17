@@ -2,3 +2,5 @@
 # Convert the same native stack to ONNX with the supported XGBoost model format.
 xgboost==3.0.5
 websockets>=13
+
+reportlab>=4.0

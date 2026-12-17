@@ -284,6 +284,33 @@ function renderApplicantApplications() {
       button(t("Start an application"), () => customerSection("apply", true))]));
 }
 
+function renderCustomerHelp() {
+  const previousRequests = customerHelp.querySelector(".customer-help-requests details");
+  const requests = consultationList(state.consults || [], false);
+  if (requests.length && previousRequests?.open) requests[0].open = true;
+  if (customerHelp.dataset.language !== language) {
+    customerHelp.dataset.language = language;
+    const actions = [
+      ["Check a payment", "See payment activity or report a payment you don’t recognise.", openPayments],
+      ["See savings and loan options", "Explore options for you or ask to speak with the bank.", openPrograms],
+      ["Sign-in history", "See when someone signed in to your account.", openSignInHistory],
+    ];
+    customerHelp.replaceChildren(el("h2", t("Help & payments"), "customer-help-heading"),
+      wrap("ul", "customer-help-items", ...actions.map(([title, description, open], index) => {
+        const control = button("", open, true);
+        const arrow = el("span", "›", "customer-help-arrow");
+        arrow.setAttribute("aria-hidden", "true");
+        const caption = el("span", t(description));
+        caption.id = "customer-help-description-" + index;
+        control.setAttribute("aria-label", t(title));
+        control.setAttribute("aria-describedby", caption.id);
+        control.append(wrap("span", "customer-help-copy", el("strong", t(title)), caption), arrow);
+        return wrap("li", "", control);
+      })), el("div", undefined, "customer-help-requests"));
+  }
+  customerHelp.querySelector(".customer-help-requests").replaceChildren(...requests);
+}
+
 function applicant() {
   if (!form) initApplicant();
   updateSubmit();
@@ -296,10 +323,7 @@ function applicant() {
     }));
   }
   renderApplicantApplications();
-  customerHelp.replaceChildren(el("h2", t("Help & payments")), el("p", t("Check a payment or see other options for you."), "muted"),
-    wrap("div", "customer-help-items", button(t("Check a payment"), openPayments),
-      button(t("See savings and loan options"), openPrograms, true), button(t("Sign-in history"), openSignInHistory, true)),
-    ...consultationList(state.consults || [], false));
+  renderCustomerHelp();
   const unavailable = $("customer-unavailable");
   if (unavailable) {
     unavailable.hidden = state.model_ready;

@@ -142,12 +142,21 @@ body[data-role=applicant] .intro h1{font-size:clamp(2rem,5vw,3.35rem)}
 .customer-status.approved::before{background:var(--positive)}
 .customer-status.rejected::before{background:var(--negative)}
 .customer-status.pending::before{background:#a36919}
-.customer-help-items{display:flex;gap:.65rem;flex-wrap:wrap}
+.customer-help-heading { width:fit-content; }
+.customer-help-items { list-style:none; display:grid; gap:.5rem; padding:0; margin:.65rem 0 0; }
+.customer-help-items button {
+  width:100%; display:flex; align-items:center; justify-content:space-between;
+  gap:.7rem; text-align:start; padding:.7rem .85rem;
+}
+.customer-help-items button:hover { border-color:var(--accent); background:var(--soft); }
+.customer-help-copy { display:grid; gap:.12rem; min-width:0; }
+.customer-help-copy > span { color:var(--muted); font-size:.9rem; font-weight:400; }
+.customer-help-arrow { color:var(--accent); font-size:1.5rem; line-height:1; }
+.customer-help-requests:not(:empty) { margin-top:.85rem; padding-top:.15rem; border-top:1px solid var(--line); }
 @media(max-width:520px){
   body[data-role=applicant].signed-in main{padding-top:1rem}
   body[data-role=applicant] .intro{flex-direction:row;align-items:center}
   .customer-nav button{font-size:.84rem}
-  .customer-help-items button{width:100%;text-align:left}
 }
 
 

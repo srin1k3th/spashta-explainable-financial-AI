@@ -1,0 +1,19 @@
+{
+  "kind": "synthetic_logistic_v1",
+  "seed": 673,
+  "training_rows": 8000,
+  "holdout_rows": 2000,
+  "holdout_accuracy": 0.763,
+  "holdout_log_loss": 0.484632,
+  "intercept": -2.235779994062,
+  "weights": [
+    0.829220720483,
+    1.553994638809,
+    2.262000659442
+  ],
+  "reference": [
+    0.0,
+    0.0,
+    0.35
+  ]
+}

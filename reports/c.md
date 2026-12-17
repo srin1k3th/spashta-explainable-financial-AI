@@ -65,3 +65,9 @@ Chrome checks covered widths from 320 to 1440 pixels, including all 11 navigatio
 The customer heading shows the selected synthetic applicant with an initial and a visible profile selector. The name appears on the form, signing screens and saved case beside its reference. Reloading restores the most recently submitted demo profile. Bankers can see applicant names in the queue, workbench and online applications, and search the queue by name. The UI uses the existing fixture values saved on each application.
 
 All 27 Python tests passed. Three Chrome sessions switched between demo profiles, signed separate Meena and Arjun cases, verified their names in both roles and reloaded Arjun’s profile. A separate browser check found Arjun using a case-insensitive name search and opened the matching case reference. Implementation commit `bd7b389`.
+
+## Named email sign-in and a shared LAN passcode
+
+The primary applicant account accepts a configured email alias. The alias retains the existing account and its applications. A configured name appears on the profile and application, and the old applicant label was removed. A six-digit shared passcode is available as a LAN demo setting. Applicant sign-in still requires its simulated one-time code.
+
+All 28 Python tests passed. A three-session Chrome check on a database copy verified the new sign-ins, applicant OTP, saved applications and display name. Implementation commit `1b12480`.

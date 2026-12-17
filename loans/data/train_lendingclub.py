@@ -13,7 +13,7 @@ from train_credit import score
 YEARS = (2014, 2015, 2016, 2017)
 THRESHOLD = 0.25
 SOURCE = "https://bigblue.depaul.edu/jlee141/econdata/LendingClub_LoanData/"
-OUTPUT = Path(__file__).resolve().parents[1] / "core" / "lendingclub-model.json"
+OUTPUT = Path(__file__).resolve().parents[1] / "bank" / "lendingclub-model.json"
 FEATURES = ("fico", "log_annual_income", "dti_percent", "log_loan_amount", "longer_term")
 FIELDS = ("fico_range_low", "fico_range_high", "annual_inc", "dti", "loan_amnt",
           "term", "loan_status", "issue_d", "application_type")

@@ -1,51 +1,78 @@
 package credit
 
 import (
-	"math"
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 )
 
-func TestLendingClubAssessment(t *testing.T) {
-	model, err := EmbeddedLendingClub()
+func TestBankQueriesAndObservedFlip(t *testing.T) {
+	surrogate, err := EmbeddedSurrogate()
 	if err != nil {
 		t.Fatal(err)
 	}
 	input := LendingClubDemo()
-	a, err := model.Assess(input)
+	var requests []LendingClubApplicant
+	query := func(_ context.Context, row LendingClubApplicant) (string, error) {
+		requests = append(requests, row)
+		if row.Term == 36 && row.LoanAmount == input.LoanAmount && row.DTIPercent == input.DTIPercent {
+			return "yes", nil
+		}
+		return "no", nil
+	}
+
+	result, err := surrogate.Assess(context.Background(), input, query)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a.Source != "lendingclub" || a.Decision != "simulated_decline" ||
-		a.Review.Threshold != 2500 || len(a.Reasons) == 0 || len(a.Options) == 0 {
-		t.Fatalf("unexpected LendingClub demo: %+v", a)
+	if result.Decision != "bank_no" || result.Bank.BaselineReply != "no" ||
+		result.Bank.Requests != len(requests) || len(requests) != 7 || requests[0] != input ||
+		result.Bank.HoldoutMatches != 244 {
+		t.Fatalf("unexpected observed result: %+v", result)
 	}
-	if a.Review.CorrectedScore != nil || len(a.Review.MatchedPaymentIDs) != 0 {
-		t.Fatal("LendingClub assessment contains unsupported bureau correction")
-	}
-	for _, option := range a.Options {
-		if option.RiskBPS >= a.Review.OriginalScore || option.Target != 0 {
-			t.Fatalf("invalid LendingClub what-if: %+v", option)
+	for _, row := range requests {
+		if row.FICO != input.FICO || row.AnnualIncome != input.AnnualIncome {
+			t.Fatalf("changed an input outside the permitted scenarios: %+v", row)
 		}
 	}
-	input.DTIPercent = math.NaN()
-	if _, err := model.Assess(input); err == nil {
-		t.Fatal("accepted missing or invalid debt-to-income ratio")
+	for _, p := range result.Bank.Probes {
+		if p.Code == "bank_shorter_term" && p.BankReply == "yes" {
+			return
+		}
+	}
+	t.Fatal("confirmed term flip was omitted")
+}
+
+func TestBankYesSkipsProbes(t *testing.T) {
+	surrogate, err := EmbeddedSurrogate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	result, err := surrogate.Assess(context.Background(), LendingClubDemo(), func(context.Context, LendingClubApplicant) (string, error) {
+		calls++
+		return "yes", nil
+	})
+	if err != nil || calls != 1 || result.Decision != "bank_yes" || len(result.Bank.Probes) != 0 {
+		t.Fatalf("unexpected positive result: %+v calls=%d err=%v", result, calls, err)
 	}
 }
 
-func TestLendingClubPythonParity(t *testing.T) {
-	model, err := EmbeddedLendingClub()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(model.Parity) < 3 {
-		t.Fatal("training export must contain parity cases")
-	}
-	for _, example := range model.Parity {
-		result, err := model.Assess(example.Input)
-		if err != nil || result.Review.OriginalScore != example.BasisPoints {
-			t.Fatalf("Go/Risk artifact mismatch: %v got %d, want %d, %v",
-				example.Input, result.Review.OriginalScore, example.BasisPoints, err)
-		}
+func TestNonBinaryResponsesAreErrors(t *testing.T) {
+	for _, status := range []int{200, 429, 500} {
+		t.Run(fmt.Sprint(status), func(t *testing.T) {
+			service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(status)
+				fmt.Fprint(w, `{"decision":"no","score":0.9}`)
+			}))
+			defer service.Close()
+			_, err := NewBankClient(service.URL).Query(context.Background(), LendingClubDemo())
+			if !errors.Is(err, ErrBankUnavailable) {
+				t.Fatalf("invalid response or outage was accepted: %v", err)
+			}
+		})
 	}
 }

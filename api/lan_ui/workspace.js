@@ -26,7 +26,7 @@ const percent = (n) => (n * 100).toFixed(2) + "%";
 const pp = (n) => (n > 0 ? "+" : "") + n.toFixed(2) + " pp";
 const duration = (ms) => ms >= 1000 ? (ms / 1000).toFixed(2) + " s" : ms.toFixed(1) + " ms";
 const count = (n) => n.toLocaleString("en-IN");
-let state, socket, formDefinition, selected, editor, form, applications, trainButton;
+let state, socket, formDefinition, selected, editor, form, applications;
 let retry = 500;
 let authenticated = false;
 let retryTimer;
@@ -241,42 +241,80 @@ function explanations(result) {
   ];
 }
 
+function monitorScore(result) {
+  const max = Math.min(1, Math.max(.1, Math.ceil(Math.max(result.probability, result.threshold) * 12) / 10));
+  const fill = el("span", undefined, "score-fill");
+  fill.style.width = Math.min(100, result.probability / max * 100) + "%";
+  const cutoff = el("span", undefined, "score-cut");
+  cutoff.style.left = Math.min(100, result.threshold / max * 100) + "%";
+  const track = wrap("span", "score-track", fill, cutoff);
+  track.setAttribute("aria-hidden", "true");
+  return wrap("div", "monitor-score-meter", track, wrap("div", "meta",
+    el("strong", "Default estimate " + percent(result.probability)),
+    el("span", "Decision cutoff " + percent(result.threshold), "muted"),
+    el("span", "Scale 0–" + percent(max), "muted")));
+}
+
 function monitor() {
   const { training, connections } = state;
-  if (!trainButton) {
-    trainButton = button("Train ensemble", async () => {
-      await api("monitor/train", undefined, "POST");
-    });
-    $("toolbar").append(trainButton);
-  }
-  trainButton.disabled = training.state === "running";
+  const train = button("Train ensemble", () => api("monitor/train", undefined, "POST"));
+  train.disabled = training.state === "running";
   const report = training.report;
-  const stageList = wrap("ol", "stages", ...training.stages.map(stage => {
+  const online = Object.values(connections).reduce((sum, value) => sum + value, 0);
+  const scoredCount = state.cases.filter(item => item.status === "scored").length;
+  const heldCount = (state.payments || []).filter(item => ["held", "reported", "confirmed"].includes(item.status)).length;
+  const stages = training.stages.map(stage => {
     const extra = Object.entries(stage.metrics).map(([key, value]) =>
       ({ train_n: "training rows", folds: "folds", test_n: "held-out rows", calibration_n: "calibration rows",
         export_max_error: "max export delta" }[key] + " " + (value < 1 ? value.toExponential(2) : count(value)))).join(" · ");
     return wrap("li", "", el("span", "+" + duration(stage.elapsed_ms), "mono muted"),
       wrap("div", "", el("span", stage.name), ...(extra ? [el("div", extra, "muted mono")] : [])));
-  }));
-  const model = panel("Ensemble training",
-    wrap("p", "meta", tag(training.state), state.model_ready ? "A model is available" : "Waiting for first model"),
-    el("p", "XGBoost, LightGBM, MLP and logistic meta-learner. 19 model inputs.", "muted"),
-    ...(report ? [stats([
-      ["Training rows", count(report.train_n)], ["Test ROC AUC", report.models.stack.auc.toFixed(4)],
-      ["ONNX max delta", report.export_max_error.toExponential(2)], ["Run time", training.elapsed_ms ? duration(training.elapsed_ms) : "Saved run"],
-    ]), el("p", report.sha256.slice(0, 12), "mono muted")] : []),
-    ...(training.error ? [el("p", training.error, "negative")] : []), stageList);
-  const peers = panel("Connected screens", stats(Object.entries(connections).map(([key, value]) => [key, count(value)])));
+  });
+  const heroStats = stats([["Connected screens", count(online)], ["Scored applications", count(scoredCount)],
+    ["Payments to review", count(heldCount)]]);
+  heroStats.classList.add("hero-side");
+  const hero = wrap("header", "hero monitor-hero",
+    wrap("div", "", el("span", "Model operations", "eyebrow"), el("h1", "AI Control Centre"),
+      el("p", "Track model training, credit scoring and payment reviews as they happen."),
+      wrap("div", "hero-action", train)),
+    heroStats);
+  const trainingPanel = panel("Ensemble training",
+    wrap("p", "meta", tag(training.state), state.model_ready ? "Serving a trained model" : "Waiting for first model"),
+    el("p", "XGBoost, LightGBM and MLP with a logistic meta-learner. 19 inputs.", "muted"),
+    ...(report ? [stats([["Training rows", count(report.train_n)], ["Test ROC AUC", report.models.stack.auc.toFixed(4)],
+      ["ONNX max delta", report.export_max_error.toExponential(2)], ["Train time", training.elapsed_ms ? duration(training.elapsed_ms) : "Saved run"]]),
+      el("p", report.sha256.slice(0, 12), "mono muted")] : []),
+    ...(training.error ? [el("p", training.error, "negative")] : []), wrap("ol", "stages", ...stages));
+  const peers = panel("Screen connections", stats([
+    ["Monitor", connections.monitor], ["Customer", connections.applicant], ["Banker", connections.banker],
+  ].map(([key, value]) => [key, count(value)])));
   const ordered = [...state.cases].sort((a, b) => b.updated_at - a.updated_at);
-  const queue = panel("Scoring activity", ...(ordered.length ? ordered.slice(0, 8).map(c => button(
-    `${c.id.slice(0, 8)} / r${c.revision} · ${c.stage}`, () => { selected = c.id; monitor(); }, true)) :
-    [el("p", "Waiting for a synthetic loan application.", "muted")]));
-  const selectedCase = ordered.find(c => c.id === selected) || ordered[0];
-  workspace.replaceChildren(wrap("div", "workspace-grid", wrap("div", "stack", peers, model, queue, paymentMonitor()),
-    wrap("div", "stack", ...(selectedCase ? [
-      panel("Application " + selectedCase.id.slice(0, 8), el("p", `Revision ${selectedCase.revision} · ${selectedCase.stage}`)),
-      ...(selectedCase.partial_shap ? [shapPanel(selectedCase.partial_shap, true)] : explanations(selectedCase.result)),
-    ] : [panel("Explanation diagnostics", el("p", "SHAP and LIME results appear after a score finishes.", "muted"))]))));
+  const current = ordered.find(c => c.id === selected) || ordered[0];
+  const queue = panel("Scoring activity", ...(ordered.length ? ordered.slice(0, 8).map(c => {
+    const control = button(c.id.slice(0, 8).toUpperCase(), () => { selected = c.id; monitor(); }, true);
+    control.replaceChildren(el("strong", "Application " + c.id.slice(0, 8).toUpperCase()),
+      el("span", "Revision " + c.revision + " · " + (c.decision ? statusNames[c.decision] : c.stage)));
+    control.classList.add("queue-item");
+    control.setAttribute("aria-pressed", String(c.id === current?.id));
+    return control;
+  }) : [el("p", "Waiting for a synthetic application.", "muted")]));
+  queue.classList.add("monitor-queue");
+  let analysis;
+  if (current?.result) {
+    const [ensemble, shap, lime, agreement] = explanations(current.result);
+    analysis = [panel("Application " + current.id.slice(0, 8).toUpperCase(),
+      wrap("p", "meta", tag(current.decision || current.status), "Revision " + current.revision + " · " + current.stage),
+      monitorScore(current.result)), ensemble,
+      wrap("div", "monitor-diagnostic-pair", shap, lime), agreement];
+  } else if (current) {
+    analysis = [panel("Application " + current.id.slice(0, 8).toUpperCase(), el("p", current.stage, "muted")),
+      ...(current.partial_shap ? [shapPanel(current.partial_shap, true)] : [])];
+  } else {
+    analysis = [panel("Explanation diagnostics", el("p", "When a loan is scored, its SHAP and LIME results appear here.", "muted"))];
+  }
+  workspace.replaceChildren(wrap("div", "stack", hero, wrap("div", "monitor-grid",
+    wrap("div", "stack", peers, trainingPanel, queue, paymentMonitor()),
+    wrap("div", "stack", ...analysis))));
 }
 
 function requestId() {
@@ -366,14 +404,18 @@ function banker() {
       loanDialog("Program fit", ...result.items.map(program => programCard(program, [], true)));
     }, true));
   }
-  renderConsole(wrap("div", "workspace-grid", bankerQueue(c),
-    wrap("div", "stack", ...(c ? [
-      panel("Application " + c.reference, wrap("p", "meta", tag(c.decision || c.status), `Revision ${c.revision} · ${c.stage}`),
-        ...decision, ...disputeDetails(c.dispute), ...actions, wrap("div", "actions", ...workbench),
+  const casePanel = c ? panel("Application " + c.reference,
+        wrap("p", "meta", tag(c.decision || c.status), `Revision ${c.revision} · ${c.stage}`),
+        stats([["Requested", inr(c.inputs.loan_amount)], ["Repayment term", c.inputs.loan_tenure_months + " months"],
+          ["Monthly income", inr(c.inputs.monthly_income)]]),
+        ...(decision.length || actions.length ? [wrap("div", "decision-controls stack", ...decision, ...actions)] : []),
+        ...disputeDetails(c.dispute), wrap("div", "actions", ...workbench),
         details("Submitted inputs", table(["Field", "Value"], Object.entries(c.inputs).map(([key, value]) => [
           labels[key], count(value),
-        ]))), ...onlineDetails(c, true), ...showFindings(c), ...history(c.history)),
-      ...workbenchMetrics(c.result), ...explanations(c.result),
+        ]))), ...onlineDetails(c, true), ...showFindings(c), ...history(c.history)) : null;
+  if (casePanel) casePanel.classList.add("application-decision");
+  renderConsole(wrap("div", "workspace-grid", bankerQueue(c), wrap("div", "stack", ...(c ? [
+      casePanel, ...workbenchMetrics(c.result), ...explanations(c.result),
     ] : [panel("Review workspace", el("p", "Open an application to inspect its score and take action.", "muted"))]))), c);
 }
 
@@ -381,9 +423,15 @@ function translatePage() {
   document.documentElement.lang = language;
   document.title = t(titles[role][0]) + " · Spashta";
   $("role-name").textContent = t(titles[role][1]);
-  $("role-context").textContent = role === "applicant" ? t("Synthetic applicant") : "Spashta LAN demo";
-  $("title").textContent = t(titles[role][0]);
   $("sign-in-title").textContent = t("Sign in");
+  const descriptions = {
+    applicant: ["Customer sign-in", "Apply, check the bank’s decision, or get help with a payment."],
+    banker: ["Decision workspace", "Review applications and payment holds as they arrive."],
+    monitor: ["System operations", "Track training, scoring and live activity across all three screens."],
+  };
+  $("access-role").textContent = t(titles[role][1]);
+  $("access-title").textContent = t(descriptions[role][0]);
+  $("access-description").textContent = t(descriptions[role][1]);
   if (!$("sign-in").hidden) signInForm(role, connect, $("login-content"));
   const switcher = $("language");
   switcher.textContent = language === "ta" ? "English" : "தமிழ்";

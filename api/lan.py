@@ -246,7 +246,7 @@ class Demo:
             if role == "applicant" and case["owner"] != sid:
                 continue
             if role == "monitor":
-                cases.append({key: case[key] for key in ("id", "revision", "status", "stage", "result", "updated_at")}
+                cases.append({key: case[key] for key in ("id", "revision", "status", "stage", "result", "updated_at", "decision")}
                              | {"partial_shap": case.get("partial_shap")})
                 continue
             cases.append(self.case_view(case, role))

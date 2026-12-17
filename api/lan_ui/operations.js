@@ -183,17 +183,20 @@ function renderConsole(workbench, selectedCase) {
   const view = location.hash.slice(1);
   const screen = navigation.find(([id]) => id === view) || navigation[0];
   const [id, title] = screen;
-  $("title").textContent = title;
-  const nav = wrap("nav", "console-nav", el("p", "BANK X · CONSOLE", "eyebrow"));
+  document.title = title + " · Spashta";
+  const nav = wrap("nav", "console-nav", el("h2", "Bank console"));
   nav.setAttribute("aria-label", "Bank console navigation");
-  for (const [name, label, glyph] of navigation) {
+  const groups = { overview: "Workspace", consults: "Customer support", risk: "Risk and decisions", record: "Governance" };
+  const organization = ["overview", "workbench", "applications", "consults", "grievances", "risk", "fraud", "record", "report", "models", "audit"];
+  for (const name of organization) {
+    const [, label, glyph] = navigation.find(item => item[0] === name);
+    if (groups[name]) nav.append(el("p", groups[name], "nav-group eyebrow"));
     const link = wrap("a", "", el("span", glyph, "nav-mark"), el("span", label));
     link.href = "#" + name;
     link.firstChild.setAttribute("aria-hidden", "true");
     if (name === id) link.setAttribute("aria-current", "page");
     nav.append(link);
   }
-  nav.append(el("p", "Banker · synthetic workspace", "muted nav-footer"));
   const content = {
     overview,
     workbench: () => workbench,
@@ -217,8 +220,25 @@ function renderConsole(workbench, selectedCase) {
     audit: () => wrap("div", "stack", panel("Offer steering audit", button("Open model and risk report", openReport, true)),
       panel("Restricted audit", button("Open auditor view", () => openAudit(selectedCase)))),
   }[id]();
-  workspace.replaceChildren(wrap("div", "console-shell", nav, wrap("div", "console-content stack",
-    wrap("header", "split console-heading", el("h1", title), el("span", "Synthetic data", "tag")), content)));
+  const descriptions = {
+    overview: "Track new applications and payments that need review.",
+    workbench: "Review the application, see the evidence, and record a decision.",
+    applications: "Browse applications submitted by customers.",
+    consults: "Follow up on requests about savings and loan options.",
+    risk: "Review measured risk and calibration on synthetic data.",
+    grievances: "Follow up on requests to reconsider a decision.",
+    record: "Verify the event chain and replay a recorded decision.",
+    report: "Review model performance and explanation checks.",
+    fraud: "Review payment holds, customer confirmations and reports.",
+    models: "Inspect the loan stack, the benchmark and the payment review policy.",
+    audit: "Review offer steering and restricted access records.",
+  };
+  const header = wrap("header", "split console-heading",
+    wrap("div", "", el("h1", title), el("p", descriptions[id], "muted")),
+    wrap("div", "actions", tag("Synthetic data"), ...(["workbench", "overview", "applications"].includes(id) ?
+      [button("New applicant", () => editBankCase())] : [])));
+  if (id === "overview") header.classList.add("console-overview-heading");
+  workspace.replaceChildren(wrap("div", "console-shell", nav, wrap("div", "console-content stack", header, content)));
   if (activeScreen !== id) {
     activeScreen = id;
     window.scrollTo({ top: 0 });

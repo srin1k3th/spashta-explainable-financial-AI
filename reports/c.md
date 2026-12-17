@@ -3,3 +3,13 @@
 Last break: (time)
 
 Append each Build Brief summary, Checkpoint and Build Report below, newest last.
+
+## Three-PC LAN demo
+
+The LAN entry point uses the existing 19-input stack from `shap`. One host serves role-authenticated monitor, applicant, and banker routes. The WebSocket hub sends a role-filtered snapshot on connection and on state changes. SQLite keeps the active model, per-application revisions and the hash-linked event history. Applicant notes and decisions are visible to the applicant who filed the case and to the banker. Exact explanation terms are available to the monitor and banker.
+
+The monitor starts the seeded five-fold stack fit in a background worker. Training publishes measured milestones through ONNX export, native probability comparison, calibration, and selection of 20 weighted references. Scoring is queued on a separate worker and pins the active model. Both explanation methods recompute the derived repayment burden. KernelSHAP reports actual coalition and model-row counts, baseline, runtime, and signed contributions. LIME reports actual perturbations, runtime, condition weights, local estimate, signed error and weighted R². The interface compares the top five fields by absolute weight. The banker can approve, reject, accept or dismiss a dispute, and review later revisions.
+
+The full Python suite passed 26 tests. Three Chrome sessions on one host exercised the UI through its Wi-Fi IP, including training, submit, reject, dispute, accept, rescore, approve, and a forced reconnect without reload. A measured run fit 40,000 records in 3.85 s and had a held-out ROC AUC of 0.6242 and ONNX parity error of 2.55 × 10⁻⁷. The original and corrected examples scored 8.24% and 5.90%. Each used 512 SHAP coalitions, 10,261 SHAP model rows, and 2,000 LIME model rows. Original SHAP and LIME ran in 20.4 ms and 46.5 ms. The rescore ran in 17.3 ms and 19.5 ms. Both top-five comparisons shared two features. Physical testing on three separate PCs remains unverified.
+
+The LAN server is `api.lan:configured_app`. Model fitting and diagnostics are in `fixtures/train_stack.py`, `api/credit.py`, and `api/explanations.py`. Use `docs/RUN-LAN.md` to start the demo and `tests/v0/test_lan.py` for the integration check. Implementation commits are `26935ce` and `765007b`.

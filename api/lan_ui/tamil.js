@@ -301,7 +301,7 @@ Object.assign(tamil, {
   "These details may have affected the decision.": "இந்த விவரங்கள் முடிவைப் பாதித்திருக்கலாம்.",
   "Why was my loan declined?": "என் கடன் ஏன் நிராகரிக்கப்பட்டது?",
   "Check a different loan amount": "வேறு கடன் தொகையைச் சோதிக்கவும்",
-  "Download the correction letter (PDF)": "திருத்தக் கடிதத்தைப் பதிவிறக்குக (PDF)",
+  "Download correction letter": "திருத்தக் கடிதத்தைப் பதிவிறக்குக",
   "Change my application": "என் விண்ணப்பத்தை மாற்றவும்", "What should the bank look at?": "வங்கி எதைப் பரிசீலிக்க வேண்டும்?",
   "Reply to the bank": "வங்கிக்குப் பதிலளிக்கவும்", "Ask the bank to review this": "மறுபரிசீலிக்க வங்கியிடம் கேளுங்கள்",
   "Send to the bank": "வங்கிக்கு அனுப்புக", "Application history and permissions": "விண்ணப்ப வரலாறும் அனுமதிகளும்",

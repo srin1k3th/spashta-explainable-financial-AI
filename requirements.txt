@@ -10,3 +10,7 @@ fastapi
 uvicorn
 httpx
 pytest
+reportlab
+shap
+lime
+xgboost

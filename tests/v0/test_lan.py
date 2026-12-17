@@ -29,7 +29,7 @@ def test_three_role_lan(tmp_path):
             assert client.post(f"/lan/{role}/login", json={"code": CODES[role]}).status_code == 204
         assert applicant.post("/lan/monitor/train").status_code == 401
         assert monitor.post("/lan/monitor/train", headers={"Origin": "http://example.org"}).status_code == 403
-        assert banker.post("/lan/applicant/applications", json={"inputs": {}, "request_id": "reject-me"}).status_code == 401
+        assert banker.post("/lan/applicant/applications", json={"challenge_id": "a" * 32, "code": "123456", "request_id": "reject-me"}).status_code == 401
         with pytest.raises(WebSocketDisconnect):
             with applicant.websocket_connect("/ws/banker"):
                 pass
@@ -55,7 +55,13 @@ def test_three_role_lan(tmp_path):
 
         form = applicant.get("/lan/applicant/form").json()
         body = form["example"]
-        request = {"inputs": body, "request_id": "create-example"}
+        assert applicant.post("/lan/applicant/sign", json={
+            "inputs": {**body, "age": body["age"] + 1}, "request_id": "blocked-source-edit",
+            "consents": {"bureau": True, "statement": True, "processing": True},
+        }).status_code == 422
+        request = signed(applicant, body, "create-example")
+        wrong = {**request, "code": "000000" if request["code"] != "000000" else "111111"}
+        assert applicant.post("/lan/applicant/applications", json=wrong).status_code == 400
         response = applicant.post("/lan/applicant/applications", json=request)
         assert response.status_code == 202, response.text
         case_id = response.json()["id"]
@@ -88,9 +94,16 @@ def test_three_role_lan(tmp_path):
 
         assert banker.post(f"/lan/banker/{case_id}/decision", json={"decision": "rejected", "revision": 1}).status_code == 200
         assert applicant.post(f"/lan/applicant/{case_id}/dispute", json={"note": "Please review the overdue days"}).status_code == 200
+        assert banker.post(f"/lan/banker/{case_id}/review", json={"outcome": "documents_requested", "note": "Add the statement reference", "revision": 1}).status_code == 200
+        assert applicant.post(f"/lan/applicant/{case_id}/dispute", json={"note": "The statement reference is EMI-03."}).status_code == 200
         assert banker.post(f"/lan/banker/{case_id}/review", json={"outcome": "accepted", "note": "Recheck the corrected history", "revision": 1}).status_code == 200
+        packet = applicant.get(f"/lan/applicant/{case_id}/packet.pdf")
+        assert packet.status_code == 200 and packet.content.startswith(b"%PDF")
+        test = applicant.post(f"/lan/applicant/{case_id}/check", json={"amount": 150000, "months": 36, "correction": "max_dpd_12m"})
+        assert test.status_code == 200 and test.json()["same_model"]
+        assert applicant.get("/lan/applicant/state").json()["cases"][0]["revision"] == 1
         body["max_dpd_12m"] = 0
-        response = applicant.post(f"/lan/applicant/{case_id}/rescore", json={"inputs": body, "request_id": "updated-example"})
+        response = applicant.post(f"/lan/applicant/{case_id}/rescore", json=signed(applicant, body, "updated-example", case_id, 1))
         assert response.status_code == 202, response.text
 
         sockets.close()
@@ -104,6 +117,32 @@ def test_three_role_lan(tmp_path):
         assert banker.post(f"/lan/banker/{case_id}/decision", json={"decision": "approved", "revision": 1}).status_code == 409
         assert banker.post(f"/lan/banker/{case_id}/decision", json={"decision": "approved", "revision": 2}).status_code == 200
         assert applicant.get("/lan/applicant/state").json()["cases"][0]["decision"] == "approved"
+        accept = applicant.post(f"/lan/applicant/{case_id}/accept-code").json()
+        accepted = applicant.post(f"/lan/applicant/{case_id}/accept", json=confirmation(accept, "accept"))
+        assert accepted.json()["simulated"] and accepted.json()["cooling_off_ends"]
+        assert banker.post(f"/lan/banker/{case_id}/replay?revision=1").json()["matches"]
+        assert banker.get(f"/lan/banker/{case_id}/record").json()["chain"]["intact"]
+        assert banker.get(f"/lan/banker/{case_id}/risk").json()["band"] in {"low", "watch", "high"}
+        comparison = banker.get(f"/lan/banker/{case_id}/compare").json()
+        assert comparison["stack"]["version"] == second["result"]["version"]
+        assert comparison["stack"]["version"] != comparison["challenger"]["version"]
+        book = banker.get("/lan/banker/risk-book").json()
+        assert book["items"] and book["version"] == comparison["stack"]["version"]
+        detail = banker.get(f"/lan/banker/risk-book/{book['items'][0]['id']}", params={"version": book["version"]}).json()
+        assert detail["band"] == "watch"
+        assert "log_odds" not in next(g for g in detail["groups"] if g["sensitive"])
+        assert banker.get("/lan/auditor/overview").status_code == 401
+        audit = monitor.post("/lan/auditor/tamper-demo").json()
+        assert audit["real"]["intact"] and not audit["copy"]["intact"]
+
+        suggested = applicant.get("/lan/applicant/programs").json()["programs"]
+        assert suggested and "profile" not in suggested[0]
+        consult = applicant.post("/lan/applicant/consults", json={"program_id": suggested[0]["id"], "case_id": case_id})
+        assert consult.status_code == 201, consult.text
+        consult_id = consult.json()["id"]
+        assert banker.post(f"/lan/banker/consults/{consult_id}",
+                           json={"outcome": "follow_up", "note": "Review disclosures"}).status_code == 200
+        assert applicant.get("/lan/applicant/state").json()["consults"][0]["outcome"] == "follow_up"
 
     with TestClient(create_app(path, CODES), headers=ORIGIN, cookies=applicant.cookies) as restarted:
         state = restarted.get("/lan/applicant/state").json()
@@ -113,3 +152,16 @@ def test_three_role_lan(tmp_path):
 def applicant_cookie_socket(server, applicant):
     return server.websocket_connect("/ws/applicant", headers={
         "Cookie": f"spashta_applicant={applicant.cookies.get('spashta_applicant')}"})
+
+
+def confirmation(challenge, req_id):
+    return {"challenge_id": challenge["challenge_id"], "code": challenge["demo_code"], "request_id": req_id}
+
+
+def signed(client, inputs, req_id, case_id=None, revision=None):
+    response = client.post("/lan/applicant/sign", json={
+        "inputs": inputs, "request_id": req_id, "consents": {"bureau": True, "statement": True, "processing": True},
+        "case_id": case_id, "revision": revision,
+    })
+    assert response.status_code == 200, response.text
+    return confirmation(response.json(), req_id)

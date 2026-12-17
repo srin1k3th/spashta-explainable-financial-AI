@@ -18,13 +18,16 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from api.credit import application_row, form_data, prepare_model, score_application
+from api.credit import application_row, form_data, prepare_model
+from api.loan import analysis, programs, routes as loan_routes, workflow as wf
+from api.loan.security import Security
 from data.credit import persona
 from engine.record.store import append, connect
 
 Role = Literal["monitor", "applicant", "banker"]
 ROLES = ("monitor", "applicant", "banker")
-SESSION_SECONDS = 86400
+SESSION_SECONDS = 12 * 3600
+AuthRole = Literal["monitor", "applicant", "banker", "auditor"]
 ASSETS = Path(__file__).with_name("lan_ui")
 LOGGER = logging.getLogger(__name__)
 
@@ -33,23 +36,26 @@ class Login(BaseModel):
     code: str = Field(max_length=256)
 
 
-class Submission(BaseModel):
-    inputs: dict[str, float] = Field(max_length=18)
-    request_id: str = Field(min_length=1, max_length=80)
-
-
 class Note(BaseModel):
     note: str = Field(min_length=1, max_length=1000)
 
 
 class Review(Note):
     revision: int
-    outcome: Literal["accepted", "dismissed"]
+    outcome: Literal["accepted", "dismissed", "documents_requested"]
+    apply_correction: bool = False
+
+
+class StaffSubmission(BaseModel):
+    inputs: dict[str, float] = Field(max_length=18)
+    request_id: str = Field(min_length=1, max_length=80)
+    revision: int | None = None
 
 
 class Decision(BaseModel):
     revision: int
     decision: Literal["approved", "rejected"]
+    note: str = Field(default="", max_length=1000)
 
 
 def same_origin(connection):
@@ -82,11 +88,19 @@ class Demo:
         self.codes = {role: codes[role].encode() for role in ROLES}
         if any(not 16 <= len(code) <= 256 for code in self.codes.values()) or len(set(self.codes.values())) != 3:
             raise ValueError("Configure three distinct role passcodes of at least 16 bytes.")
+        auditor = codes.get("auditor")
+        if auditor:
+            if not 16 <= len(auditor.encode()) <= 256 or auditor.encode() in self.codes.values():
+                raise ValueError("Configure a distinct auditor passcode of at least 16 bytes.")
+            self.codes["auditor"] = auditor.encode()
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.db = connect(path)
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS demo_config (key TEXT PRIMARY KEY, value BLOB);
             CREATE TABLE IF NOT EXISTS demo_case (id TEXT PRIMARY KEY, state TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS demo_versions (version TEXT PRIMARY KEY, blob BLOB NOT NULL, report TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS demo_consults (id TEXT PRIMARY KEY, state TEXT NOT NULL);
+
             CREATE TABLE IF NOT EXISTS demo_model (
                 id INTEGER PRIMARY KEY CHECK (id=1), blob BLOB NOT NULL, report TEXT NOT NULL
             );
@@ -94,9 +108,16 @@ class Demo:
         with self.db:
             self.db.execute("INSERT OR IGNORE INTO demo_config VALUES ('signing-key', ?)", (secrets.token_bytes(32),))
         self.key = self.db.execute("SELECT value FROM demo_config WHERE key='signing-key'").fetchone()[0]
+        self.security = Security(self.db)
+        self.challenges = wf.Challenges(self.key)
+        self.consults = {cid: json.loads(raw) for cid, raw in self.db.execute("SELECT * FROM demo_consults")}
         self.cases = {}
         for (raw,) in self.db.execute("SELECT state FROM demo_case ORDER BY rowid").fetchall():
             case = json.loads(raw)
+            case.setdefault("created_at", case["updated_at"])
+            case.setdefault("reference", "SPA-" + case["id"].upper())
+            case.setdefault("checks", [])
+            case["checks"] = [item for item in case["checks"] if item["status"] != "running"]
             if case["status"] in ("queued", "scoring"):
                 case.update(status="failed", stage="Interrupted by host restart. Re-score to retry.")
                 self.save(case, "score_interrupted")
@@ -106,6 +127,11 @@ class Demo:
         self.sockets = {}
         self.jobs = set()
         self.scorer = ThreadPoolExecutor(max_workers=1, thread_name_prefix="spashta-score")
+        self.diagnostics = ThreadPoolExecutor(max_workers=1, thread_name_prefix="spashta-review")
+        self.models = {}
+        self.references = {}
+        self.reports = {}
+        self.model_lock = asyncio.Lock()
 
     async def load_model(self):
         row = self.db.execute("SELECT blob, report FROM demo_model WHERE id=1").fetchone()
@@ -118,6 +144,9 @@ class Demo:
                 LOGGER.exception("Could not load the prior LAN model")
                 self.training.update(state="failed", error="Saved model could not load. Train the stack again.")
             else:
+                self.models[report["sha256"]] = self.active
+                with self.db:
+                    self.db.execute("INSERT OR IGNORE INTO demo_versions VALUES (?, ?, ?)", (report["sha256"], blob, raw))
                 self.training.update(report.get("lan_training", {}), state="ready", report=model_summary(report))
 
     def save(self, case, event):
@@ -130,23 +159,88 @@ class Demo:
                    {key: val for key, val in case.items() if key not in ("owner", "requests", "history")})
         self.cases[case["id"]] = case
 
+    def update(self, case, event, **changes):
+        updated = {**case, **changes, "updated_at": time.time()}
+        self.save(updated, event)
+        self.publish(owner=case["owner"])
+        return updated
+
+    async def worker(self, function, *args):
+        return await asyncio.get_running_loop().run_in_executor(self.diagnostics, function, *args)
+
+    async def version(self, version):
+        async with self.model_lock:
+            if version not in self.models:
+                row = self.db.execute("SELECT blob, report FROM demo_versions WHERE version=?", (version,)).fetchone()
+                if row is None:
+                    raise HTTPException(409, "This older model artifact is unavailable for replay.")
+                self.models[version] = await self.worker(prepare_model, row[0], json.loads(row[1]))
+            return self.models[version]
+
+    async def reference(self, model):
+        async with self.model_lock:
+            if model[-1] not in self.references:
+                self.references[model[-1]] = await self.worker(analysis.risk_reference, model)
+            return self.references[model[-1]]
+
+    async def report(self, refresh):
+        active = self.active
+        version = active[-1]
+        if refresh:
+            self.reports.pop(version, None)
+        async with self.model_lock:
+            if version not in self.reports:
+                self.reports[version] = await self.worker(analysis.portfolio, active)
+            return {"version": version, **self.reports[version]}
+
+    def save_consult(self, consult, event):
+        with self.db:
+            self.db.execute("INSERT OR REPLACE INTO demo_consults VALUES (?, ?)", (consult["id"], json.dumps(consult)))
+            append(self.db, consult["owner"], consult["id"], event,
+                   {key: value for key, value in consult.items() if key not in ("owner", "profile")})
+        self.consults[consult["id"]] = consult
+        self.publish(owner=consult["owner"])
+
+    def consult_view(self, consult, role):
+        view = {k: v for k, v in consult.items() if k not in ("owner", "profile")}
+        if role == "banker":
+            report = programs.officer_view(programs.recommend(consult["profile"]))
+            view["program"] = next(item for item in report["items"] if item["id"] == consult["program_id"])
+        return view
+
     def signature(self, role, payload):
-        return hmac.new(self.key, role.encode() + b"\0" + self.codes[role] + b"\0" + payload.encode(),
+        return hmac.new(self.key, role.encode() + b"\0" + self.codes.get(role, b"") + b"\0" + payload.encode(),
                         hashlib.sha256).hexdigest()
 
-    def token(self, role, sid):
-        payload = f"{sid}.{int(time.time()) + SESSION_SECONDS}"
+    def signed_owner(self, role, sid):
+        return f"{sid}.{self.signature(role, 'owner:' + sid)}"
+
+    def owner(self, request, role):
+        sid, _, signature = request.cookies.get(f"spashta_owner_{role}", "").partition(".")
+        if (len(sid) == 32 and sid.isascii() and signature.isascii()
+                and hmac.compare_digest(signature, self.signature(role, "owner:" + sid))):
+            return sid
+        return None
+
+    def token(self, role, sid, expiry):
+        payload = f"{sid}.{expiry}.{secrets.token_hex(8)}"
         return f"{payload}.{self.signature(role, payload)}"
 
-    def session(self, connection, role):
-        value = connection.cookies.get(f"spashta_{role}", "")
-        if len(value) > 160:
+    def session(self, connection, role, touch=False):
+        if role not in self.codes:
             return None
-        sid, _, tail = value.partition(".")
-        expiry, _, signature = tail.partition(".")
-        if len(sid) == 32 and sid.isascii() and expiry.isascii() and expiry.isdecimal() and signature.isascii():
-            if int(expiry) > time.time() and hmac.compare_digest(signature, self.signature(role, f"{sid}.{expiry}")):
-                return sid, int(expiry)
+        value = connection.cookies.get(f"spashta_{role}", "")
+        if len(value) > 160 or not value.isascii():
+            return None
+        payload, _, signature = value.rpartition(".")
+        parts = payload.split(".")
+        if len(parts) not in (2, 3):
+            return None
+        sid, expiry = parts[:2]
+        if (len(sid) == 32 and expiry.isdecimal() and int(expiry) > time.time()
+                and hmac.compare_digest(signature, self.signature(role, payload))
+                and self.security.verify(value, role, sid, int(expiry), touch, legacy=len(parts) == 2)):
+            return sid, int(expiry)
         return None
 
     def publish(self, owner=None, roles=ROLES):
@@ -163,19 +257,24 @@ class Demo:
                 cases.append({key: case[key] for key in ("id", "revision", "status", "stage", "result", "updated_at")}
                              | {"partial_shap": case.get("partial_shap")})
                 continue
-            view = {key: value for key, value in case.items() if key not in ("owner", "requests", "partial_shap")}
-            if role == "applicant":
-                view["result"] = applicant_result(case["result"])
-                view["history"] = [
-                    {**entry, "result": applicant_result(entry["result"])} for entry in case["history"]
-                ]
-            cases.append(view)
+            cases.append(self.case_view(case, role))
         state = {"type": "snapshot", "model_ready": self.active is not None, "cases": cases}
         if role == "monitor":
             state.update(training=self.training, connections={
                 target: sum(role == target for role, _ in self.sockets.values()) for target in ROLES
             })
+        else:
+            state["consults"] = [self.consult_view(item, role) for item in reversed(list(self.consults.values()))
+                                 if role == "banker" or item["owner"] == sid]
         return state
+
+    def case_view(self, case, role):
+        view = {key: value for key, value in case.items() if key not in ("owner", "requests", "partial_shap")}
+        if role != "applicant":
+            return view
+        view["result"] = applicant_result(case["result"])
+        view["history"] = [{**item, "result": applicant_result(item["result"])} for item in case["history"]]
+        return view
 
     def start(self, coroutine):
         job = asyncio.create_task(coroutine)
@@ -205,8 +304,11 @@ class Demo:
             report["lan_training"] = {"stages": self.training["stages"],
                                       "elapsed_ms": (time.perf_counter() - start) * 1000}
             with self.db:
-                self.db.execute("INSERT OR REPLACE INTO demo_model VALUES (1, ?, ?)", (blob, json.dumps(report)))
+                raw = json.dumps(report)
+                self.db.execute("INSERT OR REPLACE INTO demo_model VALUES (1, ?, ?)", (blob, raw))
+                self.db.execute("INSERT OR IGNORE INTO demo_versions VALUES (?, ?, ?)", (report["sha256"], blob, raw))
             self.active = model
+            self.models[report["sha256"]] = model
         except Exception as exc:
             LOGGER.exception("LAN stack training failed")
             self.training.update(state="failed", error=f"{type(exc).__name__}: {exc}",
@@ -215,28 +317,40 @@ class Demo:
             self.training.update(report["lan_training"], state="ready", report=model_summary(report))
         self.publish()
 
-    def queue(self, sid, submission, previous=None):
+    def can_rescore(self, case, revision):
+        if (revision != case["revision"] or case["status"] not in ("scored", "failed")
+                or (case["dispute"] or {}).get("outcome") in ("open", "documents_requested")
+                or (case.get("online") or {}).get("acceptance")):
+            raise HTTPException(409, "This revision is unavailable for rescore.")
+
+    def queue(self, sid, inputs, request_id, previous=None, online=None):
         if self.active is None:
             raise HTTPException(503, "The operator needs to train the stack first.")
         if sum(case["status"] in ("queued", "scoring") for case in self.cases.values()) >= 12:
             raise HTTPException(429, "The scoring queue is full. Try again shortly.")
-        row = application_row(submission.inputs)
+        row = application_row(inputs)
+        case_id = previous["id"] if previous else secrets.token_hex(8)
         case = {
-            "id": previous["id"] if previous else secrets.token_hex(8),
+            "id": case_id,
+            "reference": previous["reference"] if previous else "SPA-" + case_id.upper(),
+            "created_at": previous["created_at"] if previous else time.time(),
             "owner": sid,
             "revision": previous["revision"] + 1 if previous else 1,
-            "inputs": submission.inputs,
+            "inputs": inputs,
+            "online": online,
+            "checks": [],
             "status": "queued",
             "stage": "Waiting for the scoring worker",
             "result": None,
             "decision": None,
             "dispute": None,
-            "requests": [*(previous["requests"] if previous else []), submission.request_id],
+            "requests": [*(previous["requests"] if previous else []), request_id],
             "history": [],
             "updated_at": time.time(),
         }
         if previous:
-            archived = {key: previous[key] for key in ("revision", "inputs", "status", "result", "decision", "dispute")}
+            archived = {key: previous.get(key) for key in ("revision", "inputs", "status", "result", "decision",
+                                                            "dispute", "checks", "online", "decision_note")}
             case["history"] = [*previous["history"], archived]
         self.save(case, "rescore_queued" if previous else "submission_queued")
         self.publish(owner=sid)
@@ -247,28 +361,49 @@ class Demo:
         loop = asyncio.get_running_loop()
 
         def stage(name, metrics):
-            case.update(status="scoring", stage=name)
+            live = self.cases[case["id"]]
+            live.update(status="scoring", stage=name)
             if "shap" in metrics:
-                case["partial_shap"] = metrics["shap"]
+                live["partial_shap"] = metrics["shap"]
             self.publish(owner=case["owner"])
 
         def progress(name, **metrics):
             loop.call_soon_threadsafe(stage, name, metrics)
 
         try:
-            result = await loop.run_in_executor(self.scorer, score_application, row, active, progress)
+            fixture = (case.get("online") or {}).get("fixture", "meena")
+            result = await loop.run_in_executor(self.scorer, analysis.assess, row, active, case["inputs"], fixture, progress)
             # Reject incomplete or non-finite results before writing the decision.
             json.dumps(result, allow_nan=False)
         except Exception:
             LOGGER.exception("Scoring failed for %s", case["id"])
+            case = self.cases[case["id"]]
             case.pop("partial_shap", None)
             case.update(status="failed", stage="Scoring failed. Re-score to retry.", updated_at=time.time())
             self.save(case, "score_failed")
         else:
+            case = self.cases[case["id"]]
             case.pop("partial_shap", None)
             case.update(status="scored", stage="Explanations complete", result=result, updated_at=time.time())
+            if case["online"]:
+                case["online"] = wf.event_time(case["online"], "Model recommendation ready")
             self.save(case, "scored")
         self.publish(owner=case["owner"])
+
+    def finish_check(self, case_id, revision, check_id, view):
+        case = self.get_case(case_id)
+        current = case if case["revision"] == revision else next(
+            (item for item in case["history"] if item["revision"] == revision), None)
+        if current is None:
+            return
+        checks = [item for item in (current.get("checks") or []) if item["id"] != check_id]
+        if view is not None:
+            checks.append({"id": check_id, "status": "complete", **view})
+        if current is case:
+            self.update(case, "what_if_finished", checks=checks)
+        else:
+            history = [{**item, "checks": checks} if item["revision"] == revision else item for item in case["history"]]
+            self.update(case, "what_if_finished", history=history)
 
     def get_case(self, case_id, owner=None):
         case = self.cases.get(case_id)
@@ -287,7 +422,13 @@ def applicant_result(result):
                         "range": "under 1 pp" if magnitude < 1 else "1–5 pp" if magnitude < 5 else "5+ pp"})
         if len(reasons) == 3:
             break
-    return {"recommendation": "Review advised" if result["denied"] else "Below the demo cutoff", "reasons": reasons}
+    review = result.get("review", {})
+    groups = [{"name": g["name"], "confirmed": g["confirmed"], "share": round(g["share"], 1)}
+              for g in review.get("groups", []) if not g["sensitive"]]
+    findings = [{k: v for k, v in item.items() if k != "probability"} for item in result.get("findings", [])]
+    scenarios = [{k: v for k, v in item.items() if k != "probability"} for item in result.get("scenarios", [])]
+    return {"recommendation": "Review advised" if result["denied"] else "Below the demo cutoff", "reasons": reasons,
+            "groups": groups, "findings": findings, "scenarios": scenarios}
 
 
 def create_app(path, codes):
@@ -301,6 +442,7 @@ def create_app(path, codes):
         finally:
             await asyncio.gather(*demo.jobs, return_exceptions=True)
             demo.scorer.shutdown()
+            demo.diagnostics.shutdown()
             demo.db.close()
 
     app = FastAPI(title="Spashta LAN", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
@@ -308,14 +450,22 @@ def create_app(path, codes):
     @app.middleware("http")
     async def same_origin_and_cache(request, call_next):
         if request.method == "POST" and not same_origin(request):
-            return Response(status_code=403)
-        response = await call_next(request)
+            response = Response(status_code=403)
+        else:
+            response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["X-Frame-Options"] = "SAMEORIGIN"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; object-src 'none'; "
+            "base-uri 'none'; form-action 'self'; connect-src 'self' ws: wss:"
+        )
         return response
 
     def require(request, role):
         demo = request.app.state.demo
-        session = demo.session(request, role)
+        session = demo.session(request, role, touch=True)
         if session is None:
             raise HTTPException(401, "Sign in to this role.")
         return demo, session[0]
@@ -330,16 +480,44 @@ def create_app(path, codes):
     async def screen():
         return FileResponse(ASSETS / "index.html")
 
-    @app.post("/lan/{role}/login", status_code=204)
-    async def login(role: Role, body: Login, request: Request):
+    def require_auditor(request):
         demo = request.app.state.demo
-        if not hmac.compare_digest(body.code.encode(), demo.codes[role]):
+        if "auditor" in demo.codes:
+            return require(request, "auditor")
+        return require(request, "monitor")
+
+    @app.post("/lan/{role}/login", status_code=204)
+    async def login(role: AuthRole, body: Login, request: Request):
+        demo = request.app.state.demo
+        peer = request.client.host if request.client else "local"
+        demo.security.check_lock(role, peer)
+        if role not in demo.codes or not hmac.compare_digest(body.code.encode(), demo.codes[role]):
+            demo.security.event(role, peer, "sign_in_failed")
             raise HTTPException(401, "Incorrect role passcode.")
         session = demo.session(request, role)
-        sid = session[0] if session else secrets.token_hex(16)
+        sid = session[0] if session else demo.owner(request, role) or secrets.token_hex(16)
         response = Response(status_code=204)
-        response.set_cookie(f"spashta_{role}", demo.token(role, sid), max_age=SESSION_SECONDS,
-                            httponly=True, samesite="strict", secure=request.url.scheme == "https")
+        expiry = int(time.time()) + SESSION_SECONDS
+        token = demo.token(role, sid, expiry)
+        demo.security.start(role, sid, token, expiry, previous=request.cookies.get(f"spashta_{role}"))
+        secure = request.url.scheme == "https"
+        response.set_cookie(f"spashta_{role}", token, max_age=SESSION_SECONDS, httponly=True, samesite="strict", secure=secure)
+        response.set_cookie(f"spashta_owner_{role}", demo.signed_owner(role, sid), max_age=30 * 86400,
+                            httponly=True, samesite="strict", secure=secure)
+        return response
+
+    @app.get("/lan/{role}/session")
+    async def session_info(role: AuthRole, request: Request):
+        demo, sid = require(request, role)
+        return {"history": demo.security.history(role, sid), "separate_auditor": "auditor" in demo.codes}
+
+    @app.post("/lan/{role}/logout", status_code=204)
+    async def logout(role: AuthRole, request: Request):
+        demo, sid = require(request, role)
+        demo.security.revoke(request.cookies[f"spashta_{role}"], role, sid)
+        demo.publish(roles=ROLES)
+        response = Response(status_code=204)
+        response.delete_cookie(f"spashta_{role}")
         return response
 
     @app.get("/lan/{role}/state")
@@ -363,9 +541,14 @@ def create_app(path, codes):
 
         async def send_states():
             while True:
-                await signal.wait()
-                signal.clear()
-                await socket.send_json(demo.snapshot(role, sid))
+                with anyio.move_on_after(15) as heartbeat:
+                    await signal.wait()
+                if not demo.session(socket, role):
+                    await socket.close(code=1008)
+                    return
+                if not heartbeat.cancelled_caught:
+                    signal.clear()
+                    await socket.send_json(demo.snapshot(role, sid))
 
         async def wait_disconnect():
             while (await socket.receive())["type"] != "websocket.disconnect":
@@ -397,64 +580,103 @@ def create_app(path, codes):
         return {"state": "running"}
 
     @app.get("/lan/applicant/form")
-    async def form(request: Request):
+    async def form(request: Request, fixture: Literal["meena", "arjun", "farida"] = "meena"):
         require(request, "applicant")
+        return {**form_data(persona(fixture)), "consents": wf.CONSENTS, "required": sorted(wf.REQUIRED),
+                "purposes": wf.PURPOSES, "locked": sorted(wf.SENSITIVE)}
+
+    @app.get("/lan/banker/form")
+    async def staff_form(request: Request):
+        require(request, "banker")
         return form_data(persona("meena"))
 
-    @app.post("/lan/applicant/applications", status_code=202)
-    async def submit(body: Submission, request: Request):
-        demo, sid = require(request, "applicant")
+    @app.post("/lan/banker/applications", status_code=202)
+    async def staff_create(body: StaffSubmission, request: Request):
+        demo, sid = require(request, "banker")
+        owner = "staff:" + sid
         for case in demo.cases.values():
-            if case["owner"] == sid and body.request_id == case["requests"][0]:
+            if case["owner"] == owner and case["requests"][0] == body.request_id:
                 return {"id": case["id"], "revision": 1}
-        return demo.queue(sid, body)
+        demo.security.event("banker", sid, "staff_application")
+        return demo.queue(owner, body.inputs, body.request_id)
 
-    @app.post("/lan/applicant/{case_id}/rescore", status_code=202)
-    async def rescore(case_id: str, body: Submission, request: Request):
-        demo, sid = require(request, "applicant")
-        case = demo.get_case(case_id, sid)
+    @app.post("/lan/banker/{case_id}/rescore", status_code=202)
+    async def staff_rescore(case_id: str, body: StaffSubmission, request: Request):
+        demo, sid = require(request, "banker")
+        case = demo.get_case(case_id)
         if body.request_id in case["requests"]:
             return {"id": case_id, "revision": case["requests"].index(body.request_id) + 1}
-        if case["status"] not in ("scored", "failed") or (case["dispute"] or {}).get("outcome") == "open":
-            raise HTTPException(409, "Wait for scoring or the dispute review to finish.")
-        return demo.queue(sid, body, case)
+        demo.can_rescore(case, body.revision)
+        application_row(body.inputs)
+        online = case.get("online")
+        if not wf.consent_valid(online):
+            raise HTTPException(409, "A required consent was withdrawn.")
+        if online:
+            online = {**wf.event_time(online, "Staff re-score"), "acceptance": None,
+                      "quote": wf.disclosure(body.inputs, online["offer"])}
+        demo.security.event("banker", sid, "staff_rescore", case_id)
+        return demo.queue(case["owner"], body.inputs, body.request_id, case, online)
 
     @app.post("/lan/applicant/{case_id}/dispute")
     async def dispute(case_id: str, body: Note, request: Request):
         demo, sid = require(request, "applicant")
         case = demo.get_case(case_id, sid)
-        if case["decision"] != "rejected" or case["dispute"] is not None:
-            raise HTTPException(409, "A dispute requires a rejected application with no existing dispute on this revision.")
-        updated = {**case, "dispute": {"note": note_text(body), "outcome": "open"}, "updated_at": time.time()}
-        demo.save(updated, "dispute_opened")
-        demo.publish(owner=sid)
+        previous = case["dispute"]
+        if case["decision"] != "rejected" or (previous and previous["outcome"] != "documents_requested"):
+            raise HTTPException(409, "A dispute requires a rejection or a request for documents.")
+        note = note_text(body)
+        dispute = {**(previous or {}), "note": note, "outcome": "open",
+                   "history": [*(previous or {}).get("history", []),
+                               {"at": wf.iso(), "step": "Documents supplied" if previous else "Submitted", "note": note}]}
+        demo.update(case, "dispute_opened", dispute=dispute)
         return {"outcome": "open"}
 
     @app.post("/lan/banker/{case_id}/decision")
     async def decide(case_id: str, body: Decision, request: Request):
-        demo, _ = require(request, "banker")
+        demo, actor = require(request, "banker")
         case = demo.get_case(case_id)
         if body.revision != case["revision"] or case["status"] != "scored" or case["decision"] is not None:
             raise HTTPException(409, "This revision is no longer awaiting a decision.")
-        demo.save({**case, "decision": body.decision, "updated_at": time.time()}, "banker_decision")
-        demo.publish(owner=case["owner"])
+        online = case.get("online")
+        if body.decision == "approved" and not wf.consent_valid(online):
+            raise HTTPException(409, "A required consent was withdrawn.")
+        demo.security.event("banker", actor, "decision_" + body.decision, case_id)
+        if online:
+            online = wf.event_time(online, "Banker " + body.decision)
+        demo.update(case, "banker_decision", decision=body.decision, decision_note=body.note.strip(), online=online)
         return {"decision": body.decision}
 
     @app.post("/lan/banker/{case_id}/review")
     async def review(case_id: str, body: Review, request: Request):
-        demo, _ = require(request, "banker")
+        demo, actor = require(request, "banker")
         case = demo.get_case(case_id)
         if body.revision != case["revision"] or (case["dispute"] or {}).get("outcome") != "open":
             raise HTTPException(409, "This dispute is no longer open.")
-        resolved = {**case["dispute"], "outcome": body.outcome, "review_note": note_text(body)}
-        demo.save({**case, "dispute": resolved, "updated_at": time.time()}, "dispute_reviewed")
-        demo.publish(owner=case["owner"])
+        note = note_text(body)
+        resolved = {**case["dispute"], "outcome": body.outcome, "review_note": note,
+                    "history": [*case["dispute"].get("history", []),
+                                {"at": wf.iso(), "step": body.outcome, "note": note}]}
+        demo.security.event("banker", actor, "dispute_" + body.outcome, case_id)
+        if body.outcome == "accepted" and body.apply_correction:
+            findings = case["result"].get("findings", [])
+            if not findings or not wf.consent_valid(case.get("online")):
+                raise HTTPException(409, "No supported correction or consent remains on this revision.")
+            item = findings[0]
+            inputs = {**case["inputs"], item["field"]: item["correction"]}
+            online = case.get("online")
+            if online:
+                online = wf.event_time(online, "Evidence correction accepted")
+            corrected = demo.queue(case["owner"], inputs, secrets.token_hex(16), {**case, "dispute": resolved}, online)
+            return {"outcome": body.outcome, **corrected}
+        demo.update(case, "dispute_reviewed", dispute=resolved)
         return {"outcome": body.outcome}
 
+    app.include_router(loan_routes.install(require, require_auditor))
     app.mount("/lan-assets", StaticFiles(directory=ASSETS), name="lan-assets")
     return app
 
 
 def configured_app():
     codes = {role: os.environ.get(f"SPASHTA_{role.upper()}_CODE", "") for role in ROLES}
+    codes["auditor"] = os.environ.get("SPASHTA_AUDITOR_CODE", "")
     return create_app(os.environ.get("SPASHTA_DB", "fixtures/out/lan.sqlite"), codes)

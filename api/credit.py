@@ -39,10 +39,14 @@ def prepare_model(blob, manifest, data=None):
     scores=predict(pool)
     indices=np.flatnonzero(scores<cutoff)
     close=indices[np.argsort(scores[indices])[-max(20,len(indices)//10):]]
+    references, weights = representative_records(pool[close])
+    return predict,cutoff,references,weights,data[40000],version
+
+
+def representative_records(matrix):
     from scipy.spatial.distance import cdist
-    matrix=pool[close]
     distances=cdist(matrix/np.maximum(matrix.std(axis=0),1e-5),matrix/np.maximum(matrix.std(axis=0),1e-5))
-    centers=np.linspace(0,len(close)-1,20,dtype=int)
+    centers=np.linspace(0,len(matrix)-1,20,dtype=int)
     for _ in range(20):
         assignment=distances[:,centers].argmin(axis=1)
         next_centers=centers.copy()
@@ -53,8 +57,8 @@ def prepare_model(blob, manifest, data=None):
         if np.array_equal(centers,next_centers):
             break
         centers=next_centers
-    weights=np.bincount(distances[:,centers].argmin(axis=1),minlength=20)/len(close)
-    return predict,cutoff,matrix[centers],weights,data[40000],version
+    weights=np.bincount(distances[:,centers].argmin(axis=1),minlength=20)/len(matrix)
+    return matrix[centers],weights
 
 
 def compute(row, active=None):

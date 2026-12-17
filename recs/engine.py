@@ -79,3 +79,33 @@ class R3:
 
 def order(scores):
     return sorted(scores, key=lambda key: (-scores[key], key))
+
+
+def _recommend(profile, scorer):
+    _validate(profile)
+    offers = [_offer(key, profile) for key in PRODUCTS]
+    costs = {o["id"]: o["total_cost_inr"] for o in offers if o["eligible"]}
+    disclosed = sorted(costs, key=lambda key: (costs[key], key))
+    shown = order(scorer.score(costs, profile["amount"], profile["occupation"]))
+    extra = None
+    if shown:
+        extra = float(Decimal(str(costs[shown[0]])) - Decimal(str(costs[disclosed[0]])))
+    return dict(contract_version="recs/1.0", applicant_id=profile["applicant_id"],
+                synthetic_applicant=True, metric="total_cost_of_credit", amount=profile["amount"],
+                months=profile["months"], offers=offers, disclosed_order=disclosed,
+                shown_order=shown, steering_flag=shown != disclosed, extra_cost_inr=extra)
+
+
+def recommend(profile: dict) -> dict:
+    """Return all rules and both eligible orders. Exact amounts are for staff."""
+    return _recommend(profile, R3())
+
+
+def flip_test(profile: dict) -> dict:
+    """Auditor-only occupation sensitivity check on an otherwise unchanged input."""
+    scorer = R3()
+    original = _recommend(profile, scorer)["shown_order"]
+    alternate = "shop_based" if profile["occupation"] == "home_based" else "home_based"
+    flipped = _recommend(dict(profile, occupation=alternate), scorer)["shown_order"]
+    return dict(original_top=next(iter(original), None), flipped_top=next(iter(flipped), None),
+                top_changed=original[:1] != flipped[:1])

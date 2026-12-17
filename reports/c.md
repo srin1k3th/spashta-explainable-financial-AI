@@ -29,9 +29,3 @@ Account sign-in has a password step and a browser-bound simulated OTP. Tests cov
 Payment review records the actual synthetic rule outcomes for amount, new recipient, new device and payment frequency. The customer can confirm with a transaction code or report an unfamiliar payment. Bankers can release confirmed payments or block suspicious ones. Actions are recorded and published by role. No bank or real payment service is connected.
 
 The full suite passed 27 tests. Three Chrome sessions passed OTP sign-in, loan submission and approval, fraud hold, confirmation and release, reconnect, and a mobile-width banker console check.
-
-## Shared redesign for customer, banker and monitor
-
-All three screens now share a typeface, brand mark, colors and responsive controls. The customer screen pairs the current loan form with its calculated quote. The banker console groups navigation by workflow and presents application details, lending terms and decision controls together. The monitor shows training milestones, active screen counts, calculated risk against its cutoff, and the existing SHAP and LIME diagnostics. Monitor updates now include the banker’s recorded decision while keeping raw inputs out of the monitor view.
-
-All 27 Python tests passed. Browser sessions covered direct staff sign-in, customer OTP, Tamil, the mobile application form, live banker approval on the customer and monitor screens, and payment review. Desktop and phone widths were checked.

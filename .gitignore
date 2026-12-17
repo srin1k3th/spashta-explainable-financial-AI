@@ -1,0 +1,19 @@
+# Blind test material never enters this repo
+BLIND_SPEC.md
+**/BLIND_SPEC*
+blind/
+# Never bring the ideation prototype in here
+prototype/
+# Generated data and models (rebuilt from seeded scripts)
+data/out/
+fixtures/out/
+*.onnx
+# Environments
+.venv/
+venv/
+wheels/
+__pycache__/
+*.pyc
+.env
+.DS_Store
+Thumbs.db

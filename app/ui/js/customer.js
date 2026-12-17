@@ -281,7 +281,7 @@ export async function offers(el, { aid }) {
       const list = (cheapestOnly ? eligible.slice(0, 1) : eligible).map((o, i) => `
         <div class="card ${i === 0 ? "note-navy" : ""}">
           <div class="row spread"><b>${esc(t("product." + o.id))}</b>${i === 0 ? `<span class="chip navy">1</span>` : `<span class="chip">${i + 1}</span>`}</div>
-          <div style="font-size:1.4em;font-weight:700;color:var(--primary)">${inr(o.total_cost_inr)}</div>
+          <div class="big">${inr(o.total_cost_inr)}</div>
           <div class="small muted">${esc(t("offers.cost", { m: r.months }))} · ${esc(t("offers.emi", { emi: inr(o.emi_inr) }))} · ${esc(t("offers.apr", { apr: o.apr_pct, fee: inr(o.fee_inr) }))}</div>
           ${o.suitability_warnings.map((w) => `<div class="small" style="margin-top:.3rem">${icon("alert")} ${esc(t("offers.warning", { w: t("offwarn." + w) }))}</div>`).join("")}
           ${chosen === o.id ? `<div class="help small" style="margin-top:.5rem">${esc(t("offers.applied"))}</div>` : ""}

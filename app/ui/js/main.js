@@ -27,8 +27,8 @@ function parse() {
   return { parts: path.split("/").filter(Boolean), params };
 }
 
-const liveDot = () => live.status === "live" ? `<span style="color:#1b7f3b">●</span> Live`
-  : live.status === "polling" ? `<span style="color:#b26b00">●</span> Polling` : live.status === "off" ? "" : `<span style="color:#b26b00">●</span> Reconnecting…`;
+const liveDot = () => live.status === "live" ? `<span style="color:var(--primary)">●</span> Live`
+  : live.status === "polling" ? `<span style="color:var(--warn)">●</span> Polling` : live.status === "off" ? "" : `<span style="color:var(--warn)">●</span> Reconnecting…`;
 onLive((m) => { if (m.kind === "status") { const d = document.getElementById("livedot"); if (d) d.innerHTML = liveDot(); } });
 
 function topbar(area) {

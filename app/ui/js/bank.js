@@ -721,7 +721,7 @@ export async function risk(el, { aid }) {
         <div class="row"><a class="btn sm ghost" href="#/b/work/${aid}">Loan decision</a><a class="btn sm ghost" href="#/b/programs/${aid}">Programs</a></div></div>
       ${r.record_flags ? `<div class="note-red small">${icon("alert")} The credit record has ${r.record_flags} suspected error(s). The risk below may be overstated: check the loan decision's record check before acting.</div>` : ""}
       <div class="two">
-        <div class="card"><p class="small muted">Predicted chance of default</p><p style="font-size:2rem;margin:.2rem 0"><b>${pct(r.pd, 1)}</b> ${bandChip(r.band)}</p>
+        <div class="card"><p class="small muted">Predicted chance of default</p><p class="big" style="margin:.2rem 0"><b>${pct(r.pd, 1)}</b> ${bandChip(r.band)}</p>
           <p class="small">Low-risk repayers average <b>${pct(r.reference_pd, 1)}</b>. The gap is ${num(r.score_logodds - r.reference_logodds, 2)} in log-odds, split below.</p></div>
         <div class="card"><h3>What the officer can offer</h3>
           ${r.actions.length ? `<ul class="small">${r.actions.map((a) => `<li>${esc(a.text)} <span class="muted">(${esc(FEAT(a.feature))})</span></li>`).join("")}</ul>` : `<p class="small muted">No actionable driver. The risk comes from history or facts the borrower can't change now.</p>`}

@@ -38,9 +38,9 @@ function chart(hist) {
     return `<polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="2" class="${cls}"/>`;
   };
   const a = hist.map((h) => h.val_auc), l = hist.map((h) => h.val_loss);
-  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;color:var(--navy, #0b2a5b)" role="img" aria-label="Validation AUC and loss by epoch">
-    ${line("val_auc", Math.min(...a), Math.max(...a), "")}<g style="color:#999">${line("val_loss", Math.min(...l), Math.max(...l), "")}</g></svg>
-    <p class="small muted">Navy: validation AUC (higher is better) · grey: validation log-loss (lower is better), per epoch</p>`;
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;color:var(--primary)" role="img" aria-label="Validation AUC and loss by epoch">
+    ${line("val_auc", Math.min(...a), Math.max(...a), "")}<g style="color:#b8b4a8">${line("val_loss", Math.min(...l), Math.max(...l), "")}</g></svg>
+    <p class="small muted">Green: validation AUC (higher is better) · grey: validation log-loss (lower is better), per epoch</p>`;
 }
 export function trainingHTML(t, canStart) {
   const run = t && !["done", "failed", "cancelled"].includes(t.phase);
@@ -51,7 +51,7 @@ export function trainingHTML(t, canStart) {
   const prog = t.epochs ? (t.epoch || 0) / t.epochs : 0;
   return head + `<p class="small">${esc(t.job_id)} · started by ${esc(t.by_name || t.by)} ${t.started ? ago(t.started) : ""} · <b>${esc(t.phase)}</b>
       ${run && t.eta_seconds != null ? ` · about ${Math.ceil(t.eta_seconds)} s left` : ""}</p>
-    <div class="progress" style="background:#e8ecf3;border-radius:6px;height:.7rem;overflow:hidden"><div style="width:${Math.round(prog * 100)}%;height:100%;background:var(--navy, #0b2a5b);transition:width .3s"></div></div>
+    <div class="progress" style="background:var(--soft);border-radius:999px;height:.5rem;overflow:hidden"><div style="width:${Math.round(prog * 100)}%;height:100%;background:var(--primary);transition:width .3s"></div></div>
     <p class="small muted">Epoch ${t.epoch || 0} of ${t.epochs}${t.n_train ? ` · ${t.n_train.toLocaleString()} training rows, ${t.n_val.toLocaleString()} validation rows · ${esc(t.architecture)}` : ""}</p>
     ${last ? `<table class="t small"><tr><th>Epoch</th><th>Train loss</th><th>Val loss</th><th>Val AUC</th><th>Val Brier</th></tr>
       ${t.history.slice(-4).map((h) => `<tr><td>${h.epoch}</td><td class="mono">${num(h.train_loss, 4)}</td><td class="mono">${num(h.val_loss, 4)}</td><td class="mono">${num(h.val_auc, 4)}</td><td class="mono">${num(h.val_brier, 4)}</td></tr>`).join("")}</table>` : ""}
@@ -92,7 +92,7 @@ export async function monitor(el) {
   st.recent.filter((e) => e.kind !== "explain_metric").forEach(push);
   let training = st.training, metrics = st.metrics, presence = st.presence;
   el.innerHTML = `<div style="max-width:1400px;margin:0 auto;padding:1rem">
-    <div class="row spread wrap"><div><h1 style="margin:0">Spashta · live</h1><p class="muted" style="margin:.2rem 0">Three screens, one bank: the applicant's phone, the banker's console, and this monitor. Synthetic data.</p></div>
+    <div class="row spread wrap"><div><h1 style="margin:0">Spashta, live</h1><p class="muted" style="margin:.2rem 0">Three screens, one bank: the applicant's phone, the banker's console, and this monitor. Synthetic data.</p></div>
       <div class="row wrap" id="mhead"></div></div>
     <div class="two" style="margin-top:.8rem">
       <div class="card"><h2>${icon("user")} Applicant PC</h2><ul class="plain stack small" id="lane-applicant"></ul></div>

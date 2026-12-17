@@ -286,7 +286,7 @@ function noteControl(key, placeholder) {
 function disputeDetails(dispute, composer = null, viewer = role) {
   if (!dispute) return [];
   const entries = dispute.history?.length ? dispute.history : [
-    { step: "Submitted", note: dispute.note },
+    ...(dispute.note ? [{ step: "Submitted", note: dispute.note }] : []),
     ...(dispute.review_note ? [{ step: dispute.outcome, note: dispute.review_note }] : []),
   ];
   const applicantSteps = ["Submitted", "Documents supplied", "Applicant message"];
@@ -300,8 +300,10 @@ function disputeDetails(dispute, composer = null, viewer = role) {
       ...(statusSteps[item.step] ? [el("p", t(statusSteps[item.step]), "dispute-event")] : []),
       el("p", item.note, "note"));
   });
+  const thread = messages.length ? wrap("ol", "dispute-messages", ...messages) :
+    el("p", t("No messages in this conversation."), "muted");
   return [wrap("section", "dispute-thread", wrap("div", "split", el("h3", t("Dispute conversation")), tag(dispute.outcome)),
-    wrap("ol", "dispute-messages", ...messages), ...(composer ? [composer] : []))];
+    thread, ...(composer ? [composer] : []))];
 }
 
 function history(entries) {

@@ -85,3 +85,7 @@ The applicant screen now shows one profile identity. Changing the selection upda
 ## Applicant and banker dispute conversation
 
 Dispute history now appears as a conversation with sender labels and timestamps. Both sides can reply while a dispute is active. Banker decisions still use the review controls and appear in the thread. A browser check against a database copy sent messages in both directions and confirmed they appeared on the other screen through the existing WebSocket.
+
+## Dispute conversation reset
+
+The applicant and banker threads show an empty state when no messages are present. An active dispute still accepts replies, and the grievance queue displays a dash for an empty note. The LAN maintenance operation backs up the database and clears only the message fields in current and archived dispute threads. It compares each case before and after to verify that application data, decisions and dispute statuses are preserved. Audit records are retained.

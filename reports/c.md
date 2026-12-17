@@ -29,3 +29,11 @@ Account sign-in has a password step and a browser-bound simulated OTP. Tests cov
 Payment review records the actual synthetic rule outcomes for amount, new recipient, new device and payment frequency. The customer can confirm with a transaction code or report an unfamiliar payment. Bankers can release confirmed payments or block suspicious ones. Actions are recorded and published by role. No bank or real payment service is connected.
 
 The full suite passed 27 tests. Three Chrome sessions passed OTP sign-in, loan submission and approval, fraud hold, confirmation and release, reconnect, and a mobile-width banker console check.
+
+## Customer loan review and explanations
+
+The customer confirmation dialog groups monthly and total repayments above the cost breakdown. Consent rows align large checkboxes to the first line of their labels and use the full row as the click target. The dialog names the confirmation-code step when it opens.
+
+Declined applications show the explanation and supported record differences in plain language. Record comparisons label the original entry and the suggested correction. The customer can download the correction letter and open the bank review form from the same application. The interface uses the existing decision reasons and evidence findings and adds English and Tamil copy in `api/lan_ui`. No model calls or scoring changes were added.
+
+All 27 Python tests passed. The browser check tested the review at 320, 390 and 900 CSS pixels, signed a loan, forced a reconnect, and checked the declined decision, evidence labels, PDF link and review form. Testing used Chrome on one Mac. Implementation commit `4364f13`.

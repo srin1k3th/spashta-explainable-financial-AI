@@ -115,7 +115,7 @@ function formSelection() {
   purpose.name = "purpose";
   purpose.append(...Object.entries(purposes).map(([key, label]) => option(key, label)));
   purpose.value = "other";
-  return { profile: wrap("label", "", editorLabel("Demo profile"), select),
+  return { profile: select,
     purpose: wrap("label", "", editorLabel("What is the loan for?"), purpose) };
 }
 
@@ -131,9 +131,9 @@ function productOptions() {
   Object.assign(pledge, { type: "checkbox", name: "willing_to_pledge" });
   const compare = button(t("Compare offers"), compareOffers, true);
   compare.dataset.label = "Compare offers";
-  const choices = details(t("Compare loan offers"), wrap("div", "stack", wrap("div", "fields",
-    wrap("label", "", editorLabel("Synthetic gold value (₹)"), gold),
-    wrap("label", "check-label", pledge, editorLabel("Open to pledging gold"))),
+  const choices = details(t("Compare loan offers"), wrap("div", "stack offer-controls", wrap("div", "fields offer-fields",
+    wrap("label", "", editorLabel("Gold value (₹)"), gold),
+    wrap("label", "review-consent offer-pledge", pledge, editorLabel("Include gold-backed loans"))),
     wrap("div", "actions", compare)));
   choices.querySelector("summary").dataset.label = "Compare loan offers";
   return choices;
@@ -146,8 +146,10 @@ function refreshQuote() {
   const amount = form.elements.loan_amount;
   const months = form.elements.loan_tenure_months;
   const output = $("quote-live");
+  const costs = $("loan-cost-details");
   if (!amount.validity.valid || !months.validity.valid) {
     output.replaceChildren();
+    costs.hidden = true;
     return;
   }
   const data = { amount: Number(amount.value), months: Number(months.value) };
@@ -161,11 +163,15 @@ function refreshQuote() {
       if (!response.ok) throw new Error("Quote unavailable for these terms.");
       const result = await response.json();
       if (controller !== quoteController) return;
-      const cost = details(t("See interest, fees and total"), loanTerms(result), output.querySelector("details")?.open);
       output.replaceChildren(wrap("div", "split", el("p", t("Estimated monthly payment")),
-        el("strong", inr(result.emi_inr), "monthly-payment")), cost);
+        el("strong", inr(result.emi_inr), "monthly-payment")));
+      costs.querySelector(".loan-cost-values").replaceChildren(loanTerms(result));
+      costs.hidden = false;
     } catch (error) {
-      if (!controller.signal.aborted) output.replaceChildren(el("p", t(error.message), "muted"));
+      if (!controller.signal.aborted) {
+        costs.hidden = true;
+        output.replaceChildren(el("p", t(error.message), "muted"));
+      }
     }
   }, 170);
 }

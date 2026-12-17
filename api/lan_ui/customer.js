@@ -60,6 +60,11 @@ function initApplicant() {
   const quote = el("section", undefined, "customer-quote");
   quote.id = "quote-live";
   quote.setAttribute("aria-live", "polite");
+  const costs = details(t("See interest, fees and total"), el("div", undefined, "loan-cost-values"));
+  costs.id = "loan-cost-details";
+  costs.className = "loan-cost-details";
+  costs.hidden = true;
+  costs.querySelector("summary").dataset.label = "See interest, fees and total";
   const loanFields = wrap("fieldset", "customer-form-section",
     wrap("legend", "", editorLabel("Loan details")),
     wrap("div", "fields customer-fields", basicLabels.get("loan_amount"), basicLabels.get("loan_tenure_months")),
@@ -71,7 +76,7 @@ function initApplicant() {
   other.querySelector("summary").dataset.label = "Other application details";
   form = wrap("form", "stack customer-form",
     wrap("dl", "customer-applicant-name-row", termPair("Applicant", "")), loanFields, incomeFields,
-    wrap("div", "customer-extra", other, productOptions()), wrap("div", "actions customer-submit", send));
+    wrap("div", "customer-extra", other, productOptions()), costs, wrap("div", "actions customer-submit", send));
   form.id = "customer-loan-form";
   form.querySelector(".customer-applicant-name-row dt").dataset.label = "Applicant";
   form.querySelector(".customer-applicant-name-row dd").className = "customer-applicant-name";
@@ -115,7 +120,7 @@ function translateEditor() {
   renderApplicantIdentity();
   const update = Boolean(form.dataset.case);
   form.querySelector(".customer-applicant-name").textContent = activeApplicantName(draftFixture);
-  $("profile-selector").querySelector("[data-label]").textContent = t("Demo profile");
+  form.elements.fixture.setAttribute("aria-label", t("Switch applicant profile"));
   form.querySelector("button[type=submit]").textContent = t(update ? "Review my changes" : "Review my application");
   editor.querySelector("h2").textContent = t(update ? "Update your application" : "Apply for a loan");
   editor.querySelector("p").textContent = t("Enter the amount you need and see what you could pay each month.");

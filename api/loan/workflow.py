@@ -147,10 +147,18 @@ class Challenges:
                                            digest=self.digest(challenge_id, code), payload=payload)
         return {"challenge_id": challenge_id, "demo_code": code, "expires_in": 180}
 
-    def verify(self, actor, purpose, binding, request):
-        challenge = self.pending.get(request.challenge_id)
+    def get(self, actor, purpose, binding, challenge_id):
+        challenge = self._get(actor, purpose, binding, challenge_id)
+        return challenge["payload"]
+
+    def _get(self, actor, purpose, binding, challenge_id):
+        challenge = self.pending.get(challenge_id)
         if not challenge or challenge["expires"] <= time.time() or challenge["owner"] != (actor, purpose, binding):
             raise HTTPException(400, "This confirmation code has expired or belongs to a different request.")
+        return challenge
+
+    def verify(self, actor, purpose, binding, request):
+        challenge = self._get(actor, purpose, binding, request.challenge_id)
         if not hmac.compare_digest(challenge["digest"], self.digest(request.challenge_id, request.code)):
             challenge["remaining"] -= 1
             if not challenge["remaining"]:

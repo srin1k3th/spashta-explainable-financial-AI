@@ -18,6 +18,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from api import auth, fraud
 from api.credit import application_row, form_data, prepare_model
 from api.loan import analysis, programs, routes as loan_routes, workflow as wf
 from api.loan.security import Security
@@ -26,14 +27,9 @@ from engine.record.store import append, connect
 
 Role = Literal["monitor", "applicant", "banker"]
 ROLES = ("monitor", "applicant", "banker")
-SESSION_SECONDS = 12 * 3600
-AuthRole = Literal["monitor", "applicant", "banker", "auditor"]
+AuthRole = auth.AuthRole
 ASSETS = Path(__file__).with_name("lan_ui")
 LOGGER = logging.getLogger(__name__)
-
-
-class Login(BaseModel):
-    code: str = Field(max_length=256)
 
 
 class Note(BaseModel):
@@ -86,6 +82,8 @@ def model_summary(report):
 class Demo:
     def __init__(self, path, codes):
         self.codes = {role: codes[role].encode() for role in ROLES}
+        self.legacy_applicant_code = codes.get("legacy_applicant", "").encode()
+        self.second_customer_code = codes.get("second_customer", "").encode()
         if any(not 16 <= len(code) <= 256 for code in self.codes.values()) or len(set(self.codes.values())) != 3:
             raise ValueError("Configure three distinct role passcodes of at least 16 bytes.")
         auditor = codes.get("auditor")
@@ -93,6 +91,9 @@ class Demo:
             if not 16 <= len(auditor.encode()) <= 256 or auditor.encode() in self.codes.values():
                 raise ValueError("Configure a distinct auditor passcode of at least 16 bytes.")
             self.codes["auditor"] = auditor.encode()
+        if self.second_customer_code and (not 16 <= len(self.second_customer_code) <= 256
+                                          or self.second_customer_code in self.codes.values()):
+            raise ValueError("Configure a distinct second customer password of at least 16 bytes.")
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.db = connect(path)
         self.db.executescript("""
@@ -125,6 +126,7 @@ class Demo:
         self.active = None
         self.training = {"state": "idle", "stages": [], "report": None}
         self.sockets = {}
+        self.fraud = fraud.Fraud(self.db, self.publish)
         self.jobs = set()
         self.scorer = ThreadPoolExecutor(max_workers=1, thread_name_prefix="spashta-score")
         self.diagnostics = ThreadPoolExecutor(max_workers=1, thread_name_prefix="spashta-review")
@@ -212,16 +214,6 @@ class Demo:
         return hmac.new(self.key, role.encode() + b"\0" + self.codes.get(role, b"") + b"\0" + payload.encode(),
                         hashlib.sha256).hexdigest()
 
-    def signed_owner(self, role, sid):
-        return f"{sid}.{self.signature(role, 'owner:' + sid)}"
-
-    def owner(self, request, role):
-        sid, _, signature = request.cookies.get(f"spashta_owner_{role}", "").partition(".")
-        if (len(sid) == 32 and sid.isascii() and signature.isascii()
-                and hmac.compare_digest(signature, self.signature(role, "owner:" + sid))):
-            return sid
-        return None
-
     def token(self, role, sid, expiry):
         payload = f"{sid}.{expiry}.{secrets.token_hex(8)}"
         return f"{payload}.{self.signature(role, payload)}"
@@ -258,7 +250,8 @@ class Demo:
                              | {"partial_shap": case.get("partial_shap")})
                 continue
             cases.append(self.case_view(case, role))
-        state = {"type": "snapshot", "model_ready": self.active is not None, "cases": cases}
+        state = {"type": "snapshot", "model_ready": self.active is not None, "cases": cases,
+                 "payments": self.fraud.snapshot(role, sid)}
         if role == "monitor":
             state.update(training=self.training, connections={
                 target: sum(role == target for role, _ in self.sockets.values()) for target in ROLES
@@ -486,25 +479,7 @@ def create_app(path, codes):
             return require(request, "auditor")
         return require(request, "monitor")
 
-    @app.post("/lan/{role}/login", status_code=204)
-    async def login(role: AuthRole, body: Login, request: Request):
-        demo = request.app.state.demo
-        peer = request.client.host if request.client else "local"
-        demo.security.check_lock(role, peer)
-        if role not in demo.codes or not hmac.compare_digest(body.code.encode(), demo.codes[role]):
-            demo.security.event(role, peer, "sign_in_failed")
-            raise HTTPException(401, "Incorrect role passcode.")
-        session = demo.session(request, role)
-        sid = session[0] if session else demo.owner(request, role) or secrets.token_hex(16)
-        response = Response(status_code=204)
-        expiry = int(time.time()) + SESSION_SECONDS
-        token = demo.token(role, sid, expiry)
-        demo.security.start(role, sid, token, expiry, previous=request.cookies.get(f"spashta_{role}"))
-        secure = request.url.scheme == "https"
-        response.set_cookie(f"spashta_{role}", token, max_age=SESSION_SECONDS, httponly=True, samesite="strict", secure=secure)
-        response.set_cookie(f"spashta_owner_{role}", demo.signed_owner(role, sid), max_age=30 * 86400,
-                            httponly=True, samesite="strict", secure=secure)
-        return response
+    auth.install(app, require)
 
     @app.get("/lan/{role}/session")
     async def session_info(role: AuthRole, request: Request):
@@ -672,11 +647,14 @@ def create_app(path, codes):
         return {"outcome": body.outcome}
 
     app.include_router(loan_routes.install(require, require_auditor))
+    app.include_router(fraud.routes(require))
     app.mount("/lan-assets", StaticFiles(directory=ASSETS), name="lan-assets")
     return app
 
 
 def configured_app():
     codes = {role: os.environ.get(f"SPASHTA_{role.upper()}_CODE", "") for role in ROLES}
+    codes["legacy_applicant"] = os.environ.get("SPASHTA_LEGACY_APPLICANT_CODE", "")
+    codes["second_customer"] = os.environ.get("SPASHTA_SECOND_CUSTOMER_CODE", "")
     codes["auditor"] = os.environ.get("SPASHTA_AUDITOR_CODE", "")
     return create_app(os.environ.get("SPASHTA_DB", "fixtures/out/lan.sqlite"), codes)

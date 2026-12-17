@@ -376,6 +376,23 @@ def install(require, require_auditor):
             raise HTTPException(503, "Train the ensemble to compute a report.")
         return await demo.report(refresh)
 
+    @api.get("/lan/banker/records")
+    async def records(request: Request):
+        demo, actor = require(request, "banker")
+        bank_action(demo, actor, "view_decision_records", "")
+        rows = record_rows(demo.db)
+        events = []
+        for seq, _, target, action, raw, previous, signature in reversed(rows[-80:]):
+            data = json.loads(raw)
+            case = demo.cases.get(target)
+            result = data.get("result") or {}
+            events.append(dict(seq=seq, action=action, target=target, digest=signature, previous=previous,
+                               ref=case["reference"] if case else target,
+                               revision=data.get("revision"), status=data.get("decision") or data.get("status"),
+                               model=result.get("version"), replayable=action == "scored" and bool(result.get("version")),
+                               at=data.get("updated_at") or data.get("at")))
+        return {"chain": verify(rows), "events": events}
+
     @api.get("/lan/auditor/overview")
     async def audit_overview(request: Request):
         demo, actor = require_auditor(request)

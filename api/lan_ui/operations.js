@@ -1,11 +1,11 @@
 "use strict";
 
 const navigation = [
-  ["overview", "Overview", "⌂"], ["workbench", "Decision workbench", "⌕"],
-  ["applications", "Online applications", "▤"], ["consults", "Program consults", "▣"],
-  ["risk", "Default risk", "△"], ["grievances", "Grievance queue", "☷"],
-  ["record", "Record", "↻"], ["report", "Report card", "▥"], ["fraud", "Fraud queue", "◇"],
-  ["models", "Models", "▱"], ["audit", "Bias and proxy audit", "⚖"],
+  ["overview", "Overview"], ["workbench", "Decision workbench"],
+  ["applications", "Online applications"], ["consults", "Program consults"],
+  ["risk", "Default risk"], ["grievances", "Grievance queue"],
+  ["record", "Record"], ["report", "Report card"], ["fraud", "Fraud queue"],
+  ["models", "Models"], ["audit", "Bias and proxy audit"],
 ];
 const paymentLabels = {
   allowed: "Allowed", held: "Payment held", confirmed: "Customer confirmed", reported: "Customer reported",
@@ -78,7 +78,6 @@ function applicationTable(items, mode = "full") {
 function reviewShortcut(label, total, open) {
   const control = button("", open, true);
   control.classList.add("review-shortcut");
-  if (total) control.classList.add("has-items");
   control.append(el("span", label), el("strong", count(total)));
   return control;
 }
@@ -134,7 +133,7 @@ function grievances() {
 function bankerScoreSummary(result) {
   if (!result) return [];
   const margin = pp((result.probability - result.threshold) * 100);
-  const score = wrap("div", "banker-score-summary " + (result.denied ? "score-attention" : "score-info"),
+  const score = wrap("div", "banker-score-summary",
     wrap("div", "split banker-score-header", el("h3", "Model check"), modelCheck(result)),
     stats([["Default estimate", percent(result.probability)], ["Model cutoff", percent(result.threshold)],
       ["Difference from cutoff", margin], ["Repayment burden", percent(result.burden)]]));
@@ -218,16 +217,14 @@ function renderConsole(workbench, selectedCase) {
   const screen = navigation.find(([id]) => id === view) || navigation[0];
   const [id, title] = screen;
   $("title").textContent = title;
-  const nav = wrap("nav", "console-nav", el("p", "BANK X · CONSOLE", "eyebrow"));
+  const nav = el("nav", undefined, "console-nav");
   nav.setAttribute("aria-label", "Bank console navigation");
-  for (const [name, label, glyph] of navigation) {
-    const link = wrap("a", "", el("span", glyph, "nav-mark"), el("span", label));
+  for (const [name, label] of navigation) {
+    const link = el("a", label);
     link.href = "#" + name;
-    link.firstChild.setAttribute("aria-hidden", "true");
     if (name === id) link.setAttribute("aria-current", "page");
     nav.append(link);
   }
-  nav.append(el("p", "Banker · synthetic workspace", "muted nav-footer"));
   const content = {
     overview,
     workbench: () => workbench,
@@ -251,9 +248,16 @@ function renderConsole(workbench, selectedCase) {
     audit: () => wrap("div", "stack", panel("Offer steering audit", button("Open model and risk report", openReport, true)),
       panel("Restricted audit", button("Open auditor view", () => openAudit(selectedCase)))),
   }[id]();
-  workspace.replaceChildren(wrap("div", "console-shell", nav, wrap("div", "console-content stack",
-    wrap("header", "split console-heading", el("h1", title), el("span", "Synthetic data", "tag")), content)));
+  const navOffset = workspace.querySelector(".console-nav")?.scrollLeft ?? 0;
+  const heading = wrap("header", "console-heading",
+    wrap("div", "console-title", el("h1", title), el("span", "Synthetic data", "tag")), $("toolbar"));
+  workspace.replaceChildren(wrap("div", "console-shell", nav, wrap("div", "console-content stack", heading, content)));
+  nav.scrollLeft = navOffset;
   if (activeScreen !== id) {
+    const current = nav.querySelector('[aria-current="page"]');
+    const tab = current.getBoundingClientRect();
+    const bounds = nav.getBoundingClientRect();
+    nav.scrollLeft += Math.min(0, tab.left - bounds.left) + Math.max(0, tab.right - bounds.right);
     activeScreen = id;
     window.scrollTo({ top: 0 });
   }
@@ -263,7 +267,7 @@ function renderConsole(workbench, selectedCase) {
     if (heading) {
       heading.tabIndex = -1;
       heading.focus({ preventScroll: true });
-      if (window.matchMedia("(max-width:1100px)").matches) heading.scrollIntoView({ block: "start" });
+      if (window.matchMedia("(max-width:900px)").matches) heading.scrollIntoView({ block: "start" });
     }
   }
 }

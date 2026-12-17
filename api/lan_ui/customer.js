@@ -106,7 +106,7 @@ function translateEditor() {
   if (!form) return;
   renderApplicantIdentity();
   const update = Boolean(form.dataset.case);
-  form.querySelector(".customer-applicant-name").textContent = state.display_name || applicantName(draftFixture);
+  form.querySelector(".customer-applicant-name").textContent = caseApplicantName(state) || t("Applicant");
   form.querySelector("button[type=submit]").textContent = t(update ? "Review my changes" : "Review my application");
   editor.querySelector("h2").textContent = t(update ? "Update your application" : "Apply for a loan");
   editor.querySelector("p").textContent = t("Enter the amount you need and see what you could pay each month.");
@@ -265,7 +265,7 @@ function applicationCard(c, openSections, readOnly = false) {
   return wrap("article", "customer-case stack case-" + tone,
     el("h3", t(title), "customer-status " + tone),
     el("p", t(next), "muted"), wrap("div", "meta customer-case-profile",
-      el("strong", c.display_name || caseApplicantName(c) || t("Applicant")), el("span", c.reference, "mono muted")),
+      el("strong", caseApplicantName(c) || t("Applicant")), el("span", c.reference, "mono muted")),
     ...(c.decision_note ? [el("p", c.decision_note, "note")] : []),
     ...disputeDetails(c.dispute),
     ...(c.decision === "approved" ? terms.slice(2) : []),

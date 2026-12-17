@@ -1,5 +1,9 @@
 const translations = {
   en: {
+    syntheticMode: "Meena’s case", lendingProfile: "LendingClub · Test application",
+    lendingInputs: "LendingClub model inputs", fico: "FICO score", annualUSD: "Annual income (USD)",
+    dti: "Debt-to-income ratio (%)", loanUSD: "Requested loan (USD)", reset: "Reset example", json: "Decision JSON",
+    lendingNote: "Historical U.S. issued loans. This estimates charge-off risk and applies a demo cutoff.",
     profile: "Meena · Synthetic applicant", title: "Loan decision review",
     try: "Try different credit inputs", credit: "Credit score", income: "Monthly income (₹)", debt: "Monthly debt payments (₹)",
     loan: "Requested loan (₹)", tenure: "Loan term (months)", days: "Days past due", assess: "Assess test application",
@@ -20,6 +24,10 @@ const translations = {
     version: "Scorer version", hash: "Audit hash",
   },
   ta: {
+    syntheticMode: "மீனாவின் விண்ணப்பம்", lendingProfile: "LendingClub · சோதனை விண்ணப்பம்",
+    lendingInputs: "LendingClub மாதிரி உள்ளீடுகள்", fico: "FICO மதிப்பெண்", annualUSD: "ஆண்டு வருமானம் (USD)",
+    dti: "கடன்-வருமான விகிதம் (%)", loanUSD: "கோரும் கடன் (USD)", reset: "மாதிரியை மீட்டமை", json: "முடிவின் JSON",
+    lendingNote: "அமெரிக்காவில் வழங்கப்பட்ட பழைய கடன்களின் தரவு. இடர் மதிப்பைச் சோதனை வரம்புடன் ஒப்பிடுகிறது.",
     profile: "மீனா · மாதிரி விண்ணப்பதாரர்", title: "கடன் முடிவு மறுஆய்வு",
     try: "வேறு கடன் விவரங்களைச் சோதியுங்கள்", credit: "கடன் மதிப்பெண்", income: "மாத வருமானம் (₹)", debt: "மாதக் கடன் செலுத்தல் (₹)",
     loan: "கோரும் கடன் தொகை (₹)", tenure: "கடன் காலம் (மாதங்கள்)", days: "தாமத நாட்கள்", assess: "மாதிரி விண்ணப்பத்தை மதிப்பிடு",
@@ -42,6 +50,10 @@ const translations = {
 };
 
 const byId = (id) => document.getElementById(id);
+const lendingClub = new URLSearchParams(location.search).get("model") === "lendingclub";
+byId(lendingClub ? "lendingclub-mode" : "synthetic-mode").setAttribute("aria-current", "page");
+byId("synthetic-inputs").hidden = lendingClub;
+byId("lendingclub-inputs").hidden = !lendingClub;
 const state = { language: "en", decision: null, ticket: null, replay: null, status: "loading", busy: false, demo: true, explanation: null, explaining: false };
 
 function addDetail(list, label, value) {
@@ -60,9 +72,14 @@ function render() {
   document.querySelectorAll("[data-copy]").forEach((node) => {
     node.textContent = copy[node.dataset.copy];
   });
-  document.querySelector("[data-copy=profile]").textContent = state.demo ? copy.profile : copy.synthetic;
+  document.querySelector("[data-copy=profile]").textContent = lendingClub ? copy.lendingProfile : (state.demo ? copy.profile : copy.synthetic);
+  byId("decision-json").hidden = !state.decision;
+  const decisionJSON = state.decision ? {inputs: state.decision.lendingclub_inputs, ...state.decision.assessment} : null;
+  byId("decision-json-body").textContent = decisionJSON ? JSON.stringify(decisionJSON, null, 2) : "";
   byId("status").textContent = copy[state.status] ?? "";
-  byId("decision").hidden = !state.decision || !state.demo;
+  byId("decision").hidden = lendingClub || !state.decision || !state.demo;
+  byId("lendingclub-assess").disabled = state.busy;
+  byId("lendingclub-reset").disabled = state.busy;
   byId("assess").disabled = state.busy;
   byId("restore").disabled = state.busy;
   byId("explanation").hidden = !state.decision;
@@ -140,6 +157,11 @@ async function load(path, key, method = "GET", data) {
     const response = await fetch(path, request);
     if (!response.ok) throw new Error("Request failed");
     state[key] = await response.json();
+    if (key === "decision" && lendingClub && state.demo) {
+      for (const [name, value] of Object.entries(state.decision.lendingclub_inputs)) {
+        byId("lendingclub-application").elements.namedItem(name).value = value;
+      }
+    }
     state.status = "";
     if (key === "decision") loadExplanation();
   } catch {
@@ -162,13 +184,16 @@ byId("replay").addEventListener("click", () => {
 function assess(demo, data) {
   explanationRun++;
   Object.assign(state, { demo, decision: null, explanation: null, ticket: null, replay: null });
-  if (demo) load("/api/demo", "decision");
-  else load("/api/loans/assess", "decision", "POST", data);
+  if (demo) load(lendingClub ? "/api/lendingclub/demo" : "/api/demo", "decision");
+  else load(lendingClub ? "/api/lendingclub/assess" : "/api/loans/assess", "decision", "POST", data);
 }
-byId("application").addEventListener("submit", (event) => {
+function submitAssessment(event) {
   event.preventDefault();
   const data = Object.fromEntries(Array.from(new FormData(event.currentTarget), ([name, value]) => [name, Number(value)]));
   assess(false, data);
-});
+}
+byId("application").addEventListener("submit", submitAssessment);
+byId("lendingclub-application").addEventListener("submit", submitAssessment);
+byId("lendingclub-reset").addEventListener("click", () => assess(true));
 byId("restore").addEventListener("click", () => assess(true));
 assess(true);

@@ -10,9 +10,13 @@
 <body>
   <main>
     <header><span class="brand">Spashta</span><button id="language" type="button" lang="ta">தமிழ்</button></header>
+    <nav class="model-nav" aria-label="Credit model">
+      <a id="synthetic-mode" href="/" data-copy="syntheticMode">Meena’s case</a>
+      <a id="lendingclub-mode" href="/?model=lendingclub">LendingClub</a>
+    </nav>
     <p class="eyebrow" data-copy="profile">Meena · Synthetic applicant</p>
     <h1 data-copy="title">Loan decision review</h1>
-    <details class="evidence">
+    <details class="evidence" id="synthetic-inputs">
       <summary data-copy="try">Try different credit inputs</summary>
       <form id="application">
         <div class="inputs">
@@ -27,6 +31,21 @@
         <button id="restore" type="button" data-copy="restore">Return to Meena’s case</button>
       </form>
     </details>
+    <section class="evidence" id="lendingclub-inputs" hidden>
+      <h2 data-copy="lendingInputs">LendingClub model inputs</h2>
+      <p data-copy="lendingNote">Historical U.S. issued loans. This estimates charge-off risk and applies a demo cutoff.</p>
+      <form id="lendingclub-application">
+        <div class="inputs">
+          <label><span data-copy="fico">FICO score</span><input name="fico_score" type="number" min="660" max="850" value="662" required></label>
+          <label><span data-copy="annualUSD">Annual income (USD)</span><input name="annual_income_usd" type="number" min="10000" max="500000" value="30000" required></label>
+          <label><span data-copy="dti">Debt-to-income ratio (%)</span><input name="dti_percent" type="number" min="0" max="60" step="0.01" value="35" required></label>
+          <label><span data-copy="loanUSD">Requested loan (USD)</span><input name="loan_amount_usd" type="number" min="1000" max="40000" value="20000" required></label>
+          <label><span data-copy="tenure">Loan term (months)</span><select name="term_months"><option value="36">36</option><option value="60" selected>60</option></select></label>
+        </div>
+        <button id="lendingclub-assess" type="submit" data-copy="assess">Assess test application</button>
+        <button id="lendingclub-reset" type="button" data-copy="reset">Reset example</button>
+      </form>
+    </section>
     <p id="status" role="status"></p>
     <section id="explanation" class="evidence" hidden aria-live="polite">
       <h2 id="explanation-title"></h2>
@@ -38,6 +57,10 @@
       </div>
       <p id="source"></p>
     </section>
+    <details class="evidence" id="decision-json" hidden>
+      <summary data-copy="json">Decision JSON</summary>
+      <pre id="decision-json-body"></pre>
+    </details>
     <section id="decision" hidden>
       <div class="evidence">
         <h2 data-copy="reason">Late payment on your credit report</h2>

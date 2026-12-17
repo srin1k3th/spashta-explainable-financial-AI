@@ -26,3 +26,9 @@ summary { cursor: pointer; font-weight: 650; }
 #reasons:empty { display: none; }
 #plan { padding-inline-start: 22px; }
 #plan li + li { margin-top: 5px; }
+
+.model-nav { display: flex; gap: 14px; margin-top: 14px; }
+.model-nav a { color: #154d3f; text-underline-offset: 4px; padding: 4px 0; }
+.model-nav [aria-current] { font-weight: 750; text-decoration-thickness: 2px; }
+.inputs select { width: 100%; min-height: 40px; padding: 5px 8px; border: 1px solid #aec2b8; border-radius: 5px; font: inherit; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .83rem; }

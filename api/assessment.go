@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"strings"
 
@@ -17,22 +18,27 @@ import (
 
 type assessmentResponse struct {
 	review.Result
-	Assessment credit.Assessment `json:"assessment"`
-	Token      string            `json:"explanation_token"`
+	Assessment       credit.Assessment            `json:"assessment"`
+	LendingClubInput *credit.LendingClubApplicant `json:"lendingclub_inputs,omitempty"`
+	Token            string                       `json:"explanation_token"`
 }
 
 func assessmentEndpoints(mux *http.ServeMux, model credit.Model, llm *narrator) {
+	lendingClub, err := credit.EmbeddedLendingClub()
+	if err != nil {
+		panic(err) // The checked-in artifact is validated by the model tests.
+	}
 	var key [32]byte
 	rand.Read(key[:])
 
-	sendAssessment := func(w http.ResponseWriter, a credit.Assessment) {
+	sendAssessment := func(w http.ResponseWriter, a credit.Assessment, input *credit.LendingClubApplicant) {
 		body, err := json.Marshal(a)
 		if err != nil {
 			fail(w, err)
 			return
 		}
 		token := base64.RawURLEncoding.EncodeToString(body) + "." + base64.RawURLEncoding.EncodeToString(sign(key, body))
-		writeJSON(w, assessmentResponse{Result: a.Review, Assessment: a, Token: token})
+		writeJSON(w, assessmentResponse{Result: a.Review, Assessment: a, LendingClubInput: input, Token: token})
 	}
 	mux.HandleFunc("GET /api/demo", func(w http.ResponseWriter, r *http.Request) {
 		c, input := credit.Demo()
@@ -41,7 +47,7 @@ func assessmentEndpoints(mux *http.ServeMux, model credit.Model, llm *narrator) 
 			fail(w, err)
 			return
 		}
-		sendAssessment(w, a)
+		sendAssessment(w, a, nil)
 	})
 	mux.HandleFunc("POST /api/loans/assess", func(w http.ResponseWriter, r *http.Request) {
 		var input credit.Applicant
@@ -54,7 +60,26 @@ func assessmentEndpoints(mux *http.ServeMux, model credit.Model, llm *narrator) 
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		sendAssessment(w, a)
+		sendAssessment(w, a, nil)
+	})
+	assessLendingClub := func(w http.ResponseWriter, input credit.LendingClubApplicant) {
+		a, err := lendingClub.Assess(input)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		sendAssessment(w, a, &input)
+	}
+	mux.HandleFunc("GET /api/lendingclub/demo", func(w http.ResponseWriter, r *http.Request) {
+		assessLendingClub(w, credit.LendingClubDemo())
+	})
+	mux.HandleFunc("POST /api/lendingclub/assess", func(w http.ResponseWriter, r *http.Request) {
+		input := credit.LendingClubApplicant{DTIPercent: math.NaN()}
+		if err := readBody(w, r, &input, 2048); err != nil {
+			http.Error(w, "Invalid credit input JSON", http.StatusBadRequest)
+			return
+		}
+		assessLendingClub(w, input)
 	})
 	mux.HandleFunc("POST /api/loans/explain", func(w http.ResponseWriter, r *http.Request) {
 		var request struct {

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/srin1k3th/k_hacks_finals/engine/record"
@@ -103,4 +104,66 @@ func TestSyntheticInputAndSignedExplanation(t *testing.T) {
 	}
 	applicant.MonthlyIncome = 0
 	post("/api/loans/assess", applicant, 400)
+}
+
+func TestLendingClubDecisionAndExplanation(t *testing.T) {
+	store, err := record.Open(filepath.Join(t.TempDir(), "lendingclub.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	model, err := credit.EmbeddedModel()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	llm := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request completionRequest
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Error(err)
+		}
+		facts := request.Messages[1].Content
+		if !strings.Contains(facts, "lendingclub") || !strings.Contains(facts, "simulated_decline") ||
+			!strings.Contains(facts, "lc_lower_dti") || strings.Contains(facts, "annual_income_usd") {
+			t.Errorf("unexpected LLM facts: %s", facts)
+		}
+		json.NewEncoder(w).Encode(map[string]any{"choices": []any{
+			map[string]any{"message": map[string]string{"content": `{"reason_style":1,"plan_style":1}`}},
+		}})
+	}))
+	defer llm.Close()
+	handler := routes(store, model, newNarrator(llm.URL, "test"))
+	call := func(method, path string, body []byte, status int) []byte {
+		t.Helper()
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequest(method, path, bytes.NewReader(body)))
+		if response.Code != status {
+			t.Fatalf("%s: %d %s", path, response.Code, response.Body)
+		}
+		return response.Body.Bytes()
+	}
+	var a assessmentResponse
+	if err := json.Unmarshal(call("GET", "/api/lendingclub/demo", nil, 200), &a); err != nil ||
+		a.Assessment.Source != "lendingclub" || a.LendingClubInput == nil ||
+		a.OriginalScore != 5959 || a.Assessment.Decision != "simulated_decline" {
+		t.Fatalf("LendingClub assessment: %+v, %v", a, err)
+	}
+	for _, language := range []string{"en", "ta"} {
+		body, err := json.Marshal(map[string]string{"token": a.Token, "language": language})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var rendered narrative
+		if err := json.Unmarshal(call("POST", "/api/loans/explain", body, 200), &rendered); err != nil ||
+			rendered.Source != "llm" || len(rendered.Reasons) == 0 || len(rendered.Plan) == 0 {
+			t.Fatalf("LendingClub wording (%s): %+v, %v", language, rendered, err)
+		}
+	}
+	call("POST", "/api/lendingclub/assess",
+		[]byte(`{"fico_score":800,"annual_income_usd":100000,"loan_amount_usd":12000,"term_months":36}`), 400)
+	body := []byte(`{"fico_score":800,"annual_income_usd":100000,"dti_percent":10,"loan_amount_usd":12000,"term_months":36}`)
+	if err := json.Unmarshal(call("POST", "/api/lendingclub/assess", body, 200), &a); err != nil ||
+		a.Assessment.Decision != "below_demo_cutoff" {
+		t.Fatalf("edited LendingClub input: %+v, %v", a, err)
+	}
 }

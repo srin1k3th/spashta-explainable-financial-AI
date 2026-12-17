@@ -119,3 +119,34 @@ body[data-role=banker].signed-in .intro>div:first-child{display:none}
 body[data-role=banker].signed-in main{padding-top:1.25rem}
 body[data-role=banker].signed-in .intro{margin-bottom:.65rem}
 .console-heading{margin-bottom:0}
+
+body[data-role=applicant].signed-in main{max-width:900px;padding-top:2rem}
+body[data-role=applicant].signed-in .role-nav{display:none}
+body[data-role=applicant] .intro{align-items:center;margin-bottom:1rem}
+body[data-role=applicant] .intro h1{font-size:clamp(2rem,5vw,3.35rem)}
+.customer-shell{max-width:760px;margin:auto}
+.customer-shell>.panel{padding:clamp(1rem,3vw,1.75rem)}
+.customer-nav{display:flex;gap:.3rem;padding:.25rem;border:1px solid var(--line);border-radius:.6rem;background:var(--panel)}
+.customer-nav button{flex:1;border-color:transparent;background:transparent;color:var(--ink);padding:.65rem .5rem;line-height:1.25}
+.customer-nav button[aria-current=page]{background:var(--soft);color:var(--accent)}
+.customer-fields{margin:0}
+.customer-fields input,.customer-fields select{min-height:46px}
+.customer-quote{grid-column:1/-1;border-radius:.55rem;padding:.85rem 1rem;background:var(--soft);color:var(--ink)}
+.customer-quote p{margin:0}
+.customer-quote:empty{display:none}
+.monthly-payment{font-size:1.45rem;color:var(--accent)}
+.customer-case{border-top:1px solid var(--line);padding:1rem 0;gap:.55rem}
+.customer-case p,.customer-case h3,.customer-case details{margin:0}
+.customer-case:last-child{padding-bottom:0}
+.customer-status{display:flex;align-items:center;gap:.45rem}
+.customer-status::before{content:"";height:.58rem;width:.58rem;border-radius:50%;background:var(--muted);flex:none}
+.customer-status.approved::before{background:var(--positive)}
+.customer-status.rejected::before{background:var(--negative)}
+.customer-status.pending::before{background:#a36919}
+.customer-help-items{display:flex;gap:.65rem;flex-wrap:wrap}
+@media(max-width:520px){
+  body[data-role=applicant].signed-in main{padding-top:1rem}
+  body[data-role=applicant] .intro{flex-direction:row;align-items:center}
+  .customer-nav button{font-size:.84rem}
+  .customer-help-items button{width:100%;text-align:left}
+}

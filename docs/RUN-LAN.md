@@ -74,21 +74,21 @@ python -m pytest -q
 
 ## Applicant and banker workflows
 
-The applicant page still starts with a synthetic profile and editable loan terms. Pick Meena, Arjun, or Farida, compare eligible offers, and review the live quote. The quote shows simulated product terms and an APR that includes the fee. The scoring model still uses its original repayment-burden formula.
+The customer page opens on **Apply**. Enter the loan amount and repayment period to see a monthly payment estimate, then review the basic income and loan details. Choose Meena, Arjun, or Farida under **Other application details**. **My applications** shows bank decisions and next steps. Open **Help & payments** to test payments or see savings and loan options. The quote shows simulated product terms and an APR that includes the fee. The scoring model still uses its original repayment-burden formula.
 
-1. Select **Submit application**, grant the required consents, and select **Send signing code**. The demo displays the temporary six-digit code in the same dialog. Enter it to sign and queue the application. The applicant sees the recommendation before the banker decides.
+1. Select **Review my application**, grant the required permissions, and select **Get my confirmation code**. The demo displays the temporary six-digit code in the same dialog. Enter it to sign and queue the application. The applicant sees the recommendation before the banker decides.
 2. The banker can search by application reference, filter the queue, compare the stack with the logistic benchmark, inspect the applicant preview, and review the exact model outputs. Only the banker can approve or reject. The applicant can accept an approved offer with a separate code. The Key Fact Statement shows the synthetic cooling-off period.
 3. With the Meena profile, the source evidence identifies a disputed overdue-days value. Test the evidence in **What-if check** or download a draft PDF. The banker can request document references, dismiss the dispute, accept it for applicant rescore, or apply the supported correction and queue a new revision. The original decision record remains available for replay.
 4. In **Programs for you**, request a consultation. The banker can see the program's fit signals, disclosures, and talking points, and record follow-up or closure. Run **Model report** for the held-out risk book, calibration, model comparison, attribution repeatability, and offer-ranking audit.
 
-Sign in with the account ID and its password, then enter the code shown in the simulated message. This code expires after three minutes. Signing and offer acceptance each have their own single-use code. The applicant and banker sessions idle out while retaining the browser's synthetic applicant association for a subsequent sign-in. The bank console's **Audit** button uses the operator passcode by default. Set a distinct `SPASHTA_AUDITOR_CODE` before launch to assign a separate `auditor` account. Set `SPASHTA_SECOND_CUSTOMER_CODE` to provision an isolated `customer2` account for access tests.
+Sign in to the monitor and banker console with the account ID and password. Customers also enter the code shown in the simulated message. This code expires after three minutes. Signing and offer acceptance each have their own single-use code. The applicant and banker sessions idle out while retaining the browser's synthetic applicant association for a subsequent sign-in. The bank console's **Audit** button uses the operator passcode by default. Set a distinct `SPASHTA_AUDITOR_CODE` before launch to assign a separate `auditor` account. Set `SPASHTA_SECOND_CUSTOMER_CODE` to provision an isolated `customer2` account for access tests.
 
 The server archives matched model versions for same-model checks and replay. Replay requires the archived ONNX model. A prior revision whose model was replaced before this upgrade may have no archived artifact. The risk book uses synthetic application-time records and held-out labels. Correction drafts and document replies stay inside the demo.
 
 
 ## Payment review walkthrough
 
-1. On the customer screen, open **Payments** and select **Simulate unusual activity**. The hold appears in **Fraud queue** and on the monitor over the same WebSocket connection.
+1. On the customer screen, open **Help & payments → Check a payment** and select **Simulate unusual activity**. The hold appears in **Fraud queue** and on the monitor over the same WebSocket connection.
 2. The banker sees the actual point breakdown for unusual amount, first-time recipient, new device and recent attempts. A routine payment is allowed. Both examples use fixed synthetic scenarios and a deterministic policy.
 3. For a recognised payment, the customer chooses **This was me** and confirms with a simulated code. The banker adds a note and chooses **Release payment**. For an unrecognised payment, the customer reports it and the banker can block it.
 4. The outcome is sent live to the customer and monitor and added to the hash-linked record.

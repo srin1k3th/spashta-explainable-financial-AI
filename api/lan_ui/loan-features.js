@@ -96,9 +96,8 @@ function formSelection() {
   purpose.name = "purpose";
   purpose.append(...Object.entries(purposes).map(([key, label]) => option(key, label)));
   purpose.value = "other";
-  const fields = wrap("div", "fields", wrap("label", "", editorLabel("Synthetic profile"), select),
-    wrap("label", "", editorLabel("Loan purpose"), purpose));
-  return fields;
+  return { profile: wrap("label", "", editorLabel("Demo profile"), select),
+    purpose: wrap("label", "", editorLabel("What is the loan for?"), purpose) };
 }
 
 function editorLabel(label) {
@@ -111,10 +110,14 @@ function productOptions() {
   const gold = numberInput("gold_value", 0, 0, 1000000);
   const pledge = el("input");
   Object.assign(pledge, { type: "checkbox", name: "willing_to_pledge" });
-  return details(t("Compare loan offers"), wrap("div", "stack", wrap("div", "fields",
+  const compare = button(t("Compare offers"), compareOffers, true);
+  compare.dataset.label = "Compare offers";
+  const choices = details(t("Compare loan offers"), wrap("div", "stack", wrap("div", "fields",
     wrap("label", "", editorLabel("Synthetic gold value (₹)"), gold),
     wrap("label", "check-label", pledge, editorLabel("Open to pledging gold"))),
-    wrap("div", "actions", button(t("Compare offers"), compareOffers, true))));
+    wrap("div", "actions", compare)));
+  choices.querySelector("summary").dataset.label = "Compare loan offers";
+  return choices;
 }
 
 function refreshQuote() {
@@ -139,7 +142,9 @@ function refreshQuote() {
       if (!response.ok) throw new Error("Quote unavailable for these terms.");
       const result = await response.json();
       if (controller !== quoteController) return;
-      output.replaceChildren(el("h3", t(products[result.product])), loanTerms(result));
+      const cost = details(t("See interest, fees and total"), loanTerms(result), output.querySelector("details")?.open);
+      output.replaceChildren(wrap("div", "split", el("p", t("Estimated monthly payment")),
+        el("strong", inr(result.emi_inr), "monthly-payment")), cost);
     } catch (error) {
       if (!controller.signal.aborted) output.replaceChildren(el("p", t(error.message), "muted"));
     }
@@ -208,17 +213,23 @@ async function reviewSubmission() {
   const loanQuote = await api("applicant/quote?product=" + offer,
     { amount: inputs.loan_amount, months: inputs.loan_tenure_months });
   const consents = {};
-  const list = Object.entries(formDefinition.consents).map(([key, text]) => {
+  const consentCopy = {
+    bureau: "Use my credit record to review my loan.",
+    statement: "Use my bank statement to check my income and details.",
+    processing: "Use my details to process this application and keep a record of the decision.",
+    updates: "Show me updates in my chosen language (optional).",
+  };
+  const list = Object.keys(formDefinition.consents).map(key => {
     const input = el("input");
     Object.assign(input, { type: "checkbox", required: formDefinition.required.includes(key) });
     consents[key] = input;
-    return wrap("label", "check-label", input, t(text) + (input.required ? " *" : ""));
+    return wrap("label", "check-label", input, t(consentCopy[key]));
   });
-  const submit = el("button", t("Send signing code"));
+  const submit = el("button", t("Get my confirmation code"));
   const consentForm = wrap("form", "stack", ...list, wrap("div", "actions", submit));
-  const { dialog, body } = loanDialog("Review and sign application",
+  const { dialog, body } = loanDialog("Check your loan details",
     el("p", t(products[loanQuote.product]) + " · " + inr(loanQuote.amount_inr) + " · " + loanQuote.months + " " + t("months")),
-    loanTerms(loanQuote), el("h3", t("Application consents")), consentForm);
+    loanTerms(loanQuote), el("h3", t("Give the bank permission")), consentForm);
   const id = requestId();
   const draft = { inputs, request_id: id, case_id: caseId, revision, purpose: form.elements.purpose.value,
     fixture: draftFixture, offer, gold_value: Number(form.elements.gold_value.value),
@@ -230,11 +241,12 @@ async function reviewSubmission() {
       const challenge = await api("applicant/sign", draft);
       confirmCode(body, challenge, id, "Confirm and submit", async confirmation => {
         const path = caseId ? `applicant/${caseId}/rescore` : "applicant/applications";
-        const outcome = await api(path, confirmation);
+        await api(path, confirmation);
         dialog.close();
         fillForm(formDefinition.example);
         render(await api("applicant/state"));
-        setNotice(`${t("Application")} ${outcome.id.slice(0, 8)} · ${t("Revision")} ${outcome.revision} · ${t("Queued")}`);
+        customerSection("applications", true);
+        setNotice("Application sent. You can check the bank’s reply here.");
       });
     }, submit);
   };
@@ -249,7 +261,7 @@ function evidenceCards(findings) {
         "The correction leaves the model recommendation in place."), "muted")));
 }
 
-function onlineDetails(c, staff = false) {
+function onlineDetails(c, staff = false, readOnly = false) {
   const online = c.online;
   if (!online) return [];
   const rows = Object.entries(online.consents).map(([key, consent]) => [
@@ -257,7 +269,7 @@ function onlineDetails(c, staff = false) {
     ...(staff ? [consent.version + " · " + dateTime(consent.withdrawn || consent.at)] : []),
   ]);
   const consentTable = table([t("Consent"), t("Status"), ...(staff ? ["Version and time"] : [])], rows);
-  const withdrawals = !staff ? Object.entries(online.consents).filter(([, consent]) => consent.given && !consent.withdrawn)
+  const withdrawals = !staff && !readOnly ? Object.entries(online.consents).filter(([, consent]) => consent.given && !consent.withdrawn)
     .map(([key, consent]) => button(t("Withdraw") + " · " + t(consent.wording), () => {
       const prompt = loanDialog("Withdraw consent", el("p", t(consent.wording)));
       prompt.body.append(button(t("Confirm withdrawal"), async () => {
@@ -272,11 +284,11 @@ function onlineDetails(c, staff = false) {
       wrap("ol", "stages", ...online.timeline.map(item =>
         wrap("li", "", el("span", dateTime(item.at), "muted"), el("span", t(item.step))))))),
     details(t("Application consents"), wrap("div", "stack", consentTable, ...withdrawals)),
-    ...(approved ? [details(t("Key Fact Statement"), wrap("div", "stack", el("h3", t(products[online.offer])),
+    ...(approved ? [details(t(staff ? "Key Fact Statement" : "Loan terms (Key Fact Statement)"), wrap("div", "stack", el("h3", t(products[online.offer])),
       loanTerms(online.quote), el("p", online.quote.cooling_off_days + " " + t("days to cool off after acceptance.")),
       ...(accepted ? [el("p", t("Offer accepted"), "tag"),
         el("p", t("Cooling-off ends") + " · " + dateTime(accepted.cooling_off_ends))] :
-        staff ? [] : [button(t("Accept offer"), () => acceptOffer(c))])), true)] : []),
+        staff || readOnly ? [] : [button(t("Accept this loan"), () => acceptOffer(c))])), true)] : []),
   ];
 }
 
@@ -289,34 +301,23 @@ async function acceptOffer(c) {
   });
 }
 
-function previewApplicantResult(c) {
-  return [
-    el("p", t(c.result.recommendation)),
-    wrap("ul", "", ...c.result.reasons.map(reason => el("li",
-      `${t(labels[reason.field])} · ${t(reason.direction + " estimated risk")} (${t(reason.range)})`))),
-    ...(c.result.groups?.length ? [details(t("What the model saw"), wrap("div", "stack",
-      table([t("Group"), t("Share of risk-increasing effects"), t("Swap test")], c.result.groups.map(g =>
-        [t(g.name), Math.round(g.share * 100) + "%", t(g.confirmed ? "Supported" : "Below test threshold")])),
-      table([t("Field"), t("Value")], Object.entries(c.inputs).map(([key, value]) => [t(labels[key]), count(value)]))))] : []),
-  ];
-}
-
 function whatIf(c) {
   const amount = numberInput("amount", c.inputs.loan_amount, 25000, 1000000);
   const months = numberInput("months", c.inputs.loan_tenure_months, 6, 60);
-  const proof = numberInput("income_proof", c.inputs.income_proof, 0, 3);
+  const proof = plainProof();
+  proof.value = c.inputs.income_proof;
   const correction = el("select");
   correction.append(option("", "Use current record"), ...c.result.findings.map(item => option(item.field, labels[item.field])));
   const complete = (c.checks || []).length;
   const content = el("div", undefined, "stack");
-  const submit = el("button", t("Test on recorded model"));
+  const submit = el("button", t("Check these changes"));
   submit.disabled = complete >= 5;
   const form = wrap("form", "stack", wrap("div", "fields",
     wrap("label", "", t(labels.loan_amount), amount), wrap("label", "", t(labels.loan_tenure_months), months),
     wrap("label", "", t(labels.income_proof), proof), wrap("label", "", t("Evidence correction"), correction)),
     wrap("div", "actions", submit));
   const balance = el("p", (5 - complete) + " " + t("checks remaining for this revision"), "muted");
-  const modal = loanDialog("What-if check", balance, form, content, ...evidenceCards(c.result.findings));
+  const modal = loanDialog("Try a change before you send it", balance, form, content, ...evidenceCards(c.result.findings));
   let used = complete;
   form.onsubmit = event => {
     event.preventDefault();
@@ -327,7 +328,7 @@ function whatIf(c) {
       });
       used += 1;
       balance.textContent = (5 - used) + " " + t("checks remaining for this revision");
-      content.replaceChildren(el("p", t(tested.below_cutoff ? "Below the demo cutoff" : "Review advised"), "notice"),
+      content.replaceChildren(el("p", t(tested.below_cutoff ? "This version passed the model’s initial check." : "The bank may still need to review these details."), "notice"),
         loanTerms(tested.quote));
     }, submit).then(() => { submit.disabled = used >= 5; });
   };
@@ -607,19 +608,21 @@ async function openAudit(c) {
   }
 }
 
+async function openSignInHistory() {
+  const session = await api(role + "/session");
+  loanDialog("Sign-in history", table([t("Time"), t("Action")], session.history.map(h => [
+    dateTime(h.at), t(h.action === "signed_in" ? "Signed in" : "Signed out"),
+  ])));
+}
+
 function userToolbar() {
   if (role === "monitor") return;
-  const ends = [button(t("Sign-in history"), async () => {
-    const session = await api(role + "/session");
-    loanDialog("Sign-in history", table([t("Time"), t("Action")], session.history.map(h => [
-      dateTime(h.at), t(h.action === "signed_in" ? "Signed in" : "Signed out"),
-    ])));
-  }, true), button(t("Sign out"), async () => {
+  const ends = [...(role === "applicant" ? [] : [button(t("Sign-in history"), openSignInHistory, true)]), button(t("Sign out"), async () => {
     await api(role + "/logout", undefined, "POST");
     showSignIn();
   }, true)];
   $("toolbar").replaceChildren(wrap("div", "actions", ...(role === "applicant" ?
-    [button(t("Payments"), openPayments, true), button(t("Programs for you"), openPrograms, true)] :
+    [] :
     [button("New applicant", () => editBankCase(), true), button("Model report", openReport, true),
       button("Audit", () => openAudit(state.cases.find(c => c.id === selected) || state.cases[0]), true)]), ...ends));
 }

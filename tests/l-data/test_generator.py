@@ -29,7 +29,8 @@ def test_splits(dataset):
         assert len(df) == size
         assert np.isfinite(encode(df)).all()
         splits.append(df)
-    df = pd.concat(splits).set_index("applicant_id", verify_integrity=True)
+    df = pd.concat(splits).set_index("applicant_id")
+    assert df.index.is_unique
     for f in schema.features:
         if "min" in f:
             assert df[f["name"]].between(f["min"], f["max"]).all()
@@ -56,7 +57,8 @@ def test_evidence(dataset):
     labels = api.load_labels()
     assert list(labels) == ["applicant_id", "error_type", "tradeline_id", "field",
                             "true_value", "observed_value"]
-    by_id = labels.set_index("applicant_id", verify_integrity=True).to_dict("index")
+    assert labels.applicant_id.is_unique
+    by_id = labels.set_index("applicant_id").to_dict("index")
     counts = Counter()
     for a in api.iter_applicants():
         assert validate_applicant(a) == []

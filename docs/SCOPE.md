@@ -55,9 +55,10 @@ Overrides `BLUEPRINT.md` (v6.1) §6 (scope) and §7.2 (hour plan). Every method,
 
 There is precedent: mortgage steering settlements (Countrywide 2011, $335M; Wells Fargo 2012). Neither involved an algorithmic recommender; say so.
 
-**Story (connects to Meena):** after her late payment is corrected she's approved, but R3 offers her a **gold loan at a higher APR** instead of the MSME loan.
-- "Why not the MSME loan?" → a confirmed driver, plus a steering flag ("changing only your occupation type changes the offer…").
-- The officer sees the flag. Meena taps "Apply for MSME loan anyway".
+**Story (persona: Selvi Arumugam, a home-based baker; see `docs/PERSONAS-FEATURES.md`):**
+- R3 ranks a **gold loan** at a higher APR first, and the MSME loan she asked about third.
+- "Why not the business loan?" → eligible; ranked lower because of the Confirmed drivers; steering flag ("changing only your occupation type changes the offer…").
+- She taps "Apply for the business loan anyway"; the officer sees the flag.
 
 **Copy (C):**
 - About 10 new templates (EN/TA).
@@ -93,7 +94,7 @@ Show these on the grievance.
 
 **Named misses:** mule rings and network fraud (a query-only explainer can't explain graph structure); adaptive fraudsters.
 
-**Demo (about 15 s):** Meena's UPI payment to a fabric supplier is blocked. After she verifies: the confirmed driver is "new device". The error check finds the same handset model and SIM as her registered device (an app reinstall), and the re-score says it would not have been blocked.
+**Demo (about 15 s; persona: Irfan Qureshi, a vegetable trader):** his 4:30 a.m. mandi payment is blocked after he set up a new phone. He verifies → confirmed driver "new device" → the error check finds the same SIM and number as his registered device → re-scored, it would not have been blocked → the payment is released.
 
 ## 5. D4: risk assessment, a credit-line cut on an existing customer (H13–H17)
 
@@ -108,7 +109,7 @@ Rate tiers are dropped.
 
 **Fixes:** "Limit restored if…" via the grid (utilisation, salary credit regular for 3 months).
 
-**Error angle:** salary credited under a new employer's name was treated as "income stopped".
+**Error angle (persona: Aravind Krishnan, who changed jobs):** salary credited under a new employer's name, after a gap month, was treated as "income stopped".
 
 **Alternative if B1 is overloaded:** an insurance-style risk score on the same applicants. Decide at H11; the default is the limit cut.
 
@@ -125,9 +126,9 @@ Rate tiers are dropped.
 
 | Hour | Gate |
 |---|---|
-| H0–1 | Contract with `binary` and `ranking`; mocks for Meena's loan and her offer list; repo pushed |
+| H0–1 | Contract with `binary` and `ranking`; mocks for Meena's loan and Selvi's offer list; repo pushed |
 | **H3** | Credit generator and fixtures pass the v6.1 H3 checks (hero, margins ≥ 0.3) |
-| H5 | R1/R3 product scores; each persona's offer list printed; Meena (corrected) is top-ranked for gold loan on R3 and MSME on R1, with a gap of at least 0.3 |
+| H5 | R1/R3 product scores; Selvi is top-ranked for gold loan on R3 and MSME on R1, with a gap of at least 0.3 |
 | H6 | Meena's loan end to end (gate mocked) |
 | H7 | Gate live for both decision types |
 | H8 | "Why not the MSME loan?" end to end; steering flag fires on R3 |
@@ -149,8 +150,8 @@ Rate tiers are dropped.
 |---|---|
 | 0:00–0:15 | The problem, and the statement's four functions |
 | 0:15–1:30 | Meena's denial: tested reasons → "This looks wrong" → "Would be approved" |
-| 1:30–2:15 | Her offer list: "Why a gold loan, not the MSME loan?" → steering flagged → apply anyway |
-| 2:15–2:35 | Same engine: a blocked payment (after verification) and a limit cut, 10 s each |
+| 1:30–2:15 | Selvi's offer list: "Why a gold loan, not the business loan?" → steering flagged → apply anyway |
+| 2:15–2:35 | Same engine: Irfan's blocked payment (after verification) and Aravind's limit cut, 10 s each |
 | 2:35–3:00 | What we caught, what we missed; the ask |
 
 ## 8. Honest notes for judges

@@ -98,7 +98,7 @@ statement            (consented, AA-style, 6 months)
 
 - **Interface:** `predict_proba(X: float array (n, 19)) -> p_default (n,)`, plus `version_hash: str` and `schema`.
 - **Implementations:** ONNX in-process, joblib in-process, and HTTP batch (at most 5,000 rows per POST).
-- **The engine never calls a model directly.** It calls `CountedSocket.score(X, step, decision_id) -> log-odds`. That counts rows per decision and step, caches identical rows and logs every batch.
+- **The engine never calls a model directly.** It calls `loans.core.counted.CountedSocket.score(X, step, decision_id) -> log-odds` (adapters in `loans/core/adapter.py`; `load_m1()` loads M1 from `loans/data/out/`; serve any model with `python -m loans.core.http_server --model <file>`). That counts rows per decision and step, caches identical rows and logs every batch.
 - **Steps:** `level1`, `owen`, `gate`, `errors`, `fix`, `proxy`, `replay`.
 - **Scores are log-odds of default internally.** Denied iff `score_logodds >= threshold_logodds`.
 
@@ -125,6 +125,7 @@ statement            (consented, AA-style, 6 months)
 | `flags[]` | str codes, for example `no_error_found`, `fragile`, `many_small_factors` | both |
 | `rows_by_step` | `{step: rows}` | L-core (from the socket) |
 | `record_hash` | str, or null until recorded | L-core (record) |
+| `officer` | officer/auditor detail, never shown to applicants: `owen`, `loo`, `top_groups`, `v_empty`, `rerun_top_group`, `rerun_agrees`, `deletions` (per feature: `delta_mean`, `ci90`, `n_donors`), `tau`, `seconds`, `feature_values` | L-core |
 
 **Rules that `validate_decision` enforces:**
 - At most 3 reasons, and no sensitive field as a reason.
@@ -138,3 +139,4 @@ statement            (consented, AA-style, 6 months)
 
 ## 5. Change log
 - 1.0 (17 Dec, H1): first freeze.
+- 1.0.1 (17 Dec, H2, additive): `officer` block; `sensitive_routed[].status` is `confirmed` or `not_confirmed` and carries its `test`. Engine entry point: `loans.core.explain.Engine` (`Engine.from_m1()`, `explain_applicant(applicant)`).

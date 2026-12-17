@@ -2,7 +2,6 @@
 
 const tamil = {
   "Loan application": "கடன் விண்ணப்பம்",
-  "Synthetic applicant": "மாதிரி விண்ணப்பதாரர்",
   "Sign in": "உள்நுழைக",
   "Role passcode": "அணுகல் குறியீடு",
   Connect: "இணைக்கவும்",
@@ -276,6 +275,7 @@ Object.assign(tamil, {
   "Salary slip": "சம்பளச் சீட்டு", "Income tax return": "வருமான வரிக் கணக்கு",
   "Bank statement": "வங்கிக் கணக்கறிக்கை", "My own estimate": "என் சொந்த மதிப்பீடு",
   "Applicant": "விண்ணப்பதாரர்",
+  "Email or customer ID": "மின்னஞ்சல் அல்லது வாடிக்கையாளர் அடையாள எண்",
   "Demo profile": "மாதிரி விவரங்கள்", "Other application details": "மற்ற விண்ணப்ப விவரங்கள்",
   "Reset to demo details": "மாதிரி விவரங்களை மீண்டும் ஏற்றுக",
   "Enter the amount you need and see what you could pay each month.": "தேவையான தொகையை உள்ளிட்டு மாதத் தவணை எவ்வளவு எனப் பாருங்கள்.",

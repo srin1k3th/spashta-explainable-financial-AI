@@ -59,12 +59,12 @@ function openCase(item) {
 function applicationTable(items, mode = "full") {
   const summary = mode === "summary";
   return table(summary ? ["Reference", "Loan request", "Status", "Model check"] :
-    ["Reference", "Profile", "Loan request", "Purpose", "Consents", "Status", "Model check"],
+    ["Reference", "Applicant", "Loan request", "Purpose", "Consents", "Status", "Model check"],
   items.map(item => {
     const link = button(item.reference, () => openCase(item), true);
     link.classList.add("table-link");
     const loan = inr(item.inputs.loan_amount) + " · " + item.inputs.loan_tenure_months + " mo";
-    const profile = applicantName(item.online?.fixture) || "Synthetic applicant";
+    const profile = caseApplicantName(item) || "Applicant";
     if (summary) return [link, loan, bankerCaseBadge(item), modelCheck(item.result)];
     const consents = wrap("div", "meta", ...Object.entries(item.online?.consents || {}).map(([key, value]) =>
       el("span", (value.given && !value.withdrawn ? "✓ " : "– ") +

@@ -359,7 +359,8 @@ function banker() {
       loanDialog("Program fit", ...result.items.map(program => programCard(program, [], true)));
     }, true));
   }
-  const name = applicantName(c?.online?.fixture);
+  const name = caseApplicantName(c);
+  const profile = c?.display_name && applicantName(c.online?.fixture);
   const diagnostics = c?.result ? details("SHAP and LIME diagnostics", wrap("div", "stack", ...explanations(c.result)),
     openSections.has(diagnosticsKey)) : null;
   if (diagnostics) diagnostics.dataset.reviewKey = diagnosticsKey;
@@ -370,6 +371,7 @@ function banker() {
           el("h2", name || "Application " + c.reference), bankerCaseBadge(c)),
         wrap("div", "meta banker-revision muted", ...(name ? [el("span", c.reference, "mono")] : []),
           el("span", `Revision ${c.revision} · ${c.stage}`),
+          ...(profile ? [el("span", "Demo profile · " + profile)] : []),
           ...(c.decision && (c.online?.acceptance || ["open", "documents_requested"].includes(c.dispute?.outcome)) ?
             [wrap("span", "meta", "Bank decision", tag(c.decision))] : [])),
         ...(c.decision_note ? [el("p", c.decision_note, "banker-decision-note note")] : []),
@@ -389,7 +391,7 @@ function banker() {
 }
 
 function renderApplicantIdentity() {
-  const name = authenticated ? applicantName(draftFixture) : "";
+  const name = authenticated ? activeApplicantName(draftFixture) : "";
   $("title").textContent = name || t("Applicant profile");
   document.title = $("title").textContent + " · Spashta";
   const avatar = $("profile-avatar");
@@ -402,7 +404,8 @@ function translatePage() {
   document.documentElement.lang = language;
   document.title = t(titles[role][0]) + " · Spashta";
   $("role-name").textContent = t(titles[role][1]);
-  $("role-context").textContent = role === "applicant" ? t("Synthetic applicant") : "Spashta LAN demo";
+  $("role-context").hidden = role === "applicant";
+  $("role-context").textContent = "Spashta LAN demo";
   $("title").textContent = t(titles[role][0]);
   if (role === "applicant") renderApplicantIdentity();
   $("sign-in-title").textContent = t("Sign in");

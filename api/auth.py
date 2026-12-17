@@ -82,6 +82,8 @@ def install(app, require):
         demo, peer, cookie = peer_actor(request, role)
         demo.security.check_lock(role, peer)
         name = body.account.strip().lower()
+        if role == "applicant" and demo.applicant_email and name == demo.applicant_email:
+            name = ACCOUNTS[role]
         password = demo.codes.get(role, b"") if name == ACCOUNTS[role] else b""
         if role == "applicant" and name == "customer2":
             password = demo.second_customer_code

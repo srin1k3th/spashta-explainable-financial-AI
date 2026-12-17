@@ -35,6 +35,8 @@ OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
   python -m uvicorn api.lan:configured_app --factory --host 0.0.0.0 --port 8766 --workers 1
 ```
 
+For the three-screen LAN demo, set `SPASHTA_SHARED_DEMO_CODE` to a six-digit value to use one passcode across the monitor, applicant and banker pages. Leave it unset to require distinct role passwords. Set `SPASHTA_APPLICANT_EMAIL` and `SPASHTA_APPLICANT_NAME` to give the primary customer account an email sign-in and a display name. Its existing applications stay attached to that account.
+
 Use the host's Wi-Fi IPv4 address in place of `HOST_IP`. On macOS, check Wi-Fi network details or try `ipconfig getifaddr en0`. On Windows, use `ipconfig` to find the host's Wi-Fi IPv4 address.
 
 | PC | Page | Account ID | Password from startup |
@@ -74,7 +76,7 @@ python -m pytest -q
 
 ## Applicant and banker workflows
 
-The customer page opens on **Apply**. Enter the loan amount and repayment period to see a monthly payment estimate, then review the basic income and loan details. Choose Meena, Arjun, or Farida under **Other application details**. **My applications** shows bank decisions and next steps. Open **Help & payments** to test payments or see savings and loan options. The quote shows simulated product terms and an APR that includes the fee. The scoring model still uses its original repayment-burden formula.
+The customer page opens on **Apply**. Enter the loan amount and repayment period to see a monthly payment estimate, then review the basic income and loan details. Choose Meena, Arjun, or Farida from **Demo profile** in the profile header. **My applications** shows bank decisions and next steps. Open **Help & payments** to test payments or see savings and loan options. The quote shows simulated product terms and an APR that includes the fee. The scoring model still uses its original repayment-burden formula.
 
 1. Select **Review my application**, grant the required permissions, and select **Get my confirmation code**. The demo displays the temporary six-digit code in the same dialog. Enter it to sign and queue the application. The applicant sees the recommendation before the banker decides.
 2. The banker can search by application reference, filter the queue, compare the stack with the logistic benchmark, inspect the applicant preview, and review the exact model outputs. Only the banker can approve or reject. The applicant can accept an approved offer with a separate code. The Key Fact Statement shows the synthetic cooling-off period.

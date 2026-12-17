@@ -81,11 +81,19 @@ def model_summary(report):
 
 class Demo:
     def __init__(self, path, codes):
-        self.codes = {role: codes[role].encode() for role in ROLES}
+        shared_demo_code = codes.get("shared_demo", "")
+        if shared_demo_code:
+            if len(shared_demo_code) != 6 or not shared_demo_code.isascii() or not shared_demo_code.isdecimal():
+                raise ValueError("The shared demo passcode must be six ASCII digits.")
+            self.codes = dict.fromkeys(ROLES, shared_demo_code.encode())
+        else:
+            self.codes = {role: codes[role].encode() for role in ROLES}
+            if any(not 16 <= len(code) <= 256 for code in self.codes.values()) or len(set(self.codes.values())) != 3:
+                raise ValueError("Configure three distinct role passcodes of at least 16 bytes.")
+        self.applicant_email = codes.get("applicant_email", "").strip().lower()
+        self.applicant_name = codes.get("applicant_name", "").strip()
         self.legacy_applicant_code = codes.get("legacy_applicant", "").encode()
         self.second_customer_code = codes.get("second_customer", "").encode()
-        if any(not 16 <= len(code) <= 256 for code in self.codes.values()) or len(set(self.codes.values())) != 3:
-            raise ValueError("Configure three distinct role passcodes of at least 16 bytes.")
         auditor = codes.get("auditor")
         if auditor:
             if not 16 <= len(auditor.encode()) <= 256 or auditor.encode() in self.codes.values():
@@ -240,6 +248,11 @@ class Demo:
             if role in roles and (role != "applicant" or owner is None or owner == sid):
                 signal.set()
 
+    def applicant_display_name(self, owner):
+        if self.applicant_name and owner == auth.account_id(self.key, "applicant"):
+            return self.applicant_name
+        return ""
+
     def snapshot(self, role, sid):
         cases = []
         for case in reversed(list(self.cases.values())):
@@ -252,6 +265,8 @@ class Demo:
             cases.append(self.case_view(case, role))
         state = {"type": "snapshot", "model_ready": self.active is not None, "cases": cases,
                  "payments": self.fraud.snapshot(role, sid)}
+        if role == "applicant":
+            state["display_name"] = self.applicant_display_name(sid)
         if role == "monitor":
             state.update(training=self.training, connections={
                 target: sum(role == target for role, _ in self.sockets.values()) for target in ROLES
@@ -263,6 +278,8 @@ class Demo:
 
     def case_view(self, case, role):
         view = {key: value for key, value in case.items() if key not in ("owner", "requests", "partial_shap")}
+        if name := self.applicant_display_name(case["owner"]):
+            view["display_name"] = name
         if role != "applicant":
             return view
         view["result"] = applicant_result(case["result"])
@@ -657,4 +674,7 @@ def configured_app():
     codes["legacy_applicant"] = os.environ.get("SPASHTA_LEGACY_APPLICANT_CODE", "")
     codes["second_customer"] = os.environ.get("SPASHTA_SECOND_CUSTOMER_CODE", "")
     codes["auditor"] = os.environ.get("SPASHTA_AUDITOR_CODE", "")
+    codes["shared_demo"] = os.environ.get("SPASHTA_SHARED_DEMO_CODE", "")
+    codes["applicant_email"] = os.environ.get("SPASHTA_APPLICANT_EMAIL", "")
+    codes["applicant_name"] = os.environ.get("SPASHTA_APPLICANT_NAME", "")
     return create_app(os.environ.get("SPASHTA_DB", "fixtures/out/lan.sqlite"), codes)

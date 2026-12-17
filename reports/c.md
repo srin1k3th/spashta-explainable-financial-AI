@@ -53,3 +53,9 @@ The PDF download now appears as an outlined action inside the applicable credit 
 The console keeps its sidebar and workbench layout. The overview links to decision-ready applications, open grievances and held or reviewed payments. The workbench shows the recorded bank decision separately from the model signal. It presents default estimate, cutoff and repayment burden before the decision controls and calls out record discrepancies, including whether the tested correction changed the recommendation. Supported drivers and detailed SHAP/LIME views use the existing explanations. The fraud and grievance queues show action status, prioritize open items and keep resolved outcomes visible.
 
 All 27 Python tests passed. The three-session Chrome check covered queue navigation, review evidence and diagnostics, rejection, a customer dispute and banker payment blocking with customer-side synchronization. A desktop scroll check and 320, 390 and 1024 pixel checks passed. Implementation commit `c9f23ed`.
+
+## Compact banker console
+
+The banker section navigation runs horizontally below the masthead. Page actions sit beside the heading, and the workbench uses the width freed by the former sidebar. Score, evidence, payment and decision-status elements use neutral styling while retaining their text labels.
+
+Chrome checks covered widths from 320 to 1440 pixels, including all 11 navigation links fitting at 1440 and reaching the last section by scrolling at 320. The three-session check exercised banker sign-out and sign-in, loan review, dispute and payment updates. Implementation commit `5b59bb0`.

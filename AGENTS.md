@@ -1,6 +1,6 @@
 # Spashta: rules for every coding agent (Codex and Claude Code)
 
-Read this file fully before doing anything. It applies to every agent on the team (Codex and Claude Code). Claude Code loads it through `CLAUDE.md`.
+Read this file fully before doing anything. It applies to every agent on the team: **Claude Code and Codex 1** (on one machine) and **Codex 2**. Claude Code loads it through `CLAUDE.md`.
 
 ## 1. What we're building
 
@@ -15,9 +15,9 @@ Each answer is tested, says what to do next, and is in the customer's language. 
 
 | Flow | Question | Engine | Persona | Green by |
 |---|---|---|---|---|
-| **Loans (the hero)** | "Why was I denied?" | Group Shapley against near-cut-off approvals, a Confirmed-driver deletion test, error re-scoring, and a correction packet | Meena | **H10** |
-| **Recommendations** | "Why this offer, not that one?" | Eligibility and suitability rules, a ranking by a disclosed metric (total cost of credit), and a steering check against fixture R3 | Selvi | **H13** |
-| **Fraud** | "Why was my payment blocked?" | F1 with reasons in 5 behaviour groups against the customer's own last 30 days; reasons shown to the customer only after verification; an analyst console | Irfan | **H16** (all three green and cached, EN + TA) |
+| **Loans (the hero)** | "Why was I denied?" | Group Shapley against near-cut-off approvals, a Confirmed-driver deletion test, error re-scoring, and a correction packet | Meena | **H10** (engine) |
+| **Recommendations** | "Why this offer, not that one?" | Eligibility and suitability rules, a ranking by a disclosed metric (total cost of credit), and a steering check against fixture R3 | Selvi | **H10** engine working · **H13** green in the app |
+| **Fraud** | "Why was my payment blocked?" | F1 with reasons in 5 behaviour groups against the customer's own last 30 days; reasons shown to the customer only after verification; an analyst console | Irfan | Starts after the app core (H10) · **H17** green, or cut first |
 
 The flows share only the app shell, the EN/TA copy system and the record. **Flows never import each other's engine code.**
 
@@ -110,37 +110,66 @@ When the task ends, successful or not, reply with a **Build Report** and append 
 
 | Lane | Agent | Owns (only edit these) | Builds | Prompts and spec |
 |---|---|---|---|---|
-| **L-core** | Claude Code (A) | `loans/core/`, `record/`, `docs/contracts/loans.md`, `docs/TESTS.md`, `tests/l-core/` | Loans contract, counted adapter, group Shapley against near-cut-off approvals, Confirmed-driver test; the shared hash-linked record | P2 → P5 → P6 → P7 → P12 (record part); SCOPE §2, §5 |
-| **L-data** | Codex 1 | `loans/data/`, `tests/l-data/` | Loans synthetic data (application, bureau record, statement summary) with planted bureau errors and separate labels; M1 ("Bank X"); M3 if the SHOULD is reached | P3 → P4; SCOPE §2 MUST 1–2 |
-| **L-err** | Codex 2 | `loans/errors/`, `loans/eval/`, `tests/l-err/` | Error detector (bureau vs statement), re-score with FOIR re-derived, "matters" ranking, correction packet, one tested fix, Loans numbers | P8 → P9 → P17; SCOPE §2 MUST 4–7 |
-| **R** | Codex 3 | `recs/`, `docs/contracts/recs.md`, `tests/r/` | 4 products, eligibility, suitability, disclosed ranking by total cost of credit, R3, steering flag and flip test, customer actions | SCOPE §3 |
-| **F-data** | Codex 4 | `fraud/data/`, `tests/f-data/` | Synthetic UPI/card transactions with per-user habits and planted fraud patterns; F1 (class weighting, no SMOTE), F3 | SCOPE §4 items 1–2 |
-| **F-xai** | Codex 5 | `fraud/xai/`, `docs/contracts/fraud.md`, `tests/f-xai/` | Reasons in 5 behaviour groups against the user's own last 30 days, customer/analyst split, "This wasn't me" path, fraud numbers | SCOPE §4 items 3–6 |
-| **UI** | Codex 6 | `app/` (api, ui, copy wiring, demo cache), `tests/ui/` | Shell with three doors (Loan / Offers / Payment), applicant and analyst views, EN/TA toggle, demo cache per persona | P11 → P14; SCOPE §5 |
-| **Review** | Any spare agent | nothing (read-only; posts findings) | P20-style cross-review every 3 hours; red-line check on all copy | P20 |
+| **L-core** | Claude Code (phase 1) | `loans/core/`, `record/`, `docs/contracts/loans.md`, `docs/TESTS.md`, `tests/l-core/` | Loans contract, counted adapter, group Shapley against near-cut-off approvals, Confirmed-driver test; the shared hash-linked record | P2 → P5 → P6 → P7 → P12 (record part); SCOPE §2, §5 |
+| **L-data** | Codex 1 (phase 1) | `loans/data/`, `tests/l-data/` | Loans synthetic data (application, bureau record, statement summary) with planted bureau errors and separate labels; M1 ("Bank X"); M3 if the SHOULD is reached | P3 → P4; SCOPE §2 MUST 1–2 |
+| **L-err** | Codex 2 (phase 1) | `loans/errors/`, `loans/eval/`, `tests/l-err/` | Error detector (bureau vs statement), re-score with FOIR re-derived, "matters" ranking, correction packet, one tested fix, Loans numbers. Phase 2: see the table below | P8 → P9 → P17; SCOPE §2 MUST 4–7 |
+| **L-bias** | Codex 2 (phase 2) | `loans/bias/`, `tests/l-bias/` | M3 (M1 + 0.9 to the log-odds if home-based) as a wrapper; the proxy test on M3 (gender AUC ≥ 0.6 screen → flip to a value common among 50 neighbours → flag if the log-odds drop ≥ 0.3 and the decision changes); the model-change comparison M1 vs M3 (proposal P-1) | SCOPE §2 SHOULD; P10; `docs/PROPOSALS.md` P-1 |
+| **R** | Codex 1 builds the MUST engine (phase 1); **Codex 2 owns it from H10** | `recs/`, `docs/contracts/recs.md`, `tests/r/` | 4 products, eligibility, suitability, disclosed ranking by total cost of credit, R3, steering flag and flip test, customer actions | SCOPE §3 |
+| **F-data** | Codex 1 (phase 2) | `fraud/data/`, `tests/f-data/` | Synthetic UPI/card transactions with per-user habits and planted fraud patterns; F1 (class weighting, no SMOTE), F3 | SCOPE §4 items 1–2 |
+| **F-xai** | Codex 1 (phase 2) | `fraud/xai/`, `docs/contracts/fraud.md`, `tests/f-xai/` | Reasons in 5 behaviour groups against the user's own last 30 days, customer/analyst split, "This wasn't me" path, fraud numbers | SCOPE §4 items 3–6 |
+| **UI** | Claude Code (phase 2) | `app/` (api, ui, copy wiring, demo cache), `tests/ui/` | Shell with three doors (Loan / Offers / Payment), applicant and analyst views, EN/TA toggle, demo cache per persona | P11 → P14; SCOPE §5 |
+| **Review** | Whoever is between tasks | nothing (read-only; posts findings) | P20-style cross-review every 3 hours; red-line check on all copy | P20 |
 
-**With fewer agents:**
-- SCOPE's rule: merge R into UI, and F-data into F-xai.
-- **Open decision, for your human to confirm.** Default with today's 4 agents (Claude Code + 3 Codex):
+**Who does what, in two phases:**
 
-  | Agent | Lanes |
-  |---|---|
-  | Claude Code | L-core |
-  | Codex 1 | L-data, then L-err |
-  | Codex 2 | R + UI |
-  | Codex 3 | F-data + F-xai |
+| Agent | Phase 1: the app core (H0 → H10) | Phase 2: the app and Fraud (H10 → H17) |
+|---|---|---|
+| **Claude Code** (machine 1) | **L-core:** Loans contract, counted adapter, attribution, Confirmed-driver test, record | **UI:** the overall app (shell, Loans and Recommendations screens, EN/TA wiring, demo cache), then the Fraud screens |
+| **Codex 1** (machine 1) | **L-data:** Loans data, planted errors, M1 (aim to finish by about H4). Then **R, MUST engine only:** eligibility, suitability, disclosed ranking by total cost of credit, R3, steering flag. At H10 it posts a Build Report and **hands `recs/` to Codex 2** | **Fraud:** F-data, then F-xai (generator, F1/F3, behaviour-group reasons, customer/analyst split, "This wasn't me") |
+| **Codex 2** | **L-err**, in this order: (1) the error detector (bureau vs statement) written as a **readable rule trace**: versioned rules with source references, each check giving supports / missing evidence / conflicting → review (proposal P-2); (2) re-score with FOIR re-derived, on the original model version, and the "matters" ranking; (3) the correction packet as a draft; (4) one tested fix (at most 2 actionable fields); (5) the five P-2 test cases. Build against the Loans contract mocks until L-data lands | See **Codex 2's phase-2 queue** below |
 
-  Review rotates to whoever is between tasks. Reason: Loans MUST is never cut, so it gets two agents.
+**Codex 2's phase-2 queue** (H10 → H17, in order; post a Build Brief for each):
+1. **Take over Recommendations (`recs/`) and get it green by H13:**
+   - the customer actions' logic ("Show me the cheapest offer I qualify for", "Apply for B anyway");
+   - the flip test across all synthetic applicants, not only Selvi;
+   - the explanation object the UI needs.
+2. **Loans numbers** (`loans/eval/`), by H15:
+   - precision and recall of error detection on the planted errors;
+   - the Confirmed-driver pass rate;
+   - latency p50/p95 and model rows per explained denial;
+   - Farida's honest "no error found" run;
+   - a harness that C can point at M4 for the blind test, without seeing its spec.
+3. **Proxy test on M3** (`loans/bias/`, SCOPE §2 SHOULD). Occupation never appears as a plain reason; flags go to the auditor view only.
+4. **Model-change comparison, M1 vs M3** (proposal P-1, in `loans/bias/`). The same applicant on both versions: decision, influence shares and "applicant data changed: no". Flag "decision changed after model update; review recommended". Exact values are for the auditor only.
+5. **Policy-rule check** (proposal P-2, in `loans/errors/`). A few fixture policy rules (for example minimum income, no write-off in 24 months). If the model's threshold flips but a policy rule still blocks, the output never says "would be approved".
+6. **Recommendations cohort view** for auditors (SCOPE §3 SHOULD): median APR of the top offer by gender, among applicants with matched eligibility.
+7. **Stretch: SHAP and LIME benchmark** (`loans/eval/`). On about 30 of M1's denials, compare KernelSHAP (`shap`), `lime` and our method on four measures:
+   - stability over 5 reruns;
+   - agreement of the top reason;
+   - how many of each method's top reasons pass our Confirmed-driver test;
+   - rows and seconds per decision.
+
+   Report whatever is measured, including where SHAP holds up.
+
+Items 3–7 are SHOULD: cut from the bottom if late. Codex 2 never edits `loans/core/` or `app/`. It asks L-core or UI for contract or screen changes.
+
+**The app core is done** when the Loans engine is green (reasons, test, error re-score, correction packet, checked by tests) and the Recommendations engine ranks Selvi's offers and raises the steering flag. Only then do the app and Fraud start.
+
+**Rules for the hand-overs:**
+- **Handing over a folder:** when an agent moves to a new lane, it posts its Build Report first. The new owner is the only one who edits that folder from then on.
+- **Before H10:** nobody builds screens. If a human needs to see something, show it in test output.
+- **Review:** rotates to whoever is between tasks.
 
 **Hour gates** (full plan in `docs/SCOPE.md` §7):
 
 | By | Gate |
 |---|---|
-| H2 | Contracts frozen and the shell skeleton up |
-| H6 | Data and models for all three flows; Loans reasons working on Meena |
-| H10 | **Loans green** |
-| H13 | **Recommendations green** |
-| H16 | **All three green and cached, EN + TA**; MUST features frozen |
+| H2 | Loans and Recommendations contracts frozen (Fraud's at H10, when it starts) |
+| H6 | Loans data and M1; Loans reasons working on Meena; Recommendations products and eligibility |
+| H10 | **App core done:** Loans engine green; Recommendations ranking and steering flag working |
+| H13 | App shell with Loans screens in EN/TA; **Recommendations green**; Fraud data and F1 |
+| H16 | **Loans and Recommendations green and cached in the app, EN + TA**; their MUST features frozen. Fraud reasons and the customer/analyst split working |
+| H17 | **Fraud green and cached**, or cut |
 
 **Cut order if late:**
 1. Fraud SHOULD items.
@@ -153,7 +182,7 @@ When the task ends, successful or not, reply with a **Build Report** and append 
 **Shared files and branches:**
 - `README.md`, `AGENTS.md`, `requirements.txt` and `docs/SCOPE.md` change only after asking your human.
 - Copy text (EN/TA) is written and reviewed by the humans. The UI lane wires it into `app/copy/<flow>.json`.
-- Each lane works on its own branch (`lane/l-core`, `lane/l-data`, `lane/l-err`, `lane/r`, `lane/f-data`, `lane/f-xai`, `lane/ui`), in its own worktree, for example `git worktree add ../spashta-r -b lane/r`.
+- Each lane works on its own branch (`lane/l-core`, `lane/l-data`, `lane/l-err`, `lane/l-bias`, `lane/r`, `lane/f-data`, `lane/f-xai`, `lane/ui`), in its own worktree, for example `git worktree add ../spashta-r -b lane/r`.
 
 **Blind test:**
 - C builds M4 and runs the blind test (P13, P15) in a separate folder **outside this repo**, in a separate session.
@@ -170,7 +199,8 @@ docs/                       SCOPE.md (final build), PERSONAS-FEATURES.md, PITCH.
 loans/core/                 adapter, attribution, Confirmed-driver test            (L-core)
 loans/data/                 generator with planted bureau errors, M1 (M3)          (L-data)
 loans/errors/               error detector, re-score, correction packet, fix       (L-err)
-loans/eval/                 Loans numbers for the slide                            (L-err)
+loans/eval/                 Loans numbers for the slide, blind-test harness         (L-err)
+loans/bias/                 M3, proxy test, model-change comparison                (L-bias)
 recs/                       products, eligibility, disclosed ranking, R3, steering (R)
 fraud/data/                 transaction generator, F1, F3                          (F-data)
 fraud/xai/                  behaviour-group reasons, customer/analyst split, numbers (F-xai)

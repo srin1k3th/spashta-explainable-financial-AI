@@ -1,0 +1,12 @@
+# Python 3.13 on the team laptop (AGENTS.md says 3.11; both work)
+numpy
+pandas
+scikit-learn
+lightgbm
+skl2onnx
+onnx
+onnxruntime
+fastapi
+uvicorn
+httpx
+pytest

@@ -1,0 +1,56 @@
+{
+  "applicant_id": "P-MEENA",
+  "synthetic_applicant": true,
+  "display_name": "Meena (synthetic applicant)",
+  "gender": "F",
+  "as_of": "2026-12-01",
+  "mock": true,
+  "application": {
+    "occupation": "home_based",
+    "monthly_income": 28000,
+    "income_proof": "bank_statement",
+    "work_tenure_months": 96,
+    "loan_amount": 150000,
+    "loan_tenure_months": 24,
+    "age": 41,
+    "city_tier": 1,
+    "region_cluster": "R2"
+  },
+  "bureau": {
+    "credit_vintage_months": 62,
+    "tradelines": [
+      {"tradeline_id": "TL-GOLD-01", "kind": "gold_loan", "status": "closed", "sanctioned": 60000, "outstanding": 0,
+       "emi": 0, "credit_limit": null, "dpd_bucket_12m": 3, "late_month": "2026-03", "opened": "2025-06", "closed": "2026-06"},
+      {"tradeline_id": "TL-CD-02", "kind": "consumer_durable", "status": "open", "sanctioned": 36000, "outstanding": 14000,
+       "emi": 3000, "credit_limit": null, "dpd_bucket_12m": 0, "late_month": null, "opened": "2025-12", "closed": null}
+    ],
+    "enquiries": [
+      {"date": "2026-11-20", "lender": "Bank X"},
+      {"date": "2026-08-02", "lender": "NBFC A"}
+    ]
+  },
+  "statement": {
+    "months_covered": ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06"],
+    "avg_monthly_balance": 21000,
+    "emi_bounces_6m": 0,
+    "income_regularity": 0.78,
+    "months_with_lender": 40,
+    "monthly_credits": [27500, 29000, 26000, 31000, 28500, 27800],
+    "emi_debits": [
+      {"tradeline_id": "TL-GOLD-01", "month": "2026-01", "amount": 5400, "on_time": true},
+      {"tradeline_id": "TL-GOLD-01", "month": "2026-02", "amount": 5400, "on_time": true},
+      {"tradeline_id": "TL-GOLD-01", "month": "2026-03", "amount": 5400, "on_time": true},
+      {"tradeline_id": "TL-GOLD-01", "month": "2026-04", "amount": 5400, "on_time": true},
+      {"tradeline_id": "TL-GOLD-01", "month": "2026-05", "amount": 5400, "on_time": true},
+      {"tradeline_id": "TL-GOLD-01", "month": "2026-06", "amount": 5400, "on_time": true},
+      {"tradeline_id": "TL-CD-02", "month": "2026-01", "amount": 3000, "on_time": true},
+      {"tradeline_id": "TL-CD-02", "month": "2026-02", "amount": 3000, "on_time": true},
+      {"tradeline_id": "TL-CD-02", "month": "2026-03", "amount": 3000, "on_time": true},
+      {"tradeline_id": "TL-CD-02", "month": "2026-04", "amount": 3000, "on_time": true},
+      {"tradeline_id": "TL-CD-02", "month": "2026-05", "amount": 3000, "on_time": true},
+      {"tradeline_id": "TL-CD-02", "month": "2026-06", "amount": 3000, "on_time": true}
+    ],
+    "loan_closures": [{"tradeline_id": "TL-GOLD-01", "month": "2026-06", "amount": 5400}],
+    "card_statements": []
+  }
+}

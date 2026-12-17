@@ -1,0 +1,36 @@
+{
+  "contract_version": "loans/1.0",
+  "decision_id": "D-MOCK-FARIDA",
+  "applicant_id": "P-FARIDA",
+  "synthetic_applicant": true,
+  "mock": true,
+  "model": {"name": "M1", "label": "Bank X", "version_hash": "mock-0000"},
+  "threshold_logodds": -0.20,
+  "score_logodds": 0.25,
+  "prob_default": 0.562,
+  "outcome": "denied",
+  "margin_logodds": 0.45,
+  "reference": {"name": "approved applicants nearest the cut-off", "pool_size": 275, "n_medoids": 20, "seed": 7},
+  "group_values": {"credit_history": 0.15, "income_work": 0.05, "bank_statement": -0.05, "loan_ask": 0.55, "profile": 0.0},
+  "sum_positive": 0.75,
+  "reasons": [
+    {"rank": 1, "feature": "foir_after_loan", "group": "loan_ask", "direction": "toward_denial",
+     "code_id": "foir_after_loan.up.60+", "phi": 0.46, "share_exact": 0.613, "share_rounded": 0.6, "status": "confirmed",
+     "test": {"consistency_ok": true, "delta_mean": 0.41, "ci90": [0.33, 0.50], "ref_class_p90": 0.06, "tau": 0.075}},
+    {"rank": 2, "feature": "active_loans", "group": "credit_history", "direction": "toward_denial",
+     "code_id": "active_loans.up.3+", "phi": 0.13, "share_exact": 0.173, "share_rounded": 0.2, "status": "confirmed",
+     "test": {"consistency_ok": true, "delta_mean": 0.11, "ci90": [0.08, 0.15], "ref_class_p90": 0.06, "tau": 0.075}}
+  ],
+  "sensitive_routed": [],
+  "sufficiency": {"still_denied": true},
+  "error_suspects": [],
+  "correction_packet": null,
+  "fix": {
+    "changes": [{"field": "loan_amount", "from": 300000, "to": 210000}],
+    "outcome": "approved",
+    "valid_for_model_version": "mock-0000"
+  },
+  "flags": ["no_error_found"],
+  "rows_by_step": {"level1": 1280, "owen": 7040, "gate": 400, "errors": 0, "fix": 360},
+  "record_hash": null
+}

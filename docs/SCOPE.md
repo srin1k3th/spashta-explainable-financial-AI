@@ -111,18 +111,19 @@ Flows don't share engine code, so they can be built fully in parallel. **One own
 | UI | Codex 6 | App shell, three flows' screens, EN/TA copy wiring, demo cache |
 | Review | Any spare agent | P20-style cross-review every 3 hours; red-line check on all copy |
 
-With fewer agents, merge R into UI and F-data into F-xai. Breaks every 2 hours and the Build Brief/Report rules (AGENTS.md §4) still apply.
+With fewer agents, merge R into UI and F-data into F-xai. **Today (3 agents):** phase 1 (H0–H10, the app core): Claude Code = L-core; Codex 1 = L-data, then the Recommendations MUST engine; Codex 2 = L-err, with the readable rule trace. Phase 2 (H10–H17): Claude Code = UI (the overall app); Codex 1 = Fraud (F-data, then F-xai); Codex 2 = owns Recommendations to green, then Loans numbers, the proxy test on M3, the model-change comparison, the policy-rule check, the cohort view, and a SHAP/LIME benchmark as a stretch. Details in `AGENTS.md` §5. Breaks every 2 hours and the Build Brief/Report rules (AGENTS.md §4) still apply.
 
 ## 7. Hour plan (H0 = 10:30 on 17 Dec; submit by 10:30 on 18 Dec)
 
 | By | Gate |
 |---|---|
-| H2 (12:30) | Each flow's contract frozen: inputs, decision object, explanation object. Shell skeleton up |
-| H6 (16:30) | Data and models for all three flows. Loans reasons working on Meena |
-| H10 (20:30) | **Loans green:** reasons, test, error re-score, correction packet. Recommendations ranking and steering flag working |
-| H13 (23:30) | **Recommendations green.** Fraud reasons and customer/analyst split working |
-| H16 (02:30) | **All three green and cached, EN + TA.** Feature freeze for MUST items |
-| H18 (04:30) | Numbers measured for all three; blind test on M4; SHOULD items only if green |
+| H2 (12:30) | Loans and Recommendations contracts frozen: inputs, decision object, explanation object. (Fraud's contract is frozen at H10, when it starts) |
+| H6 (16:30) | Loans data and M1. Loans reasons working on Meena. Recommendations products and eligibility |
+| H10 (20:30) | **App core done. Loans engine green:** reasons, test, error re-score, correction packet. Recommendations ranking and steering flag working. The app and Fraud start now |
+| H13 (23:30) | App shell with Loans screens, EN/TA. **Recommendations green.** Fraud data and F1 |
+| H16 (02:30) | **Loans and Recommendations green and cached in the app, EN + TA.** Their MUST features frozen. Fraud reasons and customer/analyst split working |
+| H17 (03:30) | **Fraud green and cached**, or cut (it is first in the cut order) |
+| H18 (04:30) | Numbers measured for every flow that's green; blind test on M4; SHOULD items only if green |
 | H20 (06:30) | Backup video recorded (≤3 min); deck on the organisers' template |
 | H22 (08:30) | Two timed rehearsals with a harsh-judge pass; code freeze |
 | H24 (10:30) | Submit the prototype, deck and video |

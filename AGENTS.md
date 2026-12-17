@@ -14,7 +14,7 @@ Read this file fully before doing anything. It applies to all four agents on the
 
 Screens are in English and Tamil (Hindi later). All data is synthetic and every persona is labelled "synthetic applicant".
 
-**Domains, in order** (details in `docs/SCOPE.md`):
+**Domains, in order** (details in `docs/SCOPE.md`; personas in `docs/PERSONAS-FEATURES.md`: Meena for loans, Selvi for recommendations, Irfan for fraud, Aravind for the limit cut. Their stories never cross):
 1. **Credit decision:** "Why was my loan denied?" Meena is the hero. Green by **H10**.
 2. **Product recommendation:** "Why was I offered product A and not B?" Green by **H10**.
 3. **Fraud detection:** "Why was my payment blocked?" After H10.

@@ -14,12 +14,13 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from loans.core.contract import validate_decision
+from loans.core.counted import CountedSocket
 from loans.core.explain import Engine
 from loans.core.features import emi, encode, to_model_row
 from loans.core.schema import load_schema
 from loans.data.api import OUT
 from loans.data.checks import persona
-from record.chain import RecordChain, canonical_json, loans_entry, replay_loans
+from record.chain import RecordChain, canonical_json, loans_entry
 
 app = FastAPI(title="Spashta Loan Review")
 lock = Lock()
@@ -46,7 +47,8 @@ def discrepancies(a):
             return dict(rule=rule, index=i, field=field, patch=patch, evidence=evidence, line=line)
         month = line["late_month"]
         debits = match("emi_debits", month)
-        if month and line["dpd_bucket_12m"] == 3 and len(debits) == 1 and debits[0]["on_time"] and debits[0]["amount"] > 0:
+        consistent = all(r["on_time"] for r in match("emi_debits"))
+        if month and line["dpd_bucket_12m"] == 3 and len(debits) == 1 and consistent and debits[0]["amount"] > 0:
             yield finding("late_payment", "dpd_bucket_12m", dict(dpd_bucket_12m=0, late_month=None), debits[0])
         closes = match("loan_closures")
         if line["status"] == "open" and line["outstanding"] > 0 and len(closes) == 1 and closes[0]["amount"] > 0:
@@ -146,4 +148,10 @@ def replay(digest: str):
         record = next((r for r in log.read_all() if r["hash"] == digest), None)
         if record is None:
             raise HTTPException(404,"Unknown decision")
-        return replay_loans(record, engine().sock.adapter)
+        body = record["body"]
+        sock = CountedSocket(engine().sock.adapter)
+        if sock.version_hash != body["model_version_hash"]:
+            return {"matches": False, "reason": "model version changed"}
+        score = float(sock.score(body["inputs"], "replay", digest)[0])
+        return {"matches": abs(score - body["outputs"]["score_logodds"]) <= 1e-6,
+                "score_logodds": score, "rows_by_step": sock.rows(digest)}

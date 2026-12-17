@@ -11,6 +11,9 @@ def test_same_loan_same_month_required():
     a["statement"]["emi_debits"] = [d for d in a["statement"]["emi_debits"] if d["month"] != "2026-03"]
     assert not list(discrepancies(a))
     assert not list(discrepancies(persona("farida")))
+    conflicting = deepcopy(meena)
+    conflicting["statement"]["emi_debits"][0]["on_time"] = False
+    assert not list(discrepancies(conflicting))
 
 
 def test_decision_and_custom_terms(tmp_path, monkeypatch):

@@ -20,13 +20,13 @@ def until(socket, predicate):
 
 def test_three_role_lan(tmp_path):
     path = tmp_path / "lan.sqlite"
-    app = create_app(path, CODES)
+    app = create_app(path, {**CODES, "second_customer": "other-customer-demo-secret"})
     clients = {role: TestClient(app, headers=ORIGIN) for role in CODES}
     monitor, applicant, banker = (clients[r] for r in ("monitor", "applicant", "banker"))
     with monitor, ExitStack() as sockets:
         for role, client in clients.items():
             client.portal = monitor.portal
-            assert client.post(f"/lan/{role}/login", json={"code": CODES[role]}).status_code == 204
+            login(client, role, CODES[role])
         assert applicant.post("/lan/monitor/train").status_code == 401
         assert monitor.post("/lan/monitor/train", headers={"Origin": "http://example.org"}).status_code == 403
         assert banker.post("/lan/applicant/applications", json={"challenge_id": "a" * 32, "code": "123456", "request_id": "reject-me"}).status_code == 401
@@ -88,7 +88,7 @@ def test_three_role_lan(tmp_path):
 
         other = TestClient(app, headers=ORIGIN)
         other.portal = monitor.portal
-        assert other.post("/lan/applicant/login", json={"code": CODES["applicant"]}).status_code == 204
+        login(other, "applicant", "other-customer-demo-secret", "customer2")
         assert other.get("/lan/applicant/state").json()["cases"] == []
         assert other.post(f"/lan/applicant/{case_id}/dispute", json={"note": "Other session"}).status_code == 404
 
@@ -165,3 +165,16 @@ def signed(client, inputs, req_id, case_id=None, revision=None):
     })
     assert response.status_code == 200, response.text
     return confirmation(response.json(), req_id)
+
+
+def login(client, role, code, account=None):
+    identity = account or ("customer" if role == "applicant" else role)
+    begin = client.post(f"/lan/{role}/login", json={"account": identity, "password": code})
+    assert begin.status_code == 200, begin.text
+    result = begin.json()
+    assert f"spashta_{role}" not in client.cookies
+    end = client.post(f"/lan/{role}/login/verify", json={
+        "challenge_id": result["challenge_id"], "code": result["demo_code"],
+    })
+    assert end.status_code == 204, end.text
+    return result

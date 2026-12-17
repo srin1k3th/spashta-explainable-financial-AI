@@ -4,6 +4,7 @@ import { state, t, api, inr, pct, num, esc, icon, on, toast, loading, errorBox, 
 
 const NAV = [
   ["", "Overview", "home"], ["work", "Decision workbench", "search"], ["apps", "Online applications", "file"],
+  ["consults", "Program consults", "wallet"],
   ["tickets", "Grievance queue", "list"],
   ["record", "Record", "link"], ["report", "Report card", "chart"], ["fraud", "Fraud queue", "shield"],
   ["models", "Models", "layers"], ["audit", "Bias and proxy audit", "scale"],
@@ -112,7 +113,7 @@ function renderDecision(full, view, appView) {
   const head = `<div class="card"><div class="row spread wrap">
       <div class="row"><span class="disc ${d.outcome === "denied" ? "red" : ""}">${esc(full.name[0])}</span><div><h2>${esc(full.name)} <span class="mono muted">${d.applicant_id}</span></h2>
       <div class="small muted">${esc(state.copy.en["occupation." + a.occupation] || a.occupation)} · income ${inr(a.monthly_income)} · asks ${inr(a.loan_amount)} over ${a.loan_tenure_months} months</div></div></div>
-      <div class="row">${outcomeChip(d.outcome)}${seg}<button class="btn sm ghost" id="rerun" title="Run the engine again on the live model">${icon("refresh")} Re-run live</button></div></div></div>`;
+      <div class="row">${outcomeChip(d.outcome)}${seg}<a class="btn sm ghost" href="#/b/programs/${d.applicant_id}">${icon("wallet")} Programs</a><button class="btn sm ghost" id="rerun" title="Run the engine again on the live model">${icon("refresh")} Re-run live</button></div></div></div>`;
   if (view === "applicant") {
     return head + `<div class="two"><div class="card"><h3>Exactly what the customer sees</h3><p class="small muted">Ranges and shares rounded to 10%. No score, no threshold, no sensitive fields.</p>
       ${appView.reasons.map((r) => `<div class="reason ${r.status}" style="margin-top:.6rem"><span class="num">${r.rank}</span><div class="grow">${esc(reasonText(r))}<div class="small muted">about ${Math.round(r.share_rounded * 100)}% · ${r.status === "confirmed" ? "Confirmed driver" : "Not well explained"}</div></div></div>`).join("")}
@@ -556,4 +557,92 @@ export async function security(el) {
     } catch (e) { M().innerHTML = errorBox(e); }
   };
   render();
+}
+
+// ================================================================= B11 program consults and the programs panel
+const PROG = { rd_saver: "Monthly saver (recurring deposit)", fd: "Fixed deposit", credit_builder_card: "Credit-builder card",
+  personal: "Personal loan", gold: "Gold loan", consolidation: "Loan consolidation" };
+const SIG = { regular_income: "Regular income", monthly_surplus: "Monthly surplus after instalments", thin_buffer: "Small savings cushion",
+  idle_balance: "Idle balance", low_debt: "Low instalment share", long_relationship: "Long relationship", thin_file: "Short credit history",
+  past_late_payment: "Late payment in 12 months", can_pledge: "Balance to back a card", clean_repayment: "No late payments or bounces",
+  room_for_emi: "Room for another instalment", few_enquiries: "Few recent enquiries", needs_quick_credit: "Recent credit searches",
+  many_loans: "Several open loans", high_card_use: "High card use", heavy_emi: "Heavy instalments" };
+const RULE = { min_income: "income below ₹5,000", min_balance: "balance too low", no_recent_default: "serious late payment in 12 months",
+  has_loans: "fewer than 2 open loans", emi_guard: "instalments already take half the income: do not pitch new credit" };
+
+function programPanel(r, focus) {
+  const items = [...r.items].sort((a, b) => (a.rank || 9) - (b.rank || 9) || b.fit - a.fit);
+  const card = (it) => `<div class="card ${it.id === focus ? "note-navy" : ""}">
+    <div class="row spread wrap"><h3>${esc(PROG[it.id])} ${it.rank ? `<span class="chip navy">#${it.rank} for this customer</span>` : `<span class="chip">not suggested</span>`}</h3>
+      <span class="small muted">fit ${pct(it.fit)} · ${esc(it.kind)}</span></div>
+    ${it.do_not_pitch ? `<div class="note-red small">${icon("alert")} Do not pitch: ${esc(RULE.emi_guard)}</div>` : ""}
+    ${!it.eligible ? `<p class="small muted">Not eligible: ${it.failed_rules.map((x) => esc(RULE[x] || x)).join("; ")}</p>`
+      : !it.rank ? `<p class="small muted">${it.fit === 0 ? `None of its core signals (${it.core.map((c) => esc(SIG[c])).join(", ")}) applies to this customer.` : "Eligible, but three other programs fit better."}</p>` : ""}
+    <table class="t small"><tr><th>Signal</th><th>Customer's value</th><th>Weight</th><th>Strength</th><th>Share</th><th>Test</th></tr>
+      ${it.signals.map((sg) => `<tr><td>${esc(SIG[sg.id])}${it.core.includes(sg.id) ? ` <span class="chip outline">core</span>` : ""}</td><td class="mono">${esc(sg.value)} ${esc(sg.unit)}</td>
+        <td>${sg.weight}</td><td>${num(sg.strength, 2)}</td><td>${pct(sg.share)}</td>
+        <td>${sg.confirmed ? `<span class="chip navy">${icon("check")} confirmed</span>` : sg.contribution > 0 ? `<span class="chip">minor</span>` : ""}</td></tr>`).join("")}</table>
+    ${it.rank ? `<div class="two" style="margin-top:.6rem"><div><b class="small">Talking points (customer's own numbers)</b>
+        ${it.talking_points.map((tp) => `<p class="talk small">${esc(tp.text)}${tp.confirmed ? "" : ` <span class="muted">(minor)</span>`}</p>`).join("")}</div>
+      <div><b class="small">Must disclose</b><ul class="small">${it.disclose.map((d) => `<li>${esc(d)}</li>`).join("")}</ul></div></div>` : ""}
+  </div>`;
+  return `<div class="card soft small"><b>How this is ranked.</b> ${esc(r.method.score)}. ${esc(r.method.test)}. ${esc(r.method.guard)}.
+      Never used: ${r.method.never_used.join(", ")}.</div>
+    <div class="stack">${items.map(card).join("")}</div>`;
+}
+
+export async function programsFor(el, { aid }) {
+  const render = async () => {
+    el.innerHTML = shell("consults", loading());
+    bindShell(el, render);
+    try {
+      const r = await api(`/api/programs/${aid}`);
+      M().innerHTML = `<div class="row spread"><div><h1>Programs for ${esc(r.name)} <span class="mono muted">${esc(aid)}</span></h1>
+        <p class="muted">Why each program was or wasn't suggested to this customer.</p></div><a class="btn sm ghost" href="#/b/work/${aid}">Open the loan decision</a></div>
+        ${programPanel(r, null)}`;
+    } catch (e) { M().innerHTML = errorBox(e); }
+  };
+  render();
+}
+
+export async function consults(el, { cid }) {
+  let selected = cid || null;
+  const render = async () => {
+    el.innerHTML = shell("consults", loading());
+    bindShell(el, render);
+    try {
+      const list = await api("/api/consults");
+      if (!selected && list.length) selected = list[0].id;
+      const c = list.find((x) => x.id === selected);
+      M().innerHTML = `<div class="row spread"><div><h1>Program consults</h1>
+        <p class="muted">Customers who asked to talk about a suggested program. Use the reasons and talking points to explain it, and the disclosures before they decide.</p></div>
+        <span class="chip warn">Synthetic data</span></div>
+        <div class="two" style="grid-template-columns:minmax(220px,1fr) 3fr">
+          <div class="card">${list.length ? `<table class="t"><tr><th>Request</th><th>Program</th><th>Status</th></tr>
+            ${list.map((x) => `<tr class="click ${x.id === selected ? "on" : ""}" data-cid="${x.id}"><td class="mono">${x.id}<br><span class="muted">${esc(x.applicant_id)} · ${ago(x.created)}</span></td>
+              <td>${esc(PROG[x.program_id])}</td><td>${x.status === "open" ? `<span class="chip outline">open</span>` : `<span class="chip">${esc(x.outcome || x.status)}</span>`}</td></tr>`).join("")}</table>`
+            : `<p class="muted">No requests yet. In the customer app, open "Programs for you" and ask an officer.</p>`}</div>
+          <div id="cdet">${c ? loading() : ""}</div></div>`;
+      on(M(), "[data-cid]", "click", (e, r) => { selected = r.dataset.cid; render(); });
+      if (!c) return;
+      const r = await api(`/api/programs/${c.applicant_id}`);
+      const officer = state.role === "officer";
+      document.getElementById("cdet").innerHTML = `<div class="card"><div class="row spread wrap"><h2>${esc(r.name)} <span class="mono muted">${esc(c.applicant_id)}</span> asks about ${esc(PROG[c.program_id])}</h2>
+          <a class="btn sm ghost" href="#/b/work/${c.applicant_id}">Loan decision</a></div>
+          ${c.history.length > 1 ? `<p class="small muted">${c.history.slice(1).map((h) => `${esc(h.by)}: ${esc(h.outcome)}${h.note ? " (" + esc(h.note) + ")" : ""}`).join(" · ")}</p>` : ""}
+          ${c.status === "open" && officer ? `<form id="cres" class="row wrap"><input type="text" name="note" maxlength="500" placeholder="Note (optional)" style="max-width:320px">
+            <button class="btn sm" name="o" value="enrolled">Enrolled</button><button class="btn sm ghost" name="o" value="follow_up">Follow up</button>
+            <button class="btn sm ghost" name="o" value="not_interested">Not interested</button></form>`
+            : c.status === "open" ? `<p class="small muted">Only officers record the outcome.</p>` : ""}</div>
+        ${programPanel(r, c.program_id)}`;
+      const f = document.getElementById("cres");
+      if (f) f.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try { await api(`/api/consults/${c.id}/resolve`, { outcome: e.submitter.value, note: new FormData(f).get("note") || "" }); toast(`Recorded: ${e.submitter.value.replace("_", " ")}`); render(); }
+        catch (x) { toast(x.message); }
+      });
+    } catch (e) { M().innerHTML = errorBox(e); }
+  };
+  render();
+  return onEvents((ev) => { if (ev.kind === "consult") { if (!selected) selected = ev.body.id; render(); } });
 }

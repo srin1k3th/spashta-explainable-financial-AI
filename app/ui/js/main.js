@@ -74,6 +74,7 @@ async function route() {
     if (!aid || aid !== me.user_id) { location.replace(`#/c/${me.user_id}${parts[2] ? "/" + parts.slice(2).join("/") : ""}`); return; }
     if (!parts[2]) r = C.home(view, { aid });
     else if (parts[2] === "apply") r = C.apply(view, { aid });
+    else if (parts[2] === "programs") r = C.programs(view, { aid });
     else if (parts[2] === "loan") r = C.loan(view, { aid });
     else if (parts[2] === "act") r = C.act(view, { aid, tab: params.tab });
     else if (parts[2] === "draft") r = C.draft(view, { aid });
@@ -93,6 +94,8 @@ async function route() {
     else if (s === "audit") r = B.audit(view);
     else if (s === "fraud") r = B.fraud(view);
     else if (s === "apps") r = B.applications(view);
+    else if (s === "consults") r = B.consults(view, { cid: parts[2] });
+    else if (s === "programs") r = B.programsFor(view, { aid: parts[2] });
     else if (s === "security") r = B.security(view);
   } else if (area === "stage") {
     r = stage(view);

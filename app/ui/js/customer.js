@@ -60,6 +60,8 @@ export async function home(el, { aid }) {
         ${synthChip()}
         <a class="action" href="#/c/${aid}/apply"><span class="disc">${icon("plus")}</span><span class="grow"><span class="t">${esc(t("apply.cta"))}</span><br>
           <span class="s">${esc(t("apply.cta.sub"))}</span></span><span class="chev">${icon("chevron")}</span></a>
+        <a class="action" href="#/c/${aid}/programs"><span class="disc">${icon("wallet")}</span><span class="grow"><span class="t">${esc(t("prog.cta"))}</span><br>
+          <span class="s">${esc(t("prog.cta.sub"))}</span></span><span class="chev">${icon("chevron")}</span></a>
         <div class="stack">${cards}</div>${tickets}
         ${secCard()}
         ${!h.cards.some((c) => c.kind === "payment") ? `<a class="action" href="#/c/${aid}/payment"><span class="disc grey">${icon("shield")}</span><span class="grow"><span class="t">${esc(t("home.card.payment"))}</span></span><span class="chev">${icon("chevron")}</span></a>` : ""}`;
@@ -508,4 +510,37 @@ export async function apply(el, { aid }) {
     else { pre = await api("/api/apply/prefill"); f = { ...pre.fields }; quote = pre.quote; }
     render();
   } catch (e) { document.getElementById("ph").innerHTML = errorBox(e); }
+}
+
+// ---------------------------------------------------------------- C9 programs for you (explained recommendations)
+export async function programs(el, { aid }) {
+  const render = async () => {
+    el.innerHTML = phone(t("prog.title"), `#/c/${aid}`, loading());
+    bindLang(el, render);
+    try {
+      const v = await api("/api/programs/mine");
+      const asked = Object.fromEntries(v.consults.map((c) => [c.program_id, c]));
+      const reason = (r) => `<li class="reason ${r.confirmed ? "confirmed" : "greyed"}"><span class="grow">${esc(t("prog.r." + r.id, { b: r.bucket ? t("prog.b." + r.bucket) : "" }))}</span>
+        <span class="chip ${r.confirmed ? "navy" : ""}">${r.confirmed ? icon("check") + " " + esc(t("prog.tested")) : esc(t("prog.minor"))}</span></li>`;
+      document.getElementById("ph").innerHTML = `
+        <p class="muted small">${esc(t("prog.sub"))}</p>
+        ${v.programs.map((p) => `<div class="card ${p.rank === 1 ? "note-navy" : ""}">
+          <div class="row spread"><b>${esc(t("prog.n." + p.id))}</b><span class="chip outline">${esc(t("prog.k." + p.kind))}</span></div>
+          <p class="small" style="margin:.3rem 0">${esc(t("prog.d." + p.id))}</p>
+          <div class="small"><b>${esc(t("prog.why"))}</b><ul class="plain stack" style="gap:.3rem">${p.reasons.map(reason).join("")}</ul></div>
+          ${asked[p.id] ? `<div class="help small">${icon("clock")} ${esc(t("prog.asked." + (asked[p.id].status === "open" ? "open" : asked[p.id].outcome || "closed"), { id: asked[p.id].id }))}</div>`
+            : `<button class="btn sm ghost block" data-ask="${p.id}">${icon("user")} ${esc(t("prog.ask"))}</button>`}
+          ${p.id === "personal" ? `<a class="btn sm block" href="#/c/${aid}/apply">${esc(t("apply.cta"))}</a>` : ""}
+        </div>`).join("") || `<div class="help">${esc(t("prog.none"))}</div>`}
+        <div class="note small">${icon("shield")} ${esc(t("prog.never"))}</div>
+        <details class="card tight small"><summary>${esc(t("prog.how"))}</summary><p>${esc(t("prog.how.body", { n: v.method.top }))}</p></details>`;
+      on(el, "[data-ask]", "click", async (e, b) => {
+        b.disabled = true;
+        try { const c = await api("/api/programs/consult", { program_id: b.dataset.ask }); toast(t("prog.asked.toast", { id: c.id })); render(); }
+        catch (x) { b.disabled = false; toast(x.message); }
+      });
+    } catch (e) { document.getElementById("ph").innerHTML = errorBox(e); }
+  };
+  render();
+  return onEvents((ev) => { if (ev.kind === "consult" && ev.body.applicant_id === aid) render(); });
 }

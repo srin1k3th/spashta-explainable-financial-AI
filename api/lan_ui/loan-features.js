@@ -37,8 +37,7 @@ let quoteController;
 let quoteTimer;
 const applicantProfiles = { meena: "Meena", arjun: "Arjun", farida: "Farida" };
 const applicantName = fixture => Object.hasOwn(applicantProfiles, fixture) ? applicantProfiles[fixture] : "";
-const caseApplicantName = item => item?.display_name || applicantName(item?.online?.fixture);
-const activeApplicantName = fixture => state?.display_name || applicantName(fixture);
+const caseApplicantName = item => applicantName(item?.online?.fixture) || item?.display_name;
 let draftFixture = "meena";
 let lastActivity = 0;
 let statusInfo;
@@ -261,7 +260,7 @@ async function reviewSubmission() {
     el("p", t("Tick the first three boxes to continue. The last box is optional.")),
     ...list);
   const consentForm = wrap("form", "stack", permissions, submit);
-  const identity = wrap("dl", "review-applicant", termPair("Applicant", activeApplicantName(draft.fixture)));
+  const identity = wrap("dl", "review-applicant", termPair("Applicant", applicantName(draft.fixture)));
   const { dialog, body } = loanDialog("Check your loan details", identity,
     el("p", t(products[loanQuote.product]) + " · " + inr(loanQuote.amount_inr) + " · " + loanQuote.months + " " + t("months")),
     reviewTerms(loanQuote), consentForm);
@@ -451,17 +450,17 @@ function bankerQueue(c) {
       const withdrawn = Object.values(item.online?.consents || {}).some(x => x.withdrawn);
       const matched = bankerFilter === "dispute" ? dispute : bankerFilter === "withdrawn" ? withdrawn : status === bankerFilter;
       const name = caseApplicantName(item);
-      const profile = applicantName(item.online?.fixture);
-      return (!bankerFilter || matched) && `${name} ${profile} ${item.reference} ${item.id}`.toLowerCase().includes(query);
+      const account = item.display_name || "";
+      return (!bankerFilter || matched) && `${name} ${account} ${item.reference} ${item.id}`.toLowerCase().includes(query);
     });
     result.sort((a, b) => bankerQueuePriority(a) - bankerQueuePriority(b) || b.updated_at - a.updated_at);
     list.replaceChildren(...result.map(item => {
       const control = button("", () => openCase(item), true);
       const name = caseApplicantName(item);
-      const profile = item.display_name && applicantName(item.online?.fixture);
+      const account = item.display_name;
       control.append(wrap("span", "banker-queue-reference",
         ...(name ? [el("strong", name)] : []), el("span", item.reference, "mono"),
-        ...(profile ? [el("span", "Demo profile · " + profile)] : []),
+        ...(account && account !== name ? [el("span", "Account · " + account)] : []),
         el("span", inr(item.inputs.loan_amount) + " · " + item.inputs.loan_tenure_months + " mo")),
       bankerCaseBadge(item));
       control.classList.add("queue-item", "banker-queue-item");

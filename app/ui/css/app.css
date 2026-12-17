@@ -1,5 +1,5 @@
 /* Spashta UI. Style follows srin1k3th/accessible-banking (navy #003366 on #f5f5f5, white cards,
-   12px radius, #e0e0e0 borders, round navy icon discs, cream help boxes), set in Times New Roman.
+   12px radius, #e0e0e0 borders, round navy icon discs, cream help boxes), set in Georgia.
    No green anywhere: positive states use navy, attention uses amber-brown, negative uses red. */
 :root {
   --bg: #f5f5f5;
@@ -19,8 +19,8 @@
   --warn-bg: #fff6e0;
   --radius: 12px;
   --radius-sm: 8px;
-  --font: "Times New Roman", Times, "Noto Serif Tamil", "Nirmala UI", "Latha", serif;
-  --mono: "Courier New", Courier, monospace;
+  --font: Georgia, "Noto Serif Tamil", "Nirmala UI", "Latha", serif;
+  --mono: Georgia, "Noto Serif Tamil", "Nirmala UI", serif;
   --fs: 17px;
 }
 .hc { --fg: #000; --bg: #fff; --primary: #000080; --muted: #404040; --line: #000; --soft: #fff; --cream: #fff; --cream-fg: #000; }
@@ -38,7 +38,7 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 .muted { color: var(--muted); }
 .small { font-size: .86em; }
-.mono { font-family: var(--mono); font-size: .86em; }
+.mono { font-family: var(--mono); font-size: .92em; font-variant-numeric: tabular-nums; }
 .row { display: flex; align-items: center; gap: .75rem; }
 .row.wrap { flex-wrap: wrap; }
 .spread { justify-content: space-between; }
@@ -193,7 +193,7 @@ form.stack input, form.stack select { font: inherit; padding: .55rem .7rem; bord
 form.stack input[type=range] { padding: 0; }
 label.consent { flex-direction: row; align-items: flex-start; gap: .6rem; font-weight: 400; padding: .6rem .7rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--card); }
 label.consent input { width: 1.2rem; height: 1.2rem; margin-top: .15rem; flex-shrink: 0; }
-.sms { border: 1px dashed var(--primary); border-radius: var(--radius-sm); padding: .6rem .8rem; background: var(--soft); font-family: Arial, sans-serif; }
+.sms { border: 1px dashed var(--primary); border-radius: var(--radius-sm); padding: .6rem .8rem; background: var(--soft); }
 .steps { display: flex; gap: .3rem; list-style: none; padding: 0; margin: 0 0 .6rem; flex-wrap: wrap; }
 .steps li { padding: .15rem .55rem; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
 .steps li.on { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }

@@ -276,8 +276,6 @@ Object.assign(tamil, {
   "Bank statement": "வங்கிக் கணக்கறிக்கை", "My own estimate": "என் சொந்த மதிப்பீடு",
   "Applicant": "விண்ணப்பதாரர்",
   "Email or customer ID": "மின்னஞ்சல் அல்லது வாடிக்கையாளர் அடையாள எண்",
-  "Signed in as": "உள்நுழைந்தவர்",
-  "Account": "கணக்கு",
   "Switch applicant profile": "விண்ணப்பதாரர் சுயவிவரத்தை மாற்றுக",
   "Demo profile": "மாதிரி விவரங்கள்", "Other application details": "மற்ற விண்ணப்ப விவரங்கள்",
   "Reset to demo details": "மாதிரி விவரங்களை மீண்டும் ஏற்றுக",

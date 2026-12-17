@@ -105,7 +105,6 @@ function fillForm(values, existing, fixture = draftFixture) {
   form.dataset.case = existing?.id || "";
   form.dataset.revision = existing?.revision || "";
   form.elements.fixture.value = draftFixture;
-  form.elements.fixture.disabled = Boolean(existing);
   form.elements.purpose.value = existing?.online?.purpose || "other";
   form.elements.gold_value.value = existing?.online?.gold_value || 0;
   form.elements.willing_to_pledge.checked = existing?.online?.willing_to_pledge || false;
@@ -279,9 +278,7 @@ function applicationCard(c, openSections, readOnly = false) {
   return wrap("article", "customer-case stack case-" + tone,
     el("h3", t(title), "customer-status " + tone),
     el("p", t(next), "muted"), wrap("div", "meta customer-case-profile",
-      el("strong", caseApplicantName(c) || t("Applicant")), el("span", c.reference, "mono muted"),
-      ...(c.display_name && c.display_name !== caseApplicantName(c) ?
-        [el("span", t("Account") + " · " + c.display_name, "muted")] : [])),
+      el("strong", caseApplicantName(c) || t("Applicant")), el("span", c.reference, "mono muted")),
     ...(c.decision_note ? [el("p", c.decision_note, "note")] : []),
     ...disputeDetails(c.dispute),
     ...(c.decision === "approved" ? terms.slice(2) : []),

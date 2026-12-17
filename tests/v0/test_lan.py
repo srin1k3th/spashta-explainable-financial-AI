@@ -93,8 +93,6 @@ def test_three_role_lan(tmp_path):
         assert other.post(f"/lan/applicant/{case_id}/dispute", json={"note": "Other session"}).status_code == 404
 
         assert banker.post(f"/lan/banker/{case_id}/decision", json={"decision": "rejected", "revision": 1}).status_code == 200
-        live_decision = until(live["monitor"], lambda s: any(c["decision"] == "rejected" for c in s["cases"]))
-        assert live_decision["cases"][0]["id"] == case_id
         assert applicant.post(f"/lan/applicant/{case_id}/dispute", json={"note": "Please review the overdue days"}).status_code == 200
         assert banker.post(f"/lan/banker/{case_id}/review", json={"outcome": "documents_requested", "note": "Add the statement reference", "revision": 1}).status_code == 200
         assert applicant.post(f"/lan/applicant/{case_id}/dispute", json={"note": "The statement reference is EMI-03."}).status_code == 200

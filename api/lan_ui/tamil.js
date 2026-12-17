@@ -287,15 +287,3 @@ Object.assign(tamil, {
   "This version passed the model’s initial check.": "இந்த விவரங்கள் மாதிரியின் முதற்கட்டச் சோதனையில் தேர்ச்சி பெற்றன.",
   "The bank may still need to review these details.": "இந்த விவரங்களை வங்கி இன்னமும் பரிசீலிக்க வேண்டியிருக்கலாம்.",
 });
-
-Object.assign(tamil, {
-  "Plan your loan": "உங்கள் கடனைத் திட்டமிடுங்கள்", "Customer sign-in": "வாடிக்கையாளர் உள்நுழைவு",
-  "Apply, check the bank’s decision, or get help with a payment.": "விண்ணப்பிக்கவும், வங்கியின் முடிவைப் பார்க்கவும், அல்லது பணப்பரிமாற்ற உதவியைப் பெறவும்.",
-  "Work out your monthly payment, apply, and see what the bank decides.": "மாதத் தவணையைக் கணக்கிட்டு, விண்ணப்பித்து, வங்கியின் முடிவைப் பாருங்கள்.",
-  "Latest application": "சமீபத்திய விண்ணப்பம்",
-  "How applying works": "விண்ணப்பிக்கும் முறை", "Enter your details": "உங்கள் விவரங்களை உள்ளிடுங்கள்",
-  "Confirm with a code": "குறியீட்டைக் கொண்டு உறுதிசெய்யுங்கள்", "Wait for the bank’s reply": "வங்கியின் பதிலுக்குக் காத்திருங்கள்",
-  "Get a monthly estimate": "மாதத் தவணையைக் கணக்கிடுக",
-  "See the bank’s decision": "வங்கியின் முடிவைப் பார்க்கவும்",
-  "Payments and other support": "பணப்பரிமாற்றங்களும் பிற உதவிகளும்",
-});

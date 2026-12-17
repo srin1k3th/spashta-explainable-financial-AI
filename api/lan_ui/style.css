@@ -381,3 +381,13 @@ body[data-role=applicant].signed-in .intro #toolbar button { min-height:48px; }
 }
 .loan-cost-details summary { color:var(--ink); }
 .loan-cost-values .stats { margin:.65rem 0 0; }
+
+.customer-help-requests h3 { margin:.65rem 0 .4rem; }
+.consultation-row { margin:0; border-bottom:1px solid var(--line); }
+.consultation-row summary { padding:.55rem .2rem; color:var(--ink); }
+.consultation-row[open] > summary { margin-bottom:0; }
+.consultation-summary { display:inline-flex; width:calc(100% - 1.25rem); gap:.35rem .7rem; align-items:center; justify-content:space-between; flex-wrap:wrap; vertical-align:middle; }
+.consultation-row .tag { color:var(--ink); background:var(--bg); }
+.consultation-details { padding:.15rem 0 .6rem 1.15rem; }
+.consultation-details p, .consultation-details ul { margin:.25rem 0; }
+.consultation-details ul { padding-inline-start:1.1rem; }

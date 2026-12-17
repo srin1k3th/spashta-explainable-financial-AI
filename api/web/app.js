@@ -2,7 +2,7 @@ const translations = {
   en: {
     syntheticMode: "Meena’s case", bankMode: "Simulated bank", lendingProfile: "LendingClub-trained simulator · Test application",
     bankResponse: "Bank response", bankYes: "Yes", bankNo: "No", bankLearned: "Spashta model predicted",
-    bankQueries: "Live bank requests", bankOffline: "The simulated bank did not return a decision.",
+    bankAgreement: "Agreement on held-out test applications", bankQueries: "Live bank requests", bankOffline: "The simulated bank did not return a decision.",
     bankExplanation: "What the bank returned in our tests",
     lendingInputs: "Bank application inputs", fico: "FICO score", annualUSD: "Annual income (USD)",
     dti: "Debt-to-income ratio (%)", loanUSD: "Requested loan (USD)", reset: "Reset example", json: "Decision JSON",
@@ -29,7 +29,7 @@ const translations = {
   ta: {
     syntheticMode: "மீனாவின் விண்ணப்பம்", bankMode: "மாதிரி வங்கி", lendingProfile: "LendingClub தரவில் பயிற்சி பெற்ற மாதிரி வங்கி",
     bankResponse: "வங்கியின் பதில்", bankYes: "ஆம்", bankNo: "இல்லை", bankLearned: "Spashta மாதிரியின் கணிப்பு",
-    bankQueries: "வங்கிக்கு அனுப்பிய கோரிக்கைகள்", bankOffline: "மாதிரி வங்கியிடமிருந்து முடிவு கிடைக்கவில்லை.",
+    bankAgreement: "பயிற்சியில் பயன்படுத்தாத விண்ணப்பங்களில் பொருத்தம்", bankQueries: "வங்கிக்கு அனுப்பிய கோரிக்கைகள்", bankOffline: "மாதிரி வங்கியிடமிருந்து முடிவு கிடைக்கவில்லை.",
     bankExplanation: "சோதனையில் வங்கி அளித்த பதில்கள்",
     lendingInputs: "வங்கி விண்ணப்ப விவரங்கள்", fico: "FICO மதிப்பெண்", annualUSD: "ஆண்டு வருமானம் (USD)",
     dti: "கடன்-வருமான விகிதம் (%)", loanUSD: "கோரும் கடன் (USD)", reset: "மாதிரியை மீட்டமை", json: "முடிவின் JSON",
@@ -94,7 +94,8 @@ function render() {
   byId("bank-result").hidden = !bank;
   if (bank) {
     byId("bank-answer").textContent = bank.bank_reply === "yes" ? copy.bankYes : copy.bankNo;
-    byId("bank-surrogate").textContent = `${copy.bankLearned} ${bank.surrogate_prediction === "yes" ? copy.bankYes : copy.bankNo} · ${bank.holdout_matches}/${bank.holdout_queries}`;
+    byId("bank-surrogate").textContent = `${copy.bankLearned} ${bank.surrogate_prediction === "yes" ? copy.bankYes : copy.bankNo}`;
+    byId("bank-agreement").textContent = `${copy.bankAgreement} ${bank.holdout_matches}/${bank.holdout_queries}`;
     byId("bank-queries").textContent = `${copy.bankQueries} ${bank.live_bank_requests}`;
   }
   byId("summary").textContent = state.explanation?.summary ?? (state.explaining ? copy.explaining : "");

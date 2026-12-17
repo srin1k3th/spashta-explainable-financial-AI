@@ -13,6 +13,7 @@ AuthRole = Literal["monitor", "applicant", "banker", "auditor"]
 ACCOUNTS = {"monitor": "monitor", "applicant": "customer", "banker": "banker", "auditor": "auditor"}
 SESSION_SECONDS = 12 * 3600
 RESEND_SECONDS = 15
+PASSWORD_ONLY = {"banker", "monitor"}
 
 
 class Credentials(BaseModel):
@@ -63,6 +64,19 @@ def install(app, require):
         peer = request.client.host if request.client else "local"
         return request.app.state.demo, peer, f"spashta_login_{role}"
 
+    def start_session(demo, request, role, account, challenge_cookie):
+        owner = account_id(demo.key, role, account)
+        if role == "applicant" and account == "customer":
+            migrate_legacy_browser(demo, request, owner)
+        expiry = int(time.time()) + SESSION_SECONDS
+        token = demo.token(role, owner, expiry)
+        demo.security.start(role, owner, token, expiry, previous=request.cookies.get(f"spashta_{role}"))
+        response = Response(status_code=204)
+        set_cookie(response, request, f"spashta_{role}", token, SESSION_SECONDS)
+        response.delete_cookie(challenge_cookie)
+        response.delete_cookie(f"spashta_owner_{role}")
+        return response
+
     @app.post("/lan/{role}/login")
     async def login(role: AuthRole, body: Credentials, request: Request, response: Response):
         demo, peer, cookie = peer_actor(request, role)
@@ -75,6 +89,8 @@ def install(app, require):
         if not password or not matches:
             demo.security.event(role, peer, "sign_in_failed")
             raise HTTPException(401, "Account ID or password is incorrect.")
+        if role in PASSWORD_ONLY:
+            return start_session(demo, request, role, name, cookie)
         attempt = secrets.token_hex(24)
         now = time.time()
         set_cookie(response, request, cookie, attempt, 180)
@@ -82,6 +98,8 @@ def install(app, require):
 
     @app.post("/lan/{role}/login/resend")
     async def resend(role: AuthRole, body: Ticket, request: Request, response: Response):
+        if role in PASSWORD_ONLY:
+            raise HTTPException(404, "A sign-in code is not used for this screen.")
         demo, _, cookie = peer_actor(request, role)
         attempt = request.cookies.get(cookie, "")
         pending = demo.challenges.get(attempt, "login", role, body.challenge_id)
@@ -95,6 +113,8 @@ def install(app, require):
 
     @app.post("/lan/{role}/login/verify", status_code=204)
     async def login_verify(role: AuthRole, body: LoginCode, request: Request):
+        if role in PASSWORD_ONLY:
+            raise HTTPException(404, "A sign-in code is not used for this screen.")
         demo, peer, cookie = peer_actor(request, role)
         demo.security.check_lock(role, peer)
         attempt = request.cookies.get(cookie, "")
@@ -104,17 +124,8 @@ def install(app, require):
             if attempt:
                 demo.security.event(role, peer, "sign_in_failed")
             raise
-        owner = account_id(demo.key, role, pending["account"])
-        if role == "applicant" and pending["account"] == "customer":
-            migrate_legacy_browser(demo, request, owner)
-        expiry = int(time.time()) + SESSION_SECONDS
-        token = demo.token(role, owner, expiry)
-        demo.security.start(role, owner, token, expiry, previous=request.cookies.get(f"spashta_{role}"))
+        response = start_session(demo, request, role, pending["account"], cookie)
         demo.challenges.finish(body)
-        response = Response(status_code=204)
-        set_cookie(response, request, f"spashta_{role}", token, SESSION_SECONDS)
-        response.delete_cookie(cookie)
-        response.delete_cookie(f"spashta_owner_{role}")
         return response
 
     @app.get("/lan/{role}/account")

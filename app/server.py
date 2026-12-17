@@ -19,12 +19,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from app import security as S
 from app import store
+from app.apply import applications_for
+from app.apply import router as apply_router
 from app import compare as C
 from app import loan_demo as L
 from app.views import ROLES, customer_data, display_name, view_loan
@@ -41,11 +44,69 @@ APPLICANT_RECHECKS = 5
 app = FastAPI(title="Spashta", version="1.0")
 app.mount("/ui", StaticFiles(directory=UI), name="ui")
 app.mount("/copy", StaticFiles(directory=COPY), name="copy")
+app.middleware("http")(S.middleware)
+app.include_router(apply_router)
 
 
 @app.api_route("/", methods=["GET", "HEAD"])
 def index():
     return FileResponse(UI / "index.html")
+
+
+# ======================================================================== sign-in (app/security.py)
+class LoginReq(BaseModel):
+    app: str
+    user_id: str = Field(max_length=40)
+    password: str = Field(max_length=200)
+
+
+class CodeReq(BaseModel):
+    app: str
+    challenge_id: str = Field(max_length=64)
+    code: str = Field(max_length=12)
+
+
+def _app(a: str) -> str:
+    if a not in S.COOKIE:
+        raise HTTPException(400, "app must be customer or bank")
+    return a
+
+
+@app.post("/api/auth/login")
+def auth_login(req: LoginReq):
+    return S.start_login(_app(req.app), req.user_id, req.password)
+
+
+@app.post("/api/auth/code")
+def auth_code(req: CodeReq, response: Response):
+    return S.finish_login(_app(req.app), req.challenge_id, req.code, response)
+
+
+@app.get("/api/auth/me")
+def auth_me(request: Request):
+    p = S.session(request)
+    hist = S.login_history(p["app"], p["user_id"], 6)
+    ok = [h for h in hist if h["ok"]]
+    return dict(p, last_sign_in=ok[1]["ts"] if len(ok) > 1 else None, history=hist,
+                mobile=S.masked_mobile(p["user_id"]))
+
+
+@app.post("/api/auth/logout")
+def auth_logout(request: Request, response: Response):
+    S.logout(request, response, S.app_of(request))
+    return dict(ok=True)
+
+
+@app.get("/api/auth/demo")
+def auth_demo():
+    """Demo helper: synthetic accounts to sign in with. Off when SPASHTA_DEMO=0."""
+    if not S.DEMO:
+        raise HTTPException(404, "Not available")
+    idx = applicant_index()["items"]
+    picks = [r["applicant_id"] for r in idx if r["denied"] and r["record_flags"]][:3] + \
+            [r["applicant_id"] for r in idx if not r["denied"]][:2]
+    return dict(password=S.DEMO_PASSWORD, customers=[dict(user_id=a, name=display_name(get_applicant(a))) for a in picks],
+                staff=[dict(user_id=k, **v) for k, v in S.STAFF.items()])
 
 
 # ======================================================================== helpers
@@ -69,7 +130,9 @@ def get_applicant(aid: str) -> dict:
 
 
 def run_loan(applicant: dict, kind: str = "loan") -> dict:
-    """Live engine run; stores the full result and returns it."""
+    """Live engine run; stores the full result and returns it. Refuses if the model file was changed."""
+    if not S.model_integrity()["ok"]:
+        raise HTTPException(503, "Bank model does not match its manifest; decisions paused")
     result = L.inspected_review(deepcopy(applicant))
     d = result["decision"]
     store.save_decision(d["decision_id"], d["applicant_id"], kind, result, applicant)
@@ -150,11 +213,13 @@ def status():
                          approval_rate=meta.get("approval_rate_calib"))
     ok, bad = L.chain().verify()
     out["record"] = dict(intact=ok, first_bad=bad, n=len(L.chain().read_all()))
+    out["model_integrity"] = S.model_integrity()
     return out
 
 
 @app.get("/api/applicants")
-def applicants(filter: str = "denied_flagged", q: str = "", limit: int = 30, offset: int = 0):
+def applicants(request: Request, filter: str = "denied_flagged", q: str = "", limit: int = 30, offset: int = 0):
+    S.staff(request)
     idx = applicant_index()["items"]
     if filter == "custom":
         recs = store.list_custom_applicants()
@@ -180,7 +245,8 @@ def applicants(filter: str = "denied_flagged", q: str = "", limit: int = 30, off
 
 
 @app.get("/api/applicants/{aid}")
-def applicant(aid: str):
+def applicant(aid: str, request: Request):
+    S.log_access(S.staff(request), "view_applicant", aid)
     a = get_applicant(aid)
     return dict(record=a, name=display_name(a), model_inputs=to_model_row(a))
 
@@ -191,7 +257,8 @@ class NewApplicant(BaseModel):
 
 
 @app.post("/api/applicants")
-def create_applicant(req: NewApplicant):
+def create_applicant(req: NewApplicant, request: Request):
+    S.staff(request, ("officer", "auditor"))
     from app.application_input import SourceApplication
     rec = deepcopy(req.record)
     rec["applicant_id"] = store.next_custom_id()
@@ -209,7 +276,8 @@ def create_applicant(req: NewApplicant):
 
 # ======================================================================== customer home
 @app.get("/api/customers/{aid}/home")
-def customer_home(aid: str):
+def customer_home(aid: str, request: Request):
+    S.customer(request, aid)
     a = get_applicant(aid)
     loan = current_loan(aid)
     cards = [dict(kind="loan", **summary_card(loan))]
@@ -227,6 +295,8 @@ def customer_home(aid: str):
         except Exception:
             pass
     tickets = store.list_tickets(applicant_id=aid)
+    cards.append(dict(kind="applications", items=[dict(ref=x["ref"], status=x["status"], outcome=x.get("outcome"),
+                                                       created=x["created"]) for x in applications_for(aid)[:3]]))
     return dict(applicant_id=aid, name=display_name(a), synthetic_applicant=True, cards=cards,
                 tickets=[dict(ticket_id=t["ticket_id"], status=t["status"], outcome=t.get("new_outcome"))
                          for t in tickets])
@@ -240,8 +310,14 @@ class ExplainReq(BaseModel):
 
 
 @app.post("/api/loans/explain")
-def loans_explain(req: ExplainReq):
+def loans_explain(req: ExplainReq, request: Request):
     _role(req.role)
+    p = S.anyone(request)
+    if p["role"] == "applicant" and req.applicant_id != p["user_id"]:
+        raise HTTPException(403, "You can only see your own record")
+    req.role = S.view_role(p, req.role)
+    if p["role"] != "applicant":
+        S.log_access(p, "explain", req.applicant_id)
     t = time.perf_counter()
     result = current_loan(req.applicant_id, fresh=req.fresh)
     out = view_loan(result, req.role)
@@ -253,9 +329,14 @@ def loans_explain(req: ExplainReq):
 
 
 @app.get("/api/loans/decisions/{decision_id}")
-def loans_decision(decision_id: str, role: str = "applicant"):
+def loans_decision(decision_id: str, request: Request, role: str = "applicant"):
     _role(role)
+    p = S.anyone(request)
+    role = S.view_role(p, role)
     result, _ = stored(decision_id)
+    S.owns_decision(p, result)
+    if p["role"] != "applicant":
+        S.log_access(p, "view_decision", decision_id)
     out = view_loan(result, role)
     out["name"] = display_name(result["source_records"])
     out["application"] = result["source_records"]["application"]
@@ -264,10 +345,9 @@ def loans_decision(decision_id: str, role: str = "applicant"):
 
 
 @app.get("/api/loans/decisions/{decision_id}/data")
-def loans_data(decision_id: str, role: str = "officer"):
+def loans_data(decision_id: str, request: Request, role: str = "officer"):
     # Staff only: the applicant never sees the model's inputs.
-    if role not in ("officer", "analyst", "auditor"):
-        raise HTTPException(403, "model inputs are shown to bank staff only")
+    S.log_access(S.staff(request), "view_model_inputs", decision_id)
     result, applicant = stored(decision_id)
     return customer_data(result["source_records"], result["model_inputs"], result["decision"])
 
@@ -293,9 +373,14 @@ def apply_suspect(a: dict, d: dict, suspect_id: str) -> dict:
 
 
 @app.post("/api/loans/recheck")
-def loans_recheck(req: RecheckReq):
+def loans_recheck(req: RecheckReq, request: Request):
     _role(req.role)
+    p = S.anyone(request)
+    req.role = "applicant" if p["role"] == "applicant" else "officer"
     result, applicant = stored(req.decision_id)
+    S.owns_decision(p, result)
+    if p["role"] != "applicant":
+        S.log_access(p, "recheck", req.decision_id)
     if req.role == "applicant":
         ok, left = store.use_recheck(req.decision_id, APPLICANT_RECHECKS)
         if not ok:
@@ -332,8 +417,9 @@ def loans_recheck(req: RecheckReq):
 
 
 @app.get("/api/loans/decisions/{decision_id}/packet")
-def loans_packet(decision_id: str):
+def loans_packet(decision_id: str, request: Request):
     result, _ = stored(decision_id)
+    S.owns_decision(S.anyone(request), result)
     return build_packet(result)
 
 
@@ -355,8 +441,9 @@ def build_packet(result: dict) -> dict:
 
 
 @app.get("/api/loans/decisions/{decision_id}/packet.pdf")
-def loans_packet_pdf(decision_id: str):
+def loans_packet_pdf(decision_id: str, request: Request):
     result, _ = stored(decision_id)
+    S.owns_decision(S.anyone(request), result)
     p = build_packet(result)
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import getSampleStyleSheet
@@ -403,8 +490,9 @@ class TicketReq(BaseModel):
 
 
 @app.post("/api/grievances")
-def create_ticket(req: TicketReq):
+def create_ticket(req: TicketReq, request: Request):
     result, _ = stored(req.decision_id)
+    S.owns_decision(S.customer(request), result)
     p = build_packet(result)
     existing = [t for t in store.list_tickets(applicant_id=p["applicant_id"]) if t["status"] != "resolved"
                 and t["decision_id"] == req.decision_id]
@@ -421,14 +509,18 @@ def create_ticket(req: TicketReq):
 
 
 @app.get("/api/grievances")
-def tickets(status: str | None = None, applicant_id: str | None = None):
+def tickets(request: Request, status: str | None = None, applicant_id: str | None = None):
+    p = S.anyone(request)
+    if p["role"] == "applicant":
+        applicant_id = p["user_id"]
     return store.list_tickets(status=status, applicant_id=applicant_id)
 
 
 @app.get("/api/grievances/{ticket_id}")
-def ticket(ticket_id: str):
+def ticket(ticket_id: str, request: Request):
+    p = S.anyone(request)
     t = store.get_ticket(ticket_id)
-    if not t:
+    if not t or (p["role"] == "applicant" and t["applicant_id"] != p["user_id"]):
         raise HTTPException(404, "Unknown ticket")
     return t
 
@@ -439,8 +531,10 @@ class ResolveReq(BaseModel):
 
 
 @app.post("/api/grievances/{ticket_id}/resolve")
-def resolve(ticket_id: str, req: ResolveReq):
-    t = ticket(ticket_id)
+def resolve(ticket_id: str, req: ResolveReq, request: Request):
+    p = S.staff(request, ("officer",))
+    t = ticket(ticket_id, request)
+    S.log_access(p, f"ticket_{req.action}", ticket_id)
     if t["status"] == "resolved":
         raise HTTPException(409, "Already resolved")
     now = time.time()
@@ -458,7 +552,7 @@ def resolve(ticket_id: str, req: ResolveReq):
     else:
         raise HTTPException(400, "action must be accept, documents or reject")
     t["updated"] = now
-    t["history"].append(dict(ts=now, status=t["status"], by="officer", action=req.action, note=req.note[:500]))
+    t["history"].append(dict(ts=now, status=t["status"], by="officer", officer=p["user_id"], action=req.action, note=req.note[:500]))
     store.save_ticket(t)
     store.emit("ticket_updated", dict(ticket_id=ticket_id, applicant_id=t["applicant_id"], status=t["status"],
                                       outcome=t.get("new_outcome")))
@@ -489,6 +583,15 @@ def offers_profile(a: dict, overrides: dict) -> dict:
 
 
 @app.post("/api/offers/rank")
+def rank_offers_api(req: OffersReq, request: Request):
+    _role(req.role)
+    p = S.anyone(request)
+    if p["role"] == "applicant" and req.applicant_id != p["user_id"]:
+        raise HTTPException(403, "You can only see your own record")
+    req.role = S.view_role(p, req.role)
+    return rank_offers(req)
+
+
 def rank_offers(req: OffersReq):
     from recs.engine import flip_test, recommend
     _role(req.role)
@@ -506,8 +609,9 @@ def rank_offers(req: OffersReq):
 
 
 @app.get("/api/offers/audit")
-def offers_audit(limit: int = 400):
+def offers_audit(request: Request, limit: int = 400):
     """Steering flip test across sample applicants (auditor)."""
+    S.staff(request, ("analyst", "auditor"))
     from recs.engine import flip_test, recommend
     idx = applicant_index()["items"][:limit]
     n = flagged = flips = 0
@@ -544,14 +648,16 @@ def fraud_ready() -> bool:
 
 
 @app.get("/api/fraud/{path:path}")
-def fraud_get(path: str):
+def fraud_get(path: str, request: Request):
+    S.anyone(request)
     if not fraud_ready():
         raise HTTPException(503, "Fraud engine not connected yet")
     return fraud_api().handle("GET", path, {})
 
 
 @app.post("/api/fraud/{path:path}")
-def fraud_post(path: str, body: dict):
+def fraud_post(path: str, body: dict, request: Request):
+    S.anyone(request)
     if not fraud_ready():
         raise HTTPException(503, "Fraud engine not connected yet")
     return fraud_api().handle("POST", path, body)
@@ -559,7 +665,8 @@ def fraud_post(path: str, body: dict):
 
 # ======================================================================== record
 @app.get("/api/record")
-def record(limit: int = 50):
+def record(request: Request, limit: int = 50):
+    S.staff(request)
     recs = L.chain().read_all()
     out = [dict(seq=r["seq"], ts=r["ts"], hash=r["hash"], prev_hash=r["prev_hash"], flow=r["body"].get("flow"),
                 decision_id=r["body"].get("decision_id"), applicant_id=r["body"].get("applicant_id"),
@@ -569,13 +676,15 @@ def record(limit: int = 50):
 
 
 @app.post("/api/record/verify")
-def record_verify():
+def record_verify(request: Request):
+    S.staff(request)
     ok, bad = L.chain().verify()
     return dict(intact=ok, first_bad=bad, n=len(L.chain().read_all()))
 
 
 @app.post("/api/record/{seq}/replay")
-def record_replay(seq: int):
+def record_replay(seq: int, request: Request):
+    S.log_access(S.staff(request, ("officer", "auditor")), "replay", seq)
     recs = L.chain().read_all()
     if not 0 <= seq < len(recs):
         raise HTTPException(404, "Unknown record")
@@ -583,7 +692,8 @@ def record_replay(seq: int):
 
 
 @app.post("/api/record/tamper-demo")
-def tamper_demo():
+def tamper_demo(request: Request):
+    S.log_access(S.staff(request, ("auditor",)), "tamper_demo")
     """Copies the log, changes one byte in one record of the COPY, and verifies the copy."""
     src = L.chain().path
     lines = src.read_text(encoding="utf-8").splitlines()
@@ -606,7 +716,8 @@ def tamper_demo():
 
 # ======================================================================== bank overview, models, report
 @app.get("/api/overview")
-def overview():
+def overview(request: Request):
+    S.staff(request)
     recent = store.recent_decisions(200)
     loans = [r for r in recent if r["kind"] == "loan"]
     denied = [r for r in loans if r["body"]["decision"]["outcome"] == "denied"]
@@ -637,10 +748,9 @@ _compare: dict = {}
 
 
 @app.post("/api/loans/compare")
-def loans_compare(req: CompareReq):
+def loans_compare(req: CompareReq, request: Request):
     """Officer cross-check: KernelSHAP and LIME on M1, the challenger model, fix robustness, extra screens."""
-    if req.role not in ("officer", "analyst", "auditor"):
-        raise HTTPException(403, "staff only")
+    S.log_access(S.staff(request), "cross_check", req.decision_id)
     if req.decision_id in _compare:
         return _compare[req.decision_id]
     result, _ = stored(req.decision_id)
@@ -653,13 +763,15 @@ def loans_compare(req: CompareReq):
 
 
 @app.get("/api/compare/summary")
-def compare_summary():
+def compare_summary(request: Request):
+    S.staff(request)
     """Population-level comparison: M1 vs the challenger and baseline, and the SHAP/LIME benchmark."""
     return dict(challenger=C.challenger_meta(), bench=C.bench_report())
 
 
 @app.get("/api/models")
-def models():
+def models(request: Request):
+    S.staff(request)
     meta = json.loads((data_api.OUT / "m1_meta.json").read_text())
     return [dict(id="M1", flow="loans", label=meta["label"], adapter="ONNX (counted socket)", sha256=meta["sha256"],
                  threshold_logodds=meta["threshold_logodds"], approval_rate=meta["approval_rate_calib"],
@@ -716,7 +828,8 @@ def compute_report(n_denials: int = 60) -> dict:
 
 
 @app.get("/api/report")
-def report(refresh: bool = False):
+def report(request: Request, refresh: bool = False):
+    S.staff(request)
     cache = data_api.OUT / "app_report.json"
     with _report_lock:
         if not refresh:
@@ -734,8 +847,24 @@ def report(refresh: bool = False):
 
 # ======================================================================== events
 @app.get("/api/events")
-def events(since: int = 0):
-    return store.events_since(since)
+def events(request: Request, since: int = 0):
+    p = S.anyone(request)
+    evs = store.events_since(since)
+    if p["role"] == "applicant":  # a customer only hears about their own record
+        for e in evs:
+            if e["body"].get("applicant_id") not in (None, p["user_id"]):
+                e["kind"], e["body"] = "other", {}
+    return evs
+
+
+@app.get("/api/security/overview")
+def security_overview(request: Request):
+    p = S.staff(request, ("auditor",))
+    S.log_access(p, "view_access_log")
+    return dict(access_log=S.access_log(), sessions=S.active_sessions(), model_integrity=S.model_integrity(),
+                settings=dict(otp_seconds=S.OTP_TTL, otp_tries=S.OTP_TRIES, lock_after=S.LOCK_AFTER,
+                              lock_minutes=S.LOCK_FOR // 60, idle_minutes={k: v // 60 for k, v in S.IDLE.items()},
+                              demo_codes_on_screen=S.DEMO))
 
 
 @app.exception_handler(RuntimeError)

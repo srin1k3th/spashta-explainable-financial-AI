@@ -1,0 +1,104 @@
+{
+  "applicant_id": "P-FARIDA",
+  "synthetic_applicant": true,
+  "display_name": "Farida (synthetic applicant)",
+  "gender": "F",
+  "as_of": "2026-12-01",
+  "application": {
+    "occupation": "salaried",
+    "monthly_income": 25000,
+    "income_proof": "salary_slip",
+    "work_tenure_months": 72,
+    "loan_amount": 300000,
+    "loan_tenure_months": 12,
+    "age": 35,
+    "city_tier": 3,
+    "region_cluster": "R3"
+  },
+  "bureau": {
+    "credit_vintage_months": 48,
+    "tradelines": [
+      {
+        "tradeline_id": "TL-PL-01",
+        "kind": "personal_loan",
+        "status": "open",
+        "sanctioned": 120000,
+        "outstanding": 63000,
+        "emi": 5500,
+        "credit_limit": null,
+        "dpd_bucket_12m": 0,
+        "late_month": null,
+        "opened": "2025-12",
+        "closed": null
+      }
+    ],
+    "enquiries": [
+      {
+        "date": "2026-10-19",
+        "lender": "Bank X"
+      }
+    ]
+  },
+  "statement": {
+    "months_covered": [
+      "2026-06",
+      "2026-07",
+      "2026-08",
+      "2026-09",
+      "2026-10",
+      "2026-11"
+    ],
+    "avg_monthly_balance": 12000,
+    "emi_bounces_6m": 0,
+    "income_regularity": 0.96,
+    "months_with_lender": 36,
+    "monthly_credits": [
+      25000,
+      25000,
+      25000,
+      25000,
+      25000,
+      25000
+    ],
+    "loan_closures": [],
+    "card_statements": [],
+    "emi_debits": [
+      {
+        "tradeline_id": "TL-PL-01",
+        "month": "2026-06",
+        "amount": 5500,
+        "on_time": true
+      },
+      {
+        "tradeline_id": "TL-PL-01",
+        "month": "2026-07",
+        "amount": 5500,
+        "on_time": true
+      },
+      {
+        "tradeline_id": "TL-PL-01",
+        "month": "2026-08",
+        "amount": 5500,
+        "on_time": true
+      },
+      {
+        "tradeline_id": "TL-PL-01",
+        "month": "2026-09",
+        "amount": 5500,
+        "on_time": true
+      },
+      {
+        "tradeline_id": "TL-PL-01",
+        "month": "2026-10",
+        "amount": 5500,
+        "on_time": true
+      },
+      {
+        "tradeline_id": "TL-PL-01",
+        "month": "2026-11",
+        "amount": 5500,
+        "on_time": true
+      }
+    ]
+  }
+}

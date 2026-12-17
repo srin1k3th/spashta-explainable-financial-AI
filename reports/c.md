@@ -43,3 +43,7 @@ All 27 Python tests passed. The browser check tested the review at 320, 390 and 
 The applicant sees the distinction between the bank’s decision and the automated check. A flagged repayment term shows the requested amount and duration and the actual results of any checks at the same amount. The credit record section explains whether the suggested correction passed the automated check. The copy uses existing role-scoped scenario results and adds no scoring calls.
 
 The three-session Chrome check reproduced a ₹9,50,000 request over 12 months and verified the results for 24, 36, 48 and 60 months and the unchanged automated outcome after the record correction. It also exercised reconnect, the bank review form, and the PDF link at phone and desktop widths. Implementation commit `6291d0d`.
+
+## Correction-letter download
+
+The PDF download now appears as an outlined action inside the applicable credit record comparison. The same document endpoint serves the file. Chrome verified the layout at 320, 390 and 900 CSS pixels, the Tamil label and a keyboard download of a valid PDF. Implementation commit `8db76ea`.

@@ -422,7 +422,8 @@ function bankerQueue(c) {
   Object.assign(search, { type: "search", value: bankerSearch, placeholder: "Reference or application ID" });
   const filter = el("select");
   filter.append(...[
-    ["", "All applications"], ["pending", "Awaiting decision"], ["approved", "Approved"], ["rejected", "Rejected"],
+    ["", "All applications"], ["pending", "Ready for decision"], ["scoring", "Queued or scoring"],
+    ["failed", "Scoring failed"], ["approved", "Approved"], ["rejected", "Rejected"],
     ["dispute", "Disputes and document requests"], ["accepted", "Offer accepted"], ["withdrawn", "Consent withdrawn"],
   ].map(([value, label]) => option(value, label)));
   filter.value = bankerFilter;
@@ -432,20 +433,19 @@ function bankerQueue(c) {
     bankerSearch = search.value;
     const query = bankerSearch.trim().toLowerCase();
     const result = state.cases.filter(item => {
-      const status = item.online?.acceptance ? "accepted" : item.decision || "pending";
+      const status = item.online?.acceptance ? "accepted" : item.decision ||
+        (bankerDecisionReady(item) ? "pending" : item.status === "queued" ? "scoring" : item.status);
       const dispute = ["open", "documents_requested"].includes(item.dispute?.outcome);
       const withdrawn = Object.values(item.online?.consents || {}).some(x => x.withdrawn);
       const matched = bankerFilter === "dispute" ? dispute : bankerFilter === "withdrawn" ? withdrawn : status === bankerFilter;
       return (!bankerFilter || matched) && `${item.reference} ${item.id}`.toLowerCase().includes(query);
     });
+    result.sort((a, b) => bankerQueuePriority(a) - bankerQueuePriority(b) || b.updated_at - a.updated_at);
     list.replaceChildren(...result.map(item => {
-      const queueStatus = item.online?.acceptance ? "accepted" :
-        item.dispute?.outcome === "open" ? "open" : item.decision || item.status;
-      const badge = tag(queueStatus);
-      if (item.online?.acceptance) badge.textContent = "Offer accepted";
-      if (item.dispute?.outcome === "open") badge.textContent = "Dispute open";
       const control = button("", () => openCase(item), true);
-      control.append(el("span", item.reference, "mono"), badge);
+      control.append(wrap("span", "banker-queue-reference", el("span", item.reference, "mono"),
+        el("span", inr(item.inputs.loan_amount) + " · " + item.inputs.loan_tenure_months + " mo")),
+      bankerCaseBadge(item));
       control.classList.add("queue-item", "banker-queue-item");
       control.setAttribute("aria-pressed", item.id === c?.id);
       return control;
@@ -456,7 +456,7 @@ function bankerQueue(c) {
   repaint();
   const panelNode = panel("Application queue", stats([
     ["Applications", count(state.cases.length)],
-    ["Awaiting decision", count(state.cases.filter(item => !item.decision).length)],
+    ["Ready for decision", count(state.cases.filter(bankerDecisionReady).length)],
     ["Open grievances", count(state.cases.filter(item => ["open", "documents_requested"].includes(item.dispute?.outcome)).length)],
     ["Offers accepted", count(state.cases.filter(item => item.online?.acceptance).length)],
   ]), wrap("div", "stack", wrap("label", "", "Search applications", search),
@@ -507,7 +507,6 @@ function showFindings(c) {
   const active = c.result.scenarios || [];
   const fix = active.find(s => s.robustness !== undefined);
   return [
-    ...(c.result.findings?.length ? [details("Source evidence", wrap("div", "stack", ...evidenceCards(c.result.findings)))] : []),
     ...(active.length ? [details("Tested repayment options", wrap("div", "stack",
       ...(fix ? [el("p", "Broader sensitivity check · " + fix.robustness + " of 5 nearby inputs remain below the cutoff.", "muted")] : []),
       table(["Amount", "Months", "Default estimate", "Cutoff result"], active.map(s => [

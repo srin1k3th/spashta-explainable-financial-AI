@@ -296,20 +296,27 @@ function history(entries) {
 }
 
 function banker() {
-  const c = state.cases.find(c => c.id === selected) || state.cases[0];
-  const decision = c?.status === "scored" && !c.decision ? [
-    ...(() => {
-      const [label, value] = noteControl(c.id + "/decision", "Optional decision note");
-      const input = label.querySelector("textarea");
-      input.required = false;
-      return [details("Add decision note", label, Boolean(input.value)), wrap("div", "actions", ...[
-        ["Approve", "approved"], ["Reject", "rejected"],
-      ].map(([label, decision]) => button(label, async () => {
-        await api(`banker/${c.id}/decision`, { decision, revision: c.revision, note: input.value });
-        noteDrafts.delete(c.id + "/decision");
-      }, decision === "rejected")))];
-    })(),
-  ] : [];
+  const c = state.cases.find(c => c.id === selected) || [...state.cases].sort(
+    (a, b) => bankerQueuePriority(a) - bankerQueuePriority(b) || b.updated_at - a.updated_at)[0];
+  if (c && location.hash === "#workbench") selected = c.id;
+  const openSections = new Set(Array.from(workspace.querySelectorAll("details[open][data-review-key]"),
+    node => node.dataset.reviewKey));
+  const diagnosticsKey = c?.id + ":" + c?.revision + ":diagnostics";
+  const decision = [];
+  if (c && bankerDecisionReady(c)) {
+    const [label] = noteControl(c.id + "/decision", "Optional decision note");
+    const input = label.querySelector("textarea");
+    input.required = false;
+    decision.push(details("Add decision note", label, Boolean(input.value)),
+      wrap("div", "actions", ...[["Approve", "approved"], ["Reject", "rejected"]].map(([label, decision]) => {
+        const control = button(label, async () => {
+          await api(`banker/${c.id}/decision`, { decision, revision: c.revision, note: input.value });
+          noteDrafts.delete(c.id + "/decision");
+        }, true);
+        control.classList.add(decision === "approved" ? "action-approve" : "action-reject");
+        return control;
+      })));
+  }
   const actions = [];
   if (c?.dispute?.outcome === "open") {
     const key = c.id + "/review";
@@ -353,19 +360,29 @@ function banker() {
       loanDialog("Program fit", ...result.items.map(program => programCard(program, [], true)));
     }, true));
   }
+  const diagnostics = c?.result ? details("SHAP and LIME diagnostics", wrap("div", "stack", ...explanations(c.result)),
+    openSections.has(diagnosticsKey)) : null;
+  if (diagnostics) diagnostics.dataset.reviewKey = diagnosticsKey;
   renderConsole(wrap("div", "workspace-grid", bankerQueue(c),
     wrap("div", "stack", ...(c ? [
-      panel("Application " + c.reference, wrap("p", "meta", tag(c.decision || c.status), `Revision ${c.revision} · ${c.stage}`),
-        el("p", inr(c.inputs.loan_amount) + " requested · " + c.inputs.loan_tenure_months +
-          " months · " + inr(c.inputs.monthly_income) + " monthly income", "muted"),
-        ...(decision.length ? [wrap("div", "decision-actions stack", ...decision)] : []),
+      wrap("section", "panel banker-case-review",
+        wrap("div", "split banker-case-title", el("h2", "Application " + c.reference), bankerCaseBadge(c)),
+        wrap("div", "meta banker-revision muted", el("span", `Revision ${c.revision} · ${c.stage}`),
+          ...(c.decision && (c.online?.acceptance || ["open", "documents_requested"].includes(c.dispute?.outcome)) ?
+            [wrap("span", "meta", "Bank decision", tag(c.decision))] : [])),
+        ...(c.decision_note ? [el("p", c.decision_note, "banker-decision-note note")] : []),
+        stats([["Loan amount", inr(c.inputs.loan_amount)], ["Repayment term", c.inputs.loan_tenure_months + " months"],
+          ["Monthly income", inr(c.inputs.monthly_income)]]),
+        ...bankerScoreSummary(c.result),
+        ...bankerEvidence(c, openSections),
+        ...(decision.length ? [wrap("section", "decision-actions stack", el("h3", "Bank decision"), ...decision)] : []),
         ...disputeDetails(c.dispute),
-        ...(actions.length ? [wrap("div", "decision-actions stack", ...actions)] : []),
+        ...(actions.length ? [wrap("section", "decision-actions stack", el("h3", "Review dispute"), ...actions)] : []),
         wrap("div", "actions workbench-tools", ...workbench)),
       panel("Application details", details("Submitted inputs", table(["Field", "Value"], Object.entries(c.inputs).map(([key, value]) => [
         labels[key], count(value),
       ]))), ...onlineDetails(c, true), ...showFindings(c), ...history(c.history)),
-      ...workbenchMetrics(c.result), ...explanations(c.result),
+      ...workbenchMetrics(c.result), ...(diagnostics ? [wrap("section", "panel banker-diagnostics", diagnostics)] : []),
     ] : [panel("Review workspace", el("p", "Open an application to inspect its score and take action.", "muted"))]))), c);
 }
 

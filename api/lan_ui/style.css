@@ -275,3 +275,66 @@ td .tag { white-space:normal; }
 .customer-reason-title { font-weight:700; }
 .customer-reasons { display:grid; gap:.65rem; }
 .customer-repayment-reason { display:grid; gap:.35rem; margin-block:.25rem; }
+
+/* Banker workflow */
+body[data-role=banker] .console-nav a[aria-current=page] { box-shadow:inset 3px 0 var(--accent); }
+.console-content table thead { background:var(--bg); color:var(--ink); }
+.console-content th { font-weight:700; }
+.console-content table td, .console-content table th { padding-inline:.6rem; }
+.console-content tbody tr:hover { background:var(--soft); }
+.console-content .table-link[aria-pressed=true] { color:var(--accent); background:var(--soft); }
+
+.review-shortcuts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.75rem; }
+button.review-shortcut {
+  display:flex; align-items:center; justify-content:space-between; gap:.6rem;
+  text-align:start; padding:.85rem 1rem; border-inline-start:4px solid var(--line);
+}
+button.review-shortcut.has-items { background:var(--status-attention-bg); color:var(--status-attention); border-inline-start-color:currentColor; }
+button.review-shortcut:hover { border-color:currentColor; }
+.review-shortcut strong { font-size:1.4rem; font-variant-numeric:tabular-nums; }
+.banker-queue-item { flex-direction:column; align-items:flex-start; gap:.45rem; }
+.banker-queue-item[aria-pressed=true] { border-inline-start:4px solid var(--accent); }
+.banker-queue-reference { min-width:0; color:var(--muted); font-size:.8rem; display:grid; gap:.15rem; }
+.banker-queue-reference .mono { color:var(--ink); font-size:.87rem; }
+.banker-case-title { gap:.4rem .75rem; align-items:baseline; }
+.banker-case-title h2 { margin:0; overflow-wrap:anywhere; }
+.banker-revision { font-size:.86rem; margin:.35rem 0 0; }
+.banker-decision-note { margin:.55rem 0 0; padding-inline-start:.65rem; border-inline-start:2px solid var(--line); }
+.banker-case-review > .stats { margin:.7rem 0 1rem; }
+.banker-case-review > .stats .stat { border-top:0; }
+.banker-case-review .stat span, .banker-fraud .stat span { font-size:.83rem; }
+.banker-case-review .stat strong { overflow-wrap:anywhere; }
+
+.banker-score-summary, .banker-evidence, .banker-payment-status {
+  border:1px solid var(--line); border-inline-start:4px solid var(--score-border,var(--status-info));
+  border-radius:.55rem; padding:.8rem .9rem; margin:.8rem 0; background:var(--score-background,var(--soft));
+}
+.score-attention, .banker-evidence { --score-border:var(--status-attention); --score-background:var(--status-attention-bg); }
+.banker-score-header h3, .banker-evidence h3 { margin:0; }
+.banker-score-summary .stats { margin:.65rem 0 0; gap:.6rem .85rem; }
+.banker-score-summary .stat { border-top-color:#0002; }
+.banker-score-summary .stat:first-child strong { font-size:1.45rem; color:var(--score-border,var(--status-info)); }
+.banker-supported { border-top:1px solid #0002; padding-top:.55rem; margin-top:.6rem; }
+.banker-supported ul { display:flex; flex-wrap:wrap; list-style:none; padding:0; gap:.35rem; margin:.35rem 0 0; }
+.banker-supported li { background:var(--panel); border:1px solid var(--line); padding:.14rem .55rem; border-radius:.35rem; }
+.banker-evidence > p, .banker-payment-status p { margin:.35rem 0 0; }
+.banker-evidence summary, .banker-diagnostics summary { color:var(--ink); }
+.banker-evidence details { margin:.4rem 0 0; }
+.banker-diagnostics details { margin:0; }
+.banker-case-review .decision-actions, .banker-fraud .decision-actions { gap:.65rem; background:var(--bg); }
+.banker-case-review .decision-actions h3, .banker-fraud .decision-actions h3 { margin:0; }
+button.action-approve { border-color:var(--status-good); color:var(--status-good); }
+button.action-reject { border-color:var(--status-bad); color:var(--status-bad); }
+button.action-approve:hover { background:var(--status-good-bg); }
+button.action-reject:hover { background:var(--status-bad-bg); }
+
+@media(max-width:620px) {
+  .review-shortcuts { grid-template-columns:1fr; gap:.5rem; }
+  button.review-shortcut { padding:.55rem .8rem; }
+  .banker-queue-item { flex-direction:row; align-items:center; }
+  .banker-score-summary .stats, .banker-case-review > .stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(min-width:1101px) and (min-height:760px) {
+  .banker-queue { position:sticky; top:84px; max-height:calc(100dvh - 100px); overflow:auto; }
+  .banker-queue-list { max-height:min(19rem,27vh); }
+}

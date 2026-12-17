@@ -23,16 +23,6 @@ function plainProof() {
   return input;
 }
 
-async function loadApplicantProfile(fixture, existing) {
-  const currentForm = form;
-  if (fixture !== draftFixture) {
-    const definition = await api("applicant/form?fixture=" + fixture);
-    if (form !== currentForm) return;
-    formDefinition = definition;
-  }
-  fillForm(existing?.inputs || formDefinition.example, existing, fixture);
-}
-
 function initApplicant() {
   customerNav = wrap("nav", "customer-nav");
   customerNav.setAttribute("aria-label", t("Customer menu"));
@@ -51,7 +41,7 @@ function initApplicant() {
     if (basicFields[field.key]) basicLabels.set(field.key, label);
     else extras.append(label);
   }
-  const { profile, purpose } = formSelection();
+  const purpose = formSelection();
 
   const send = el("button", t("Review my application"));
   send.type = "submit";
@@ -91,7 +81,6 @@ function initApplicant() {
   applications = panel(t("My applications"));
   customerHelp = panel(t("Help & payments"));
   workspace.replaceChildren(wrap("div", "customer-shell stack", customerNav, editor, applications, customerHelp));
-  $("profile-selector").replaceChildren(profile);
   customerPage = "apply";
   fillForm(formDefinition.example);
   form.onsubmit = event => {
@@ -104,7 +93,6 @@ function fillForm(values, existing, fixture = draftFixture) {
   draftFixture = existing?.online?.fixture || fixture;
   form.dataset.case = existing?.id || "";
   form.dataset.revision = existing?.revision || "";
-  form.elements.fixture.value = draftFixture;
   form.elements.purpose.value = existing?.online?.purpose || "other";
   form.elements.gold_value.value = existing?.online?.gold_value || 0;
   form.elements.willing_to_pledge.checked = existing?.online?.willing_to_pledge || false;
@@ -118,8 +106,7 @@ function translateEditor() {
   if (!form) return;
   renderApplicantIdentity();
   const update = Boolean(form.dataset.case);
-  form.querySelector(".customer-applicant-name").textContent = applicantName(draftFixture);
-  form.elements.fixture.setAttribute("aria-label", t("Switch applicant profile"));
+  form.querySelector(".customer-applicant-name").textContent = state.display_name || applicantName(draftFixture);
   form.querySelector("button[type=submit]").textContent = t(update ? "Review my changes" : "Review my application");
   editor.querySelector("h2").textContent = t(update ? "Update your application" : "Apply for a loan");
   editor.querySelector("p").textContent = t("Enter the amount you need and see what you could pay each month.");
@@ -129,7 +116,7 @@ function translateEditor() {
 
 function updateSubmit() {
   if (form) form.querySelector("button[type=submit]").disabled =
-    !state?.model_ready || form.elements.fixture.dataset.loading === "true";
+    !state?.model_ready;
 }
 
 function customerSection(page, moveFocus = false) {
@@ -267,8 +254,8 @@ function applicationCard(c, openSections, readOnly = false) {
     review.classList.add("customer-review-action");
     supporting.push(review);
   }
-  if (canUpdate && !readOnly) supporting.push(button(t("Change my application"), async () => {
-    await loadApplicantProfile(c.online?.fixture || "meena", c);
+  if (canUpdate && !readOnly) supporting.push(button(t("Change my application"), () => {
+    fillForm(c.inputs, c);
     customerSection("apply", true);
   }, true));
   if (c.result && !readOnly) {
@@ -278,7 +265,7 @@ function applicationCard(c, openSections, readOnly = false) {
   return wrap("article", "customer-case stack case-" + tone,
     el("h3", t(title), "customer-status " + tone),
     el("p", t(next), "muted"), wrap("div", "meta customer-case-profile",
-      el("strong", caseApplicantName(c) || t("Applicant")), el("span", c.reference, "mono muted")),
+      el("strong", c.display_name || caseApplicantName(c) || t("Applicant")), el("span", c.reference, "mono muted")),
     ...(c.decision_note ? [el("p", c.decision_note, "note")] : []),
     ...disputeDetails(c.dispute),
     ...(c.decision === "approved" ? terms.slice(2) : []),
@@ -287,11 +274,19 @@ function applicationCard(c, openSections, readOnly = false) {
       wrap("div", "stack", ...terms.slice(0, 2), ...history(c.history)))] : []));
 }
 
+function renderApplicantApplications() {
+  const open = new Set(Array.from(applications.querySelectorAll("details[open][data-section-key]"),
+    item => item.dataset.sectionKey));
+  const cases = state.cases.filter(item => (item.online?.fixture || "meena") === draftFixture);
+  applications.replaceChildren(el("h2", t("My applications")), ...(cases.length ?
+    cases.map(c => applicationCard(c, open)) :
+    [el("p", t("No applications for this profile yet."), "muted"),
+      button(t("Start an application"), () => customerSection("apply", true))]));
+}
+
 function applicant() {
   if (!form) initApplicant();
   updateSubmit();
-  const open = new Set(Array.from(applications.querySelectorAll("details[open][data-section-key]"),
-    item => item.dataset.sectionKey));
   if (customerNav.dataset.language !== language) {
     customerNav.dataset.language = language;
     customerNav.replaceChildren(...Object.entries(customerTabs).map(([page, name]) => {
@@ -300,10 +295,7 @@ function applicant() {
       return tab;
     }));
   }
-  applications.replaceChildren(el("h2", t("My applications")), ...(state.cases.length ?
-    state.cases.map(c => applicationCard(c, open)) :
-    [el("p", t("You haven’t applied yet. Once you apply, you can check its progress here."), "muted"),
-      button(t("Start an application"), () => customerSection("apply", true))]));
+  renderApplicantApplications();
   customerHelp.replaceChildren(el("h2", t("Help & payments")), el("p", t("Check a payment or see other options for you."), "muted"),
     wrap("div", "customer-help-items", button(t("Check a payment"), openPayments),
       button(t("See savings and loan options"), openPrograms, true), button(t("Sign-in history"), openSignInHistory, true)),

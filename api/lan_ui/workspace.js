@@ -114,7 +114,7 @@ async function connect() {
     const initial = await api(role + "/state");
     authenticated = true;
     if (role === "applicant" && !formDefinition) {
-      draftFixture = initial.cases.find(item => applicantName(item.online?.fixture))?.online.fixture || "meena";
+      draftFixture = "meena";
       formDefinition = await api("applicant/form?fixture=" + draftFixture);
     }
     $("sign-in").hidden = true;
@@ -391,13 +391,12 @@ function banker() {
 }
 
 function renderApplicantIdentity() {
-  const name = authenticated ? applicantName(draftFixture) : "";
+  const name = authenticated ? state?.display_name || applicantName(draftFixture) : "";
   $("title").textContent = name || t("Applicant profile");
   document.title = $("title").textContent + " · Spashta";
   const avatar = $("profile-avatar");
   avatar.textContent = name.slice(0, 1);
   avatar.hidden = !name;
-  $("profile-selector").hidden = !name;
 }
 
 function translatePage() {

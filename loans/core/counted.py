@@ -46,8 +46,10 @@ class CountedSocket:
         for i, k in enumerate(keys):
             if self.cache_on and k in self._cache:
                 out[i] = self._cache[k]
-            else:
+            elif self.cache_on:
                 todo.setdefault(k, []).append(i)
+            else:  # no cache: every row is sent, so counts equal the design arithmetic
+                todo[k + i.to_bytes(4, "little")] = [i]
         t0 = time.perf_counter()
         if todo:
             first = [idx[0] for idx in todo.values()]

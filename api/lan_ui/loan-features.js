@@ -96,26 +96,11 @@ function readInputs(target) {
 }
 
 function formSelection() {
-  const select = el("select");
-  select.name = "fixture";
-  select.setAttribute("form", "customer-loan-form");
-  select.append(...Object.entries(applicantProfiles).map(([key, name]) => option(key, name)));
-  select.onchange = () => {
-    const fixture = select.value;
-    select.dataset.loading = "true";
-    updateSubmit();
-    perform(async () => {
-      try { await loadApplicantProfile(fixture); }
-      catch (error) { select.value = draftFixture; throw error; }
-      finally { delete select.dataset.loading; }
-    }, select).then(updateSubmit);
-  };
   const purpose = el("select");
   purpose.name = "purpose";
   purpose.append(...Object.entries(purposes).map(([key, label]) => option(key, label)));
   purpose.value = "other";
-  return { profile: select,
-    purpose: wrap("label", "", editorLabel("What is the loan for?"), purpose) };
+  return wrap("label", "", editorLabel("What is the loan for?"), purpose);
 }
 
 function editorLabel(label) {
@@ -260,7 +245,7 @@ async function reviewSubmission() {
     el("p", t("Tick the first three boxes to continue. The last box is optional.")),
     ...list);
   const consentForm = wrap("form", "stack", permissions, submit);
-  const identity = wrap("dl", "review-applicant", termPair("Applicant", applicantName(draft.fixture)));
+  const identity = wrap("dl", "review-applicant", termPair("Applicant", state.display_name || applicantName(draft.fixture)));
   const { dialog, body } = loanDialog("Check your loan details", identity,
     el("p", t(products[loanQuote.product]) + " · " + inr(loanQuote.amount_inr) + " · " + loanQuote.months + " " + t("months")),
     reviewTerms(loanQuote), consentForm);

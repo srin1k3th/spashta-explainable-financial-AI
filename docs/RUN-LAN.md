@@ -76,7 +76,7 @@ python -m pytest -q
 
 ## Applicant and banker workflows
 
-The customer page opens on **Apply**. Enter the loan amount and repayment period to see a monthly payment estimate, then review the basic income and loan details. Choose Meena, Arjun, or Farida from the dropdown next to **Sign out**. **My applications** shows bank decisions and next steps. Open **Help & payments** to test payments or see savings and loan options. The quote shows simulated product terms and an APR that includes the fee. The scoring model still uses its original repayment-burden formula.
+The customer page opens on **Apply**. Enter the loan amount and repayment period to see a monthly payment estimate, then review the basic income and loan details. **My applications** shows bank decisions and next steps. Open **Help & payments** to test payments or see savings and loan options. The quote shows simulated product terms and an APR that includes the fee. The scoring model still uses its original repayment-burden formula.
 
 1. Select **Review my application**, grant the required permissions, and select **Get my confirmation code**. The demo displays the temporary six-digit code in the same dialog. Enter it to sign and queue the application. The applicant sees the recommendation before the banker decides.
 2. The banker can search by application reference, filter the queue, compare the stack with the logistic benchmark, inspect the applicant preview, and review the exact model outputs. Only the banker can approve or reject. The applicant can accept an approved offer with a separate code. The Key Fact Statement shows the synthetic cooling-off period.

@@ -1,0 +1,354 @@
+// Customer app (phone column): picker, C1 home, C2 loan decision,
+// C4 what can I do, C5 correction draft, C6 offers, C7 held payment. Spec: docs/APP-SPEC.md §2.
+import { state, t, api, inr, pct, esc, icon, on, toast, loading, errorBox, onEvents, valueLabel, reasonText, setLang } from "./core.js";
+
+// ---------------------------------------------------------------- phone chrome
+function phone(title, back, body) {
+  return `<div class="phone-wrap"><div class="phone">
+    <div class="ph-head">
+      ${back ? `<a class="back" href="${back}" aria-label="${esc(t("common.back"))}">${icon("back")}</a>` : `<span class="disc sm">S</span>`}
+      <h1 class="grow">${esc(title)}</h1>
+      <div class="seg" role="group" aria-label="Language">
+        <button data-lang="en" class="${state.lang === "en" ? "on" : ""}">EN</button>
+        <button data-lang="ta" class="${state.lang === "ta" ? "on" : ""}">தமிழ்</button>
+      </div>
+    </div>
+    <div class="ph-body" id="ph">${body}</div>
+  </div></div>`;
+}
+function bindLang(el, rerender) {
+  on(el, "[data-lang]", "click", (e, b) => { setLang(b.dataset.lang); rerender(); window.dispatchEvent(new Event("sp-lang")); });
+}
+const synthChip = () => `<span class="chip warn">${icon("user")} ${esc(t("chip.synthetic_applicant"))}</span>`;
+const loanCache = new Map(); // aid -> applicant view of the current decision
+
+async function loanView(aid, fresh = false) {
+  if (!fresh && loanCache.has(aid)) return loanCache.get(aid);
+  const v = await api("/api/loans/explain", { applicant_id: aid, role: "applicant" });
+  loanCache.set(aid, v);
+  return v;
+}
+export function invalidate(aid) { loanCache.delete(aid); }
+
+// ---------------------------------------------------------------- picker
+export async function picker(el, params) {
+  const filter = params.filter || "denied_flagged";
+  const render = async () => {
+    el.innerHTML = phone(t("picker.title"), "#/", loading());
+    bindLang(el, render);
+    try {
+      const q = params.q || "";
+      const d = await api(`/api/applicants?filter=${filter}&q=${encodeURIComponent(q)}&limit=25`);
+      const filters = ["denied_flagged", "denied", "approved", "custom", "all"];
+      document.getElementById("ph").innerHTML = `
+        <p class="muted">${esc(t("picker.body"))}</p>
+        <div class="row wrap">${filters.map((f) => `<a class="chip ${f === filter ? "navy" : ""}" href="#/c?filter=${f}">${esc(t("picker.filter." + f))}</a>`).join("")}</div>
+        <form id="sf" class="row"><input type="text" name="q" value="${esc(q)}" placeholder="${esc(t("common.search"))}" aria-label="${esc(t("common.search"))}"><button class="btn sm" aria-label="search">${icon("search")}</button></form>
+        <p class="small muted">${esc(t("picker.count", { n: d.total }))}</p>
+        <div class="stack">${d.items.map((a) => `
+          <a class="action" href="#/c/${a.applicant_id}">
+            <span class="disc">${esc(a.name[0])}</span>
+            <span class="grow"><span class="t">${esc(a.name)}</span> <span class="small muted mono">${a.applicant_id}</span><br>
+              <span class="s">${esc(t("occupation." + a.occupation))} · ${inr(a.amount)} · ${a.months} ${esc(t("common.months"))}</span></span>
+            ${a.denied === true ? `<span class="chip red">${esc(t("home.card.loan.denied"))}</span>` : a.denied === false ? `<span class="chip navy">${esc(t("home.card.loan.approved"))}</span>` : ""}
+          </a>`).join("") || `<p class="muted">–</p>`}</div>
+        <a class="btn ghost block" href="#/b/work/new">${icon("plus")} ${esc(t("picker.new"))}</a>`;
+      document.getElementById("sf").addEventListener("submit", (e) => {
+        e.preventDefault();
+        location.hash = `#/c?filter=${filter}&q=${encodeURIComponent(new FormData(e.target).get("q"))}`;
+      });
+    } catch (e) { document.getElementById("ph").innerHTML = errorBox(e); }
+  };
+  render();
+}
+
+// ---------------------------------------------------------------- C1 home
+export async function home(el, { aid }) {
+  const render = async () => {
+    el.innerHTML = phone(t("app.name"), "#/c", loading());
+    bindLang(el, render);
+    try {
+      const h = await api(`/api/customers/${aid}/home`);
+      const cards = h.cards.map((c) => {
+        if (c.kind === "loan") return `<a class="action" href="#/c/${aid}/loan"><span class="disc ${c.outcome === "denied" ? "red" : ""}">${icon("file")}</span>
+          <span class="grow"><span class="t">${esc(t("home.card.loan"))} · ${inr(c.amount)}</span><br>
+          <span class="s">${esc(t(c.outcome === "denied" ? "home.card.loan.denied" : "home.card.loan.approved"))}</span>
+          ${c.has_error ? `<br><span class="chip warn">${icon("alert")} ${esc(t("home.card.loan.error"))}</span>` : ""}</span>
+          <span class="chev">${icon("chevron")}</span></a>`;
+        if (c.kind === "offers") return `<a class="action" href="#/c/${aid}/offers"><span class="disc">${icon("tag")}</span>
+          <span class="grow"><span class="t">${esc(t("home.card.offers"))}</span><br><span class="s">${esc(t("home.card.offers.body", { n: c.n_eligible }))}</span>
+          ${c.steering_flag ? `<br><span class="chip warn">${esc(t("home.card.offers.flag"))}</span>` : ""}</span><span class="chev">${icon("chevron")}</span></a>`;
+        if (c.kind === "payment") return `<a class="action" href="#/c/${aid}/payment"><span class="disc warn">${icon("shield")}</span>
+          <span class="grow"><span class="t">${esc(t("home.card.payment"))} · ${inr(c.amount)}</span><br><span class="s">${esc(t("home.card.payment.held"))}</span></span><span class="chev">${icon("chevron")}</span></a>`;
+        return "";
+      }).join("");
+      const tickets = h.tickets.length ? `<div class="card"><h3>${esc(t("home.tickets"))}</h3>${h.tickets.map((x) => `
+        <div class="row spread"><span class="mono">${x.ticket_id}</span><span class="chip ${x.status === "resolved" ? "navy" : "outline"}">${esc(t("home.ticket." + x.status))}</span></div>`).join("")}</div>` : "";
+      document.getElementById("ph").innerHTML = `
+        <div class="row"><span class="disc">${esc(h.name[0])}</span><div class="grow"><h2>${esc(t("home.hello", { name: h.name }))}</h2><span class="muted">${esc(t("home.sub"))}</span></div></div>
+        ${synthChip()}
+        <div class="stack">${cards}</div>${tickets}
+        ${!h.cards.some((c) => c.kind === "payment") ? `<a class="action" href="#/c/${aid}/payment"><span class="disc grey">${icon("shield")}</span><span class="grow"><span class="t">${esc(t("home.card.payment"))}</span></span><span class="chev">${icon("chevron")}</span></a>` : ""}`;
+    } catch (e) { document.getElementById("ph").innerHTML = errorBox(e); }
+  };
+  render();
+  const off = onEvents((ev) => { if (ev.body.applicant_id === aid && ev.kind.startsWith("ticket")) { invalidate(aid); render(); } });
+  return off;
+}
+
+// ---------------------------------------------------------------- C2 loan decision
+export async function loan(el, { aid }) {
+  const render = async () => {
+    el.innerHTML = phone(t("loan.title"), `#/c/${aid}`, loading());
+    bindLang(el, render);
+    try {
+      const v = await loanView(aid);
+      const denied = v.outcome === "denied";
+      const err = v.error_suspects.find((s) => s.matters) || null;
+      const reasons = v.reasons.map((r) => `
+        <div class="reason ${r.status}">
+          <span class="num">${r.rank}</span>
+          <div class="grow">
+            <div>${esc(reasonText(r))}</div>
+            <div class="row wrap small" style="margin-top:.3rem">
+              <span class="muted">${esc(r.share_rounded >= 0.1 ? t("loan.share", { pct: Math.round(r.share_rounded * 100) }) : t("loan.share.small"))}</span>
+              <button class="badge-btn" data-info="${r.status}" aria-expanded="false"><span class="chip ${r.status === "confirmed" ? "navy" : ""}">${r.status === "confirmed" ? icon("check") : ""} ${esc(t(r.status === "confirmed" ? "loan.badge.confirmed" : "loan.badge.greyed"))}</span></button>
+            </div>
+            <div class="help small hidden" data-infobox>${esc(t(r.status === "confirmed" ? "loan.badge.info" : "loan.greyed.info"))}</div>
+          </div>
+        </div>`).join("");
+      document.getElementById("ph").innerHTML = `
+        ${synthChip()}
+        <div class="card ${denied ? "" : "note-navy"}">
+          <div class="row"><span class="disc ${denied ? "red" : ""}">${icon(denied ? "x" : "check")}</span>
+          <div class="grow"><h2>${esc(t(denied ? "loan.denied.head" : "loan.approved.head", { amount: inr(v.application.loan_amount) }))}</h2>
+          <span class="muted">${esc(t(denied ? "loan.denied.sub" : "loan.approved.sub"))}</span></div></div>
+        </div>
+        ${err ? `<div class="note-warn"><div class="row"><span class="disc warn sm">${icon("alert")}</span><b>${esc(t("loan.error.head"))}</b></div>
+          <p style="margin-top:.5rem">${esc(t("rule." + err.rule_id))}</p>
+          <p><b>${esc(t(err.redecision_outcome === "approved" ? "loan.error.effect" : "loan.error.effect_no"))}</b></p>
+          <a class="btn block" href="#/c/${aid}/act?tab=correct">${esc(t("act.correct.btn"))}</a></div>` : ""}
+        <div class="card"><h3>${esc(t("loan.reasons"))}</h3><div class="stack">${reasons || `<p class="muted">–</p>`}</div>
+          ${v.many_small_factors ? `<div class="help small" style="margin-top:.8rem">${esc(t("loan.many_small"))}</div>` : ""}</div>
+        <div class="stack">
+          ${denied ? `<a class="action" href="#/c/${aid}/act"><span class="disc sm">${icon("edit")}</span><span class="t grow">${esc(t("loan.btn.act"))}</span><span class="chev">${icon("chevron")}</span></a>` : ""}
+          ${err ? `<a class="action" href="#/c/${aid}/draft"><span class="disc sm">${icon("file")}</span><span class="t grow">${esc(t("loan.btn.draft"))}</span><span class="chev">${icon("chevron")}</span></a>` : ""}
+        </div>
+        <p class="small muted">${esc(t("loan.model", { model: v.model_label }))}<br>${esc(t("loan.record"))}: <span class="mono">${esc((v.record_hash || "").slice(0, 16))}…</span></p>`;
+      on(document.getElementById("ph"), "[data-info]", "click", (e, b) => {
+        const box = b.closest(".grow").querySelector("[data-infobox]");
+        box.classList.toggle("hidden");
+        b.setAttribute("aria-expanded", String(!box.classList.contains("hidden")));
+      });
+    } catch (e) { document.getElementById("ph").innerHTML = errorBox(e); }
+  };
+  render();
+  return onEvents((ev) => { if (ev.kind === "ticket_updated" && ev.body.applicant_id === aid) { invalidate(aid); render(); } });
+}
+
+// ---------------------------------------------------------------- field formatting (used by C4)
+function fmtField(f, v) {
+  if (v == null) return "–";
+  if (f === "occupation") return t("occupation." + v);
+  if (f === "income_proof") return valueLabel(v);
+  if (["monthly_income", "avg_monthly_balance", "loan_amount"].includes(f)) return inr(v);
+  if (f === "foir_after_loan" || f === "income_regularity") return pct(v);
+  if (f === "card_utilisation_pct") return Math.round(v) + "%";
+  if (f === "max_dpd_12m") return typeof v === "string" ? (v === "0" ? t("fieldval.dpd_bucket_12m.0") : valueLabel(v)) : String(v);
+  if (/months/.test(f)) return `${Math.round(v)} ${t("common.months")}`;
+  return String(v);
+}
+// ---------------------------------------------------------------- C4 what can I do
+export async function act(el, { aid, tab }) {
+  let current = tab || "correct";
+  const render = async () => {
+    el.innerHTML = phone(t("act.title"), `#/c/${aid}/loan`, loading());
+    bindLang(el, render);
+    try {
+      const v = await loanView(aid);
+      const ph = document.getElementById("ph");
+      const suspects = v.error_suspects;
+      const left = `<p class="small muted" id="left">${esc(v.rechecks_left > 0 ? t("act.checks_left", { n: v.rechecks_left }) : t("act.no_checks"))}</p>`;
+      const correct = suspects.length ? suspects.map((s) => `
+        <div class="card" data-sid="${s.suspect_id}">
+          <p>${esc(t("rule." + s.rule_id))}</p>
+          <dl class="kv small"><dt>${esc(t("draft.reported"))}</dt><dd>${esc(fieldVal(s.field, s.observed))}</dd>
+            <dt>${esc(t("draft.statement"))}</dt><dd>${esc(fieldVal(s.field, s.plausible))}</dd></dl>
+          <button class="btn block" data-check="${s.suspect_id}" style="margin-top:.7rem">${icon("refresh")} ${esc(t("act.correct.btn"))}</button>
+          <div data-result></div>
+        </div>`).join("") : `<div class="help">${esc(t("act.no_entry"))}</div>`;
+      const months = v.application.loan_tenure_months, amount = v.application.loan_amount;
+      const scen = v.scenarios.slice().sort((a, b) => (a.outcome === "approved" ? -1 : 1) - (b.outcome === "approved" ? -1 : 1)).slice(0, 6);
+      const change = `
+        ${v.fix ? `<div class="note-navy"><b>${esc(t("act.fix"))}</b><p class="small">${esc(t("act.fix.body"))}</p>
+          ${v.fix.changes.map((c) => `<div>${esc(t("feature." + c.field))}: <s>${esc(fmtField(c.field, c.from))}</s> → <b>${esc(fmtField(c.field, c.to))}</b></div>`).join("")}
+          <p class="small muted" style="margin-top:.4rem">${esc(t("act.valid"))}</p></div>` : ""}
+        <div class="card"><p class="small muted">${esc(t("act.change.body"))}</p>
+          <label class="f"><span>${esc(t("act.change.amount"))}: <b id="amtv">${inr(amount)}</b></span>
+            <input type="range" id="amt" min="25000" max="${amount}" step="5000" value="${amount}"></label>
+          <label class="f" style="margin-top:.6rem"><span>${esc(t("act.change.months"))}</span>
+            <select id="mon">${[6, 12, 18, 24, 36, 48, 60].map((m) => `<option value="${m}" ${m === months ? "selected" : ""}>${m} ${esc(t("common.months"))}</option>`).join("")}</select></label>
+          <button class="btn block" id="chk" style="margin-top:.7rem">${icon("refresh")} ${esc(t("act.change.btn"))}</button>
+          <div id="cres"></div></div>
+        ${scen.length ? `<div class="card tight"><table class="t"><tr><th>${esc(t("act.change.amount"))}</th><th>${esc(t("act.change.months"))}</th><th>${esc(t("act.installment"))}</th><th></th></tr>
+          ${scen.map((s) => `<tr><td>${inr(s.amount)}</td><td>${s.months}</td><td>${inr(s.installment)}</td><td>${s.outcome === "approved" ? `<span class="chip navy">${icon("check")}</span>` : `<span class="chip">–</span>`}</td></tr>`).join("")}</table>
+          <p class="small muted" style="margin-top:.4rem">${esc(t("act.valid"))}</p></div>` : ""}`;
+      ph.innerHTML = `
+        <div class="tabs" role="tablist">
+          <button role="tab" data-tab="correct" class="${current === "correct" ? "on" : ""}">${esc(t("act.tab.correct"))}</button>
+          <button role="tab" data-tab="change" class="${current === "change" ? "on" : ""}">${esc(t("act.tab.change"))}</button>
+        </div>${left}
+        <div class="stack">${current === "correct" ? correct : change}</div>
+        ${current === "correct" && suspects.some((s) => s.matters) ? `<a class="btn ghost block" href="#/c/${aid}/draft">${icon("file")} ${esc(t("loan.btn.draft"))}</a>` : ""}`;
+      on(ph, "[data-tab]", "click", (e, b) => { current = b.dataset.tab; render(); });
+      const showResult = (box, r) => {
+        if (!r.ok) { box.innerHTML = `<div class="help small" style="margin-top:.6rem">${esc(t("act.result.range"))}</div>`; return; }
+        const ok = r.after === "approved";
+        box.innerHTML = `<div class="${ok ? "note-navy" : "help"}" style="margin-top:.6rem"><b>${icon(ok ? "check" : "x")} ${esc(t(ok ? "act.result.approved" : "act.result.denied"))}</b>
+          <div class="small muted">${esc(t("act.valid"))} <span class="mono">${esc(r.record_hash.slice(0, 10))}…</span></div></div>`;
+        v.rechecks_left = r.rechecks_left;
+        const l = document.getElementById("left");
+        if (l) l.textContent = r.rechecks_left > 0 ? t("act.checks_left", { n: r.rechecks_left }) : t("act.no_checks");
+      };
+      const run = async (btn, box, body) => {
+        btn.disabled = true; box.innerHTML = loading();
+        try { showResult(box, await api("/api/loans/recheck", { decision_id: v.decision_id, role: "applicant", ...body })); }
+        catch (e) { box.innerHTML = e.status === 429 ? `<div class="help small">${esc(t("act.no_checks"))}</div>` : errorBox(e); }
+        btn.disabled = false;
+      };
+      on(ph, "[data-check]", "click", (e, b) => run(b, b.parentElement.querySelector("[data-result]"), { suspect_id: b.dataset.check }));
+      const amt = document.getElementById("amt");
+      if (amt) {
+        amt.addEventListener("input", () => { document.getElementById("amtv").textContent = inr(+amt.value); });
+        document.getElementById("chk").addEventListener("click", (e) => run(e.currentTarget, document.getElementById("cres"),
+          { amount: +amt.value, months: +document.getElementById("mon").value }));
+      }
+    } catch (e) { document.getElementById("ph").innerHTML = errorBox(e); }
+  };
+  render();
+}
+function fieldVal(field, v) {
+  const k = `fieldval.${field}.${v}`;
+  const s = t(k);
+  if (s !== k) return s;
+  if (field === "outstanding") return inr(v);
+  return String(v);
+}
+
+// ---------------------------------------------------------------- C5 correction draft + live status
+export async function draft(el, { aid }) {
+  const render = async () => {
+    el.innerHTML = phone(t("draft.title"), `#/c/${aid}/loan`, loading());
+    bindLang(el, render);
+    try {
+      const v = await loanView(aid);
+      const p = await api(`/api/loans/decisions/${v.decision_id}/packet`);
+      const tickets = await api(`/api/grievances?applicant_id=${aid}`);
+      const tk = tickets.find((x) => x.decision_id === v.decision_id) || tickets[0];
+      const ph = document.getElementById("ph");
+      const steps = ["open", "waiting", "resolved"];
+      const reached = tk ? steps.indexOf(tk.status) : -1;
+      ph.innerHTML = `
+        <p class="muted">${esc(t("draft.sub"))}</p>
+        <div class="card"><span class="chip warn">DRAFT</span>
+          <dl class="kv small" style="margin-top:.6rem">
+            <dt>${esc(t("draft.entry"))}</dt><dd>${esc(t("kind." + p.entry.kind))} · <span class="mono">${esc(p.entry.tradeline_id)}</span></dd>
+            <dt>${esc(t("draft.reported"))}</dt><dd>${esc(fieldVal(p.entry.field, p.entry.reported))}</dd>
+            <dt>${esc(t("draft.statement"))}</dt><dd>${esc(fieldVal(p.entry.field, p.entry.evidence_value))}</dd>
+            <dt>${esc(t("draft.effect"))}</dt><dd>${esc(t("outcome." + p.effect))}</dd>
+          </dl>
+          <div class="help small" style="margin-top:.6rem"><b>${esc(t("draft.evidence"))}</b><br>${p.evidence.map((e) => `${esc(e.month || "")} · ${inr(e.amount ?? e.closing_balance)}`).join("<br>")}</div>
+          <p class="small" style="margin-top:.6rem"><b>${esc(t("draft.route"))}</b><br>${esc(t("draft.route.body"))}</p>
+        </div>
+        <a class="btn ghost block" href="/api/loans/decisions/${v.decision_id}/packet.pdf" download>${icon("download")} ${esc(t("draft.download"))}</a>
+        ${tk ? `<div class="card ${tk.status === "resolved" ? "note-navy" : ""}" id="tk"><div class="row spread"><b>${esc(t("draft.status"))}</b><span class="mono">${esc(tk.ticket_id)}</span></div>
+            <ul class="timeline" style="margin-top:.5rem">${steps.map((s, i) => `<li class="${i <= reached || (s === "resolved" && tk.status === "resolved") ? "done" : ""}"><span class="dot"></span>${esc(t("draft.status." + s))}</li>`).join("")}</ul>
+            ${tk.resolution === "corrected" ? `<p style="margin-top:.5rem"><b>${esc(t("draft.status.corrected", { outcome: t("outcome." + tk.new_outcome) }))}</b></p>` : ""}
+            ${tk.resolution === "rejected" ? `<p style="margin-top:.5rem">${esc(t("draft.status.rejected"))}</p>` : ""}
+          </div>`
+        : `<button class="btn block" id="send">${icon("send")} ${esc(t("draft.send"))}</button>`}`;
+      const send = document.getElementById("send");
+      if (send) send.addEventListener("click", async () => {
+        send.disabled = true;
+        try { const tk2 = await api("/api/grievances", { decision_id: v.decision_id }); toast(t("draft.sent", { id: tk2.ticket_id })); render(); }
+        catch (e) { send.disabled = false; toast(e.message); }
+      });
+    } catch (e) { document.getElementById("ph").innerHTML = errorBox(e); }
+  };
+  render();
+  return onEvents((ev) => { if (ev.kind === "ticket_updated" && ev.body.applicant_id === aid) { invalidate(aid); render(); } });
+}
+
+// ---------------------------------------------------------------- C6 offers
+export async function offers(el, { aid }) {
+  let chosen = null, cheapestOnly = false;
+  const render = async () => {
+    el.innerHTML = phone(t("offers.title"), `#/c/${aid}`, loading());
+    bindLang(el, render);
+    try {
+      const r = await api("/api/offers/rank", { applicant_id: aid, role: "applicant" });
+      const byId = Object.fromEntries(r.offers.map((o) => [o.id, o]));
+      const eligible = r.disclosed_order.map((id) => byId[id]);
+      const shown = r.shown_order;
+      const inel = r.offers.filter((o) => !o.eligible);
+      const list = (cheapestOnly ? eligible.slice(0, 1) : eligible).map((o, i) => `
+        <div class="card ${i === 0 ? "note-navy" : ""}">
+          <div class="row spread"><b>${esc(t("product." + o.id))}</b>${i === 0 ? `<span class="chip navy">1</span>` : `<span class="chip">${i + 1}</span>`}</div>
+          <div style="font-size:1.4em;font-weight:700;color:var(--primary)">${inr(o.total_cost_inr)}</div>
+          <div class="small muted">${esc(t("offers.cost", { m: r.months }))} · ${esc(t("offers.emi", { emi: inr(o.emi_inr) }))} · ${esc(t("offers.apr", { apr: o.apr_pct, fee: inr(o.fee_inr) }))}</div>
+          ${o.suitability_warnings.map((w) => `<div class="small" style="margin-top:.3rem">${icon("alert")} ${esc(t("offers.warning", { w: t("offwarn." + w) }))}</div>`).join("")}
+          ${chosen === o.id ? `<div class="help small" style="margin-top:.5rem">${esc(t("offers.applied"))}</div>` : ""}
+        </div>`).join("");
+      const flag = r.steering_flag && shown.length ? `<div class="note-warn"><b>${icon("alert")} ${esc(t("offers.flag.head"))}</b>
+        <p class="small" style="margin-top:.4rem">${esc(t("offers.flag.body", { shown: t("product." + shown[0]), extra: inr(r.extra_cost_inr), cheapest: t("product." + r.disclosed_order[0]) }))}</p>
+        <div class="row wrap"><button class="btn sm" id="cheap">${esc(t("offers.btn.cheapest"))}</button><button class="btn sm ghost" id="anyway">${esc(t("offers.btn.anyway"))}</button></div></div>` : "";
+      document.getElementById("ph").innerHTML = `
+        <p class="muted small">${esc(t("offers.sub"))}</p><span class="chip outline">${esc(t("offers.metric"))}</span>
+        ${flag}
+        ${eligible.length ? `<div class="stack">${list}</div>` : `<div class="help">${esc(t("offers.none"))}</div>`}
+        ${!r.steering_flag && eligible.length ? `<button class="btn ghost block" id="cheap">${esc(t("offers.btn.cheapest"))}</button>` : ""}
+        ${inel.length ? `<div class="card tight"><b>${esc(t("offers.not_eligible"))}</b>${inel.map((o) => `<div style="margin-top:.4rem">${esc(t("product." + o.id))}<div class="small muted">${o.failed_rules.map((x) => esc(t("offers.rule", { rule: t("offrule." + x) }))).join("<br>")}</div></div>`).join("")}</div>` : ""}`;
+      const c = document.getElementById("cheap");
+      if (c) c.addEventListener("click", () => { cheapestOnly = !cheapestOnly; render(); });
+      const a = document.getElementById("anyway");
+      if (a) a.addEventListener("click", () => { chosen = shown[0]; cheapestOnly = false; render(); });
+    } catch (e) { document.getElementById("ph").innerHTML = errorBox(e); }
+  };
+  render();
+}
+
+// ---------------------------------------------------------------- C7 held payment (fraud engine is pluggable)
+export async function payment(el, { aid }) {
+  let stage = "paused";
+  const render = async () => {
+    el.innerHTML = phone(t("pay.title"), `#/c/${aid}`, loading());
+    bindLang(el, render);
+    const ph = () => document.getElementById("ph");
+    let p;
+    try { p = await api(`/api/fraud/customer/${aid}`); }
+    catch (e) { ph().innerHTML = `<div class="help">${esc(t("pay.unavailable"))}</div>`; return; }
+    if (stage === "paused") {
+      ph().innerHTML = `<div class="card"><div class="row"><span class="disc warn">${icon("shield")}</span><h2 class="grow">${esc(t("pay.paused"))}</h2></div>
+        <dl class="kv" style="margin-top:.7rem"><dt>${esc(p.payee || "")}</dt><dd>${inr(p.amount)}</dd></dl>
+        <p class="muted" style="margin-top:.5rem">${esc(t("pay.paused.body"))}</p></div>
+        <button class="btn block" id="me">${esc(t("pay.me"))}</button><button class="btn red block" id="notme">${esc(t("pay.not_me"))}</button>`;
+      document.getElementById("me").onclick = () => { stage = "otp"; render(); };
+      document.getElementById("notme").onclick = async () => { await api("/api/fraud/report", { txn_id: p.txn_id }); stage = "blocked"; render(); };
+    } else if (stage === "otp") {
+      ph().innerHTML = `<div class="card"><label class="f"><span>${esc(t("pay.otp"))}</span><input type="text" id="otp" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
+        <p class="small muted">${esc(t("pay.otp.hint"))}</p><button class="btn block" id="vf">${esc(t("pay.verify"))}</button></div>`;
+      document.getElementById("vf").onclick = async () => {
+        const otp = document.getElementById("otp").value;
+        if (!/^\d{6}$/.test(otp)) { toast(t("pay.otp.hint")); return; }
+        const r = await api("/api/fraud/verify", { txn_id: p.txn_id, otp, lang: state.lang });
+        stage = { reasons: r.reasons || [] }; render();
+      };
+    } else if (stage === "blocked") {
+      ph().innerHTML = `<div class="note-red"><b>${esc(t("pay.blocked"))}</b><p class="small" style="margin-top:.4rem">${esc(t("pay.blocked.body"))}</p></div>`;
+    } else {
+      ph().innerHTML = `<div class="note-navy"><b>${icon("check")} ${esc(t("pay.released"))}</b></div>
+        <div class="card"><h3>${esc(t("pay.why"))}</h3>${stage.reasons.slice(0, 2).map((x, i) => `<div class="reason"><span class="num">${i + 1}</span><div class="grow">${esc(x["text_" + state.lang] || x.text_en || x.text)}</div></div>`).join("")}</div>`;
+    }
+  };
+  render();
+}

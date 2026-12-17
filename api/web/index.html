@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Spashta | Loan decision review</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header><span class="brand">Spashta</span><button id="language" type="button" lang="ta">தமிழ்</button></header>
+    <p class="eyebrow" data-copy="profile">Meena · Synthetic applicant</p>
+    <h1 data-copy="title">Loan decision review</h1>
+    <p id="status" role="status"></p>
+    <section id="decision" hidden>
+      <div class="evidence">
+        <h2 data-copy="reason">Late payment on your credit report</h2>
+        <p id="evidence"></p>
+      </div>
+      <div class="evidence">
+        <h2 data-copy="correction">If the record is corrected</h2>
+        <p id="outcome"></p>
+      </div>
+      <button id="request" type="button" data-copy="request">Request a correction</button>
+      <p id="ticket" role="status"></p>
+    </section>
+    <section id="reviewer" hidden>
+      <h2 data-copy="reviewer">Reviewer</h2>
+      <button id="replay" type="button" data-copy="replay">Replay recorded decision</button>
+      <p id="replay-result" role="status"></p>
+      <dl id="details"></dl>
+    </section>
+  </main>
+</body>
+</html>

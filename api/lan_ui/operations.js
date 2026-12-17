@@ -23,15 +23,28 @@ function setSection(name) {
 
 window.addEventListener("hashchange", () => { if (role === "banker" && authenticated) banker(); });
 
-function caseStage(item) {
-  return item.decision ? statusNames[item.decision] : item.stage;
+function bankerDecisionReady(item) {
+  return item.status === "scored" && !item.decision;
 }
 
-function stateTag(item) {
-  const status = item.decision || item.status;
-  const tagNode = tag(status);
-  tagNode.classList.add("status-" + status);
-  return tagNode;
+function bankerCaseBadge(item) {
+  if (item.dispute?.outcome === "open") return el("span", "Dispute open", "tag tone-attention");
+  if (item.dispute?.outcome === "documents_requested") return el("span", "Waiting for documents", "tag tone-info");
+  if (item.online?.acceptance) return el("span", "Offer accepted", "tag tone-good");
+  if (bankerDecisionReady(item)) return el("span", "Ready for decision", "tag tone-attention");
+  return tag(item.decision || item.status);
+}
+
+function bankerQueuePriority(item) {
+  if (item.dispute?.outcome === "open") return 0;
+  if (bankerDecisionReady(item)) return 1;
+  if (item.status === "failed") return 2;
+  return 3;
+}
+
+function modelCheck(result) {
+  return result ? el("span", result.denied ? "Review advised" : "Below cutoff",
+    "tag " + (result.denied ? "tone-attention" : "tone-info")) : "—";
 }
 
 let focusCaseOnOpen = false;
@@ -45,50 +58,104 @@ function openCase(item) {
 
 function applicationTable(items, mode = "full") {
   const summary = mode === "summary";
-  return table(summary ? ["Applicant", "Amount", "Outcome", "Latest activity"] :
-    ["Reference", "Profile", "Loan request", "Purpose", "Consents", "Outcome", "Status"],
+  return table(summary ? ["Reference", "Loan request", "Status", "Model check"] :
+    ["Reference", "Profile", "Loan request", "Purpose", "Consents", "Status", "Model check"],
   items.map(item => {
     const link = button(item.reference, () => openCase(item), true);
     link.classList.add("table-link");
-    const amount = inr(item.inputs.loan_amount);
+    const loan = inr(item.inputs.loan_amount) + " · " + item.inputs.loan_tenure_months + " mo";
     const profile = item.online?.fixture || "Synthetic";
-    const status = stateTag(item);
-    if (summary) return [link, amount, status, caseStage(item)];
+    if (summary) return [link, loan, bankerCaseBadge(item), modelCheck(item.result)];
     const consents = wrap("div", "meta", ...Object.entries(item.online?.consents || {}).map(([key, value]) =>
       el("span", (value.given && !value.withdrawn ? "✓ " : "– ") +
         ({ bureau: "Credit record", statement: "Statement", processing: "Processing", updates: "Updates" }[key]),
       "tag " + (value.given && !value.withdrawn ? "status-approved" : ""))));
-    return [link, profile, amount + " · " + item.inputs.loan_tenure_months + " mo", purposes[item.online?.purpose] || "—",
-      consents, status, item.online?.acceptance ? "Offer accepted" : caseStage(item)];
+    return [link, profile, loan, purposes[item.online?.purpose] || "—",
+      consents, bankerCaseBadge(item), modelCheck(item.result)];
   }));
+}
+
+function reviewShortcut(label, total, open) {
+  const control = button("", open, true);
+  control.classList.add("review-shortcut");
+  if (total) control.classList.add("has-items");
+  control.append(el("span", label), el("strong", count(total)));
+  return control;
 }
 
 function overview() {
   const cases = state.cases;
   const declined = cases.filter(c => c.decision === "rejected");
   const supporting = declined.filter(c => c.result?.review?.groups.some(g => g.confirmed && !g.sensitive));
-  const grievances = cases.filter(c => ["open", "documents_requested"].includes(c.dispute?.outcome));
+  const ready = cases.filter(bankerDecisionReady).sort((a, b) => b.updated_at - a.updated_at);
+  const disputes = cases.filter(c => c.dispute?.outcome === "open").length;
+  const payments = (state.payments || []).filter(p => ["held", "confirmed", "reported"].includes(p.status)).length;
+  const attention = wrap("div", "review-shortcuts",
+    reviewShortcut("Ready for decision", ready.length, () => {
+      bankerFilter = "pending";
+      bankerSearch = "";
+      if (ready.length) openCase(ready[0]);
+      else setSection("workbench");
+    }),
+    reviewShortcut("Open grievances", disputes, () => setSection("grievances")),
+    reviewShortcut("Payments under review", payments, () => setSection("fraud")));
   const tiles = [
     ["Applications scored", cases.filter(c => c.result).length], ["Declined", declined.length],
     ["Declines with a supported driver", supporting.length + "/" + declined.length],
     ["Record errors that change the recommendation", cases.filter(c => c.result?.findings?.some(f => f.changes_recommendation)).length],
-    ["Open grievances", grievances.length], ["Payments under review", (state.payments || []).filter(p => ["held", "confirmed", "reported"].includes(p.status)).length],
   ];
-  return wrap("div", "stack", stats(tiles),
-    wrap("div", "console-twocol", panel("Recent decisions", ...(cases.length ? [applicationTable(cases.slice(0, 10), "summary")] :
+  return wrap("div", "stack", attention, stats(tiles),
+    wrap("div", "console-twocol", panel("Recent applications", ...(cases.length ? [applicationTable(cases.slice(0, 10), "summary")] :
       [el("p", "Submitted applications appear here.", "muted")])),
     wrap("div", "stack", panel("System", stats([["Credit model", state.model_ready ? "Ready" : "Awaiting training"]])),
-    panel("Review an application", button("Decision workbench", () => setSection("workbench"), true),
-      button("Online applications", () => setSection("applications"), true)))));
+    panel("Review an application", button("Decision workbench", () => {
+      bankerFilter = "";
+      bankerSearch = "";
+      setSection("workbench");
+    }, true), button("Online applications", () => setSection("applications"), true)))));
 }
 
 function grievances() {
   const tickets = state.cases.filter(item => item.dispute || item.history.some(value => value.dispute));
   if (!tickets.length) return panel("Correction requests", el("p", "No grievances have been submitted.", "muted"));
+  const revisions = tickets.flatMap(item => [...item.history, item].filter(revision => revision.dispute)
+    .map(revision => ({ item, revision, current: revision === item })));
+  const actionable = ({ revision, current }) => Number(current && revision.dispute.outcome === "open");
+  revisions.sort((a, b) => actionable(b) - actionable(a));
   return panel("Correction requests", table(["Application", "Revision", "Status", "Applicant note", "Open"],
-    tickets.flatMap(item => [...item.history, item].filter(revision => revision.dispute).map(revision =>
-      [item.reference, String(revision.revision), tag(revision.dispute.outcome), revision.dispute.note,
-        button("Open decision", () => openCase(item), true)]))));
+    revisions.map(({ item, revision, current }) => [
+      item.reference, String(revision.revision), current ? tag(revision.dispute.outcome) :
+        el("span", statusNames[revision.dispute.outcome] || revision.dispute.outcome, "tag"),
+      revision.dispute.note,
+      button("Open decision", () => openCase(item), true),
+    ])));
+}
+
+function bankerScoreSummary(result) {
+  if (!result) return [];
+  const margin = pp((result.probability - result.threshold) * 100);
+  const score = wrap("div", "banker-score-summary " + (result.denied ? "score-attention" : "score-info"),
+    wrap("div", "split banker-score-header", el("h3", "Model check"), modelCheck(result)),
+    stats([["Default estimate", percent(result.probability)], ["Model cutoff", percent(result.threshold)],
+      ["Difference from cutoff", margin], ["Repayment burden", percent(result.burden)]]));
+  const reasons = (result.review?.groups || []).filter(group => group.confirmed && !group.sensitive);
+  if (reasons.length) score.append(wrap("div", "banker-supported",
+    el("strong", "Supported drivers"), wrap("ul", "", ...reasons.map(g => el("li", g.name)))));
+  return [score];
+}
+
+function bankerEvidence(c, openSections) {
+  const findings = c.result?.findings || [];
+  if (!findings.length) return [];
+  const changed = findings.filter(finding => finding.changes_recommendation).length;
+  const title = findings.length + (findings.length === 1 ? " potential record error" : " potential record errors");
+  const summary = changed ? changed === 1 ? "1 correction changed the model recommendation in testing." :
+    changed + " corrections changed the model recommendation in testing." :
+    "The model recommendation stayed the same when each correction was tested.";
+  const reviewKey = c.id + ":" + c.revision + ":evidence";
+  const evidence = details("Inspect source evidence", wrap("div", "stack", ...evidenceCards(findings)), openSections.has(reviewKey));
+  evidence.dataset.reviewKey = reviewKey;
+  return [wrap("section", "banker-evidence", el("h3", title), el("p", summary), evidence)];
 }
 
 function workbenchMetrics(result) {
@@ -107,8 +174,8 @@ function workbenchMetrics(result) {
   });
   const reasons = groups.filter(group => group.confirmed && !group.sensitive);
   return [
-    panel("Decision metrics", stats([["Score (log-odds)", asLogOdds.toFixed(3)], ["Cut-off", cutoff.toFixed(3)],
-      ["Margin", (asLogOdds - cutoff).toFixed(3)], ["Default estimate", percent(result.probability)],
+    panel("Decision metrics", stats([["Score (log-odds)", asLogOdds.toFixed(3)], ["Cutoff (log-odds)", cutoff.toFixed(3)],
+      ["Margin (log-odds)", (asLogOdds - cutoff).toFixed(3)],
       ["Model rows", count(result.rows)], ["SHAP + LIME", duration(result.shap.elapsed_ms + result.lime.elapsed_ms)]])),
     ...(groups.length ? [wrap("div", "console-twocol",
       panel("Reasons supported by a swap test", ...(reasons.length ?
@@ -255,14 +322,22 @@ function refreshPaymentDialog() {
     ...(state.payments || []).map(customerPayment));
 }
 
+function paymentStatusBadge(item) {
+  const tone = { reported: "bad", blocked: "bad", held: "attention", confirmed: "info", released: "good", allowed: "good" }[item.status];
+  return el("span", paymentLabels[item.status], "tag" + (tone ? " tone-" + tone : ""));
+}
+
 function fraudQueue() {
-  const list = state.payments || [];
+  const priority = { reported: 0, confirmed: 1, held: 2 };
+  const list = [...(state.payments || [])].sort((a, b) => (priority[a.status] ?? 3) - (priority[b.status] ?? 3));
   if (!list.length) return panel("Payment reviews", el("p", "Simulate a payment in the customer app to add it to this queue.", "muted"));
   const active = list.find(item => item.id === selectedPayment) || list[0];
-  const tableNode = table(["Payment", "Amount", "Status"], list.map(item => [
-    button(item.id.slice(0, 8).toUpperCase(), () => { selectedPayment = item.id; banker(); }, true),
-    inr(item.amount), paymentLabels[item.status],
-  ]));
+  const tableNode = table(["Payment", "Amount", "Status"], list.map(item => {
+    const control = button(item.id.slice(0, 8).toUpperCase(), () => { selectedPayment = item.id; banker(); }, true);
+    control.classList.add("table-link");
+    control.setAttribute("aria-pressed", item.id === active.id);
+    return [control, inr(item.amount), paymentStatusBadge(item)];
+  }));
   const actions = [];
   const [note, value] = noteControl(active.id, "Review note for the customer");
   for (const [action, label, allowed] of [
@@ -274,10 +349,20 @@ function fraudQueue() {
       noteDrafts.delete(active.id);
     }, action === "block"));
   }
-  return wrap("div", "console-twocol", panel("Payment reviews", tableNode),
-    panel(active.recipient, el("p", paymentLabels[active.status], "tag"), stats([["Amount", inr(active.amount)],
-      ["Risk points", String(active.score)], ["Review threshold", String(active.threshold)]]),
-    table(["Signal", "Evidence", "Points"], active.signals.map(s => [s.name, s.detail, String(s.points)])),
-    ...(active.note ? [el("p", active.note, "note")] : []),
-    ...(actions.length ? [note, wrap("div", "actions", ...actions)] : []), timeline(active)));
+  const next = {
+    held: "Waiting for the customer to confirm or report this payment.",
+    confirmed: "The customer confirmed this payment. Review the risk signals before releasing it.",
+    reported: "The customer reported this payment as unfamiliar.",
+  }[active.status];
+  return wrap("div", "console-twocol banker-fraud", panel("Payment reviews", tableNode),
+    panel(active.recipient,
+      wrap("div", "banker-payment-status", paymentStatusBadge(active), ...(next ? [el("p", next)] : [])),
+      stats([["Amount", inr(active.amount)], ["Risk points", String(active.score)], ["Review threshold", String(active.threshold)]]),
+      table(["Signal", "Evidence", "Points"], active.signals.map(signal => [
+        signal.name, signal.detail, signal.points > 0 ? el("span", "+" + signal.points, "tag tone-attention") : "0",
+      ])),
+      ...(active.note ? [el("p", active.note, "note")] : []),
+      ...(actions.length ? [wrap("section", "decision-actions stack", el("h3", "Payment decision"),
+        note, wrap("div", "actions", ...actions))] : []),
+      details("Payment history", timeline(active))));
 }

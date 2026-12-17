@@ -19,3 +19,25 @@ Independent benchmark on UCI 350, grouped 80/20 split, seed 42, exclude demograp
 `loans/data/benchmark.py` passed 2 tests. `run()` used 24,000 training records and 6,000 held-out records with 1,328 defaults from [UCI](https://doi.org/10.24432/C55S3H). The 16-unit MLP scored **0.768 ROC AUC, 0.519 average precision and 0.139 Brier**. The constant baseline scored 0.500, 0.221 and 0.172. Identical inputs stayed together across the split. The counted adapter sent 5,815 unique rows in 23.5 ms. Total runtime was 21.97 seconds.
 
 Run `python -m loans.data.benchmark` with the pinned archive and `xlrd`. Commit `e855b00` — `H2 [L-data] isolate UCI benchmark: held-out AUC 0.768`. No real records or fitted benchmark model were committed. This measures Taiwanese card default prediction only. Next I’ll finish the synthetic Loans generator.
+## Task 1 Build Report
+
+Five tests passed in 37.48 seconds. `python -m loans.data.generate` rebuilt 60,000 records in 20.25 seconds with seed 42. `generate.build()` computes true risk before planting errors. `api.load_split()`, `get_applicant()` and `load_labels()` read separate SQLite tables. No model rows were scored. Optional income errors were omitted.
+
+| P3 check | Observed |
+|---|---:|
+| Train / test / calibration / reference | 40k / 10k / 5k / 5k |
+| Default / thin file | 7.967% / 15% |
+| Home-based, women / men | 30.129% / 6.051% |
+| Genuine 61+ without bounce | 893/2,977, zero matches |
+| Stale / genuine 61–90 | 240/2,076 = 0.116 |
+| Stale rate / evidence | 0.4% / 168 of 240 |
+| Closed reported open / evidence | 1% / 600 of 600 |
+| Wrong card balance / evidence | 1% / 600 of 600 |
+
+`05bb3fb` — `H2 [L-data] generate 60000 applicants: default 7.967%, stale ratio 0.116`
+`6d80b6a` — `H2 [L-data] document PLFS inputs and check unique IDs without deprecation`
+
+Run `python -m pytest tests/l-data -q -s -p no:cacheprovider` with plugin autoload disabled. Next is M1.
+
+## 12:17 IST · Task 2 Build Brief
+Train one 12-unit MLP using 40k observed rows. Check ONNX parity, calibration at 55%, SHA-256, test AUC and approval, and H3 margins with counted leave-one-out. Use the contract Meena values and an illustrative high-FOIR Farida. No tuning. Estimate 10–15 minutes.

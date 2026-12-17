@@ -233,5 +233,3 @@ def officer_view(r: dict) -> dict:
         it["disclose"] = DISCLOSE[it["id"]]
         it["do_not_pitch"] = "emi_guard" in it["failed_rules"]
     return r
-
-

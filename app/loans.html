@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Spashta · Loan review</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #18352f;
+      background: #f5f5ef;
+      font:
+        16px/1.5 system-ui,
+        sans-serif;
+    }
+    header {
+      background: #133d33;
+      color: white;
+      padding: 18px max(5vw, 24px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header strong {
+      font-size: 24px;
+      letter-spacing: -1px;
+    }
+    main {
+      max-width: 1140px;
+      margin: 36px auto;
+      padding: 0 20px;
+    }
+    h1 {
+      font:
+        clamp(38px, 6vw, 72px) / 1.03 Georgia,
+        serif;
+      letter-spacing: -2px;
+      margin: 10px 0 28px;
+    }
+    h2 {
+      font:
+        30px/1.16 Georgia,
+        serif;
+      margin: 0 0 14px;
+    }
+    h3 {
+      font-size: 18px;
+      margin: 0 0 5px;
+    }
+    section,
+    aside {
+      border: 1px solid #ccd6c9;
+      border-radius: 14px;
+      background: white;
+      padding: 24px;
+      margin-bottom: 16px;
+    }
+    form {
+      display: flex;
+      gap: 16px;
+      align-items: end;
+      flex-wrap: wrap;
+    }
+    label {
+      display: grid;
+      gap: 4px;
+      font-weight: 600;
+    }
+    input,
+    select,
+    button {
+      font: inherit;
+      border-radius: 7px;
+      border: 1px solid #9db1a4;
+      padding: 8px 12px;
+    }
+    button {
+      background: #135641;
+      color: white;
+      border: 0;
+      cursor: pointer;
+      font-weight: 650;
+    }
+    button:disabled {
+      opacity: 0.55;
+    }
+    header button {
+      background: #fff;
+      color: #163c31;
+    }
+    article {
+      border-left: 4px solid #91ac70;
+      padding: 2px 14px;
+      margin: 18px 0;
+    }
+    article.weak {
+      border-color: #b8b9ad;
+    }
+    .muted,
+    small {
+      color: #52665d;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 650;
+    }
+    pre {
+      overflow: auto;
+      background: #eff4ef;
+      padding: 15px;
+      max-height: 360px;
+      font-size: 12px;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+    }
+    td,
+    th {
+      text-align: left;
+      padding: 8px;
+      border-bottom: 1px solid #dde4da;
+    }
+    p {
+      margin: 6px 0 12px;
+    }
+    #status {
+      min-height: 1.5em;
+    }
+    #results:empty {
+      display: none;
+    }
+    .scroll {
+      overflow: auto;
+    }
+    .tag {
+      color: #56784e;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+    }
+    a {
+      color: #175b45;
+    }
+  </style>
+  <header><strong>Spashta</strong><button id="lang">தமிழ்</button></header>
+  <main>
+    <h1 id="title"></h1>
+    <section>
+      <form id="form">
+        <label
+          ><span id="who"></span
+          ><select id="person">
+            <option value="meena">Meena</option>
+            <option value="farida">Farida</option>
+          </select></label
+        ><label
+          ><span id="principal"></span
+          ><input
+            type="number"
+            id="amount"
+            min="25000"
+            max="1000000"
+            required
+            value="150000" /></label
+        ><label
+          ><span id="term"></span
+          ><input
+            type="number"
+            id="months"
+            min="6"
+            max="60"
+            required
+            value="24" /></label
+        ><button id="run"></button><button type="button" id="example"></button>
+      </form>
+    </section>
+    <p id="status" role="status"></p>
+    <div id="results"></div>
+  </main>
+  <script>
+    const el = (id) => document.getElementById(id),
+      money = (n) => "₹" + Number(n).toLocaleString("en-IN");
+    let ta = false,
+      current = null,
+      sequence = 0,
+      selected = "";
+    const t = (en, tm) => (ta ? tm : en);
+    const labels = {
+      max_dpd_12m: ["Reported payment delay", "பதிவான தவணை தாமதம்"],
+      loan_amount: ["Amount requested", "கேட்கப்பட்ட தொகை"],
+      loan_tenure_months: ["Repayment period", "திருப்பிச் செலுத்தும் காலம்"],
+      foir_after_loan: [
+        "Share of income needed for instalments",
+        "தவணைகளுக்குத் தேவைப்படும் வருமானப் பங்கு",
+      ],
+      avg_monthly_balance: ["Average account balance", "சராசரி கணக்கு இருப்பு"],
+      work_tenure_months: [
+        "Time in current work",
+        "தற்போதைய பணியில் உள்ள காலம்",
+      ],
+      monthly_income: ["Monthly income", "மாத வருமானம்"],
+      income_regularity: ["Regularity of income", "வருமானத்தின் சீரான தன்மை"],
+      credit_vintage_months: [
+        "Length of credit history",
+        "கடன் வரலாற்றின் கால அளவு",
+      ],
+      active_loans: ["Open loans", "நிலுவைக் கடன்கள்"],
+      card_utilisation_pct: [
+        "Share of card limit used",
+        "பயன்படுத்திய அட்டை வரம்பு",
+      ],
+      enquiries_6m: ["Recent credit enquiries", "சமீபத்திய கடன் விசாரணைகள்"],
+      emi_bounces_6m: ["Missed instalments", "தவறிய தவணைகள்"],
+      months_with_lender: ["Time with the lender", "கடன் நிறுவனத்துடனான காலம்"],
+      income_proof: ["Income documentation", "வருமான ஆவணம்"],
+    };
+    const nameOf = (k) => (labels[k] ? t(...labels[k]) : k);
+    const outcome = (x) =>
+      x === "approved"
+        ? t("Approved", "ஒப்புதல்")
+        : t("Declined", "நிராகரிப்பு");
+    function chrome() {
+      document.documentElement.lang = ta ? "ta" : "en";
+      el("lang").textContent = t("தமிழ்", "English");
+      el("title").textContent = t(
+        "Understand your loan decision",
+        "உங்கள் கடன் முடிவைப் புரிந்துகொள்ளுங்கள்",
+      );
+      el("who").textContent = t("Synthetic applicant", "கற்பனை விண்ணப்பதாரர்");
+      el("principal").textContent = t("Requested amount (₹)", "கோரிய தொகை (₹)");
+      el("term").textContent = t("Term in months", "காலம் (மாதங்கள்)");
+      el("example").textContent = t(
+        "Open saved example",
+        "சேமித்த உதாரணத்தைத் திற",
+      );
+      el("run").textContent = t(
+        "Review application",
+        "விண்ணப்பத்தை ஆய்வு செய்",
+      );
+    }
+    function node(parent, tag, text, cls) {
+      const n = document.createElement(tag);
+      if (text !== undefined) n.textContent = text;
+      if (cls) n.className = cls;
+      parent.append(n);
+      return n;
+    }
+    function explainFactor(r) {
+      const [field, , ...parts] = r.code_id.split("."),
+        band = parts.join(".");
+      const ranges = {
+        loan_amount: {
+          lt1L: "< ₹1,00,000",
+          "1-3L": "₹1,00,000 – < ₹3,00,000",
+          "3L+": "₹3,00,000+",
+        },
+        loan_tenure_months: { le12: "≤ 12", "13-36": "13–36", "37+": "37+" },
+        foir_after_loan: {
+          lt40: "< 40%",
+          "40-60": "40% – < 60%",
+          "60+": "60%+",
+        },
+      };
+      const explanations = {
+        max_dpd_12m: t(
+          "Your credit report places the longest payment delay in this range (days)",
+          "கடன் அறிக்கையில் பதிவான அதிகபட்ச தாமதம் (நாட்கள்)",
+        ),
+        loan_amount: t(
+          "Your requested principal falls in this range",
+          "நீங்கள் கோரிய கடன் தொகையின் வரம்பு",
+        ),
+        loan_tenure_months: t(
+          "You asked to repay within this period (months)",
+          "நீங்கள் கேட்ட திருப்பிச் செலுத்தும் காலம் (மாதங்கள்)",
+        ),
+        foir_after_loan: t(
+          "Existing instalments plus the proposed payment would use this share of your monthly income",
+          "தற்போதைய மற்றும் புதிய தவணைகளுக்கு தேவைப்படும் மாத வருமானப் பங்கு",
+        ),
+      };
+      const text = explanations[field] || nameOf(field),
+        value = ranges[field]?.[band] || band;
+      return text + " · " + value;
+    }
+    function scenarioTable(parent, scenarios) {
+      const table = node(node(parent, "div", undefined, "scroll"), "table");
+      const head = node(table, "tr");
+      for (const v of [
+        t("Amount", "தொகை"),
+        t("Months", "மாதங்கள்"),
+        t("Monthly", "மாதத் தவணை"),
+        t("Interest", "வட்டி"),
+        t("Result", "முடிவு"),
+      ])
+        node(head, "th", v);
+      for (const s of scenarios) {
+        const tr = node(table, "tr");
+        for (const v of [
+          money(s.amount),
+          s.months,
+          money(s.installment),
+          money(s.interest),
+          outcome(s.outcome),
+        ])
+          node(tr, "td", v);
+      }
+    }
+    function decisionSummary(parent, d, scenarios) {
+      const terms = d.officer.feature_values;
+      const amount = terms.loan_amount,
+        months = terms.loan_tenure_months;
+      const formatTerms = (a, m) =>
+        money(a) + t(" over ", " / ") + m + t(" months", " மாதங்கள்");
+      node(
+        parent,
+        "p",
+        t("Application reviewed", "ஆய்வு செய்யப்பட்ட விண்ணப்பம்") +
+          " · " +
+          formatTerms(amount, months),
+      );
+      const dispute = d.error_suspects.find(
+        (s) => s.rule_id === "late_payment" && s.redecision,
+      );
+      if (dispute) {
+        const evidence = dispute.evidence_refs[0];
+        const month = new Intl.DateTimeFormat(ta ? "ta-IN" : "en-IN", {
+          year: "numeric",
+          month: "long",
+          timeZone: "UTC",
+        }).format(new Date(evidence.month + "-01T00:00:00Z"));
+        node(
+          parent,
+          "h3",
+          t(
+            "The payment record changed the risk estimate",
+            "தவணைப் பதிவு இடர் மதிப்பீட்டைப் பாதித்தது",
+          ),
+        );
+        node(
+          parent,
+          "p",
+          t(
+            `The bureau marked loan ${dispute.tradeline_id} as 61–90 days late. The statement shows a ${money(evidence.amount)} instalment paid on time in ${month} on that same loan.`,
+            `கடன் ${dispute.tradeline_id} இல் 61–90 நாட்கள் தாமதம் எனப் பதிவாகியுள்ளது. அதே கடனுக்கு ${month} மாதத்தில் ${money(evidence.amount)} உரிய நேரத்தில் செலுத்தியதாக வங்கி அறிக்கை காட்டுகிறது.`,
+          ),
+        );
+        node(
+          parent,
+          "p",
+          t(
+            "We corrected only that entry in a copy of the application and ran Bank X again.",
+            "விண்ணப்பத்தின் நகலில் அந்தப் பதிவை மட்டும் திருத்தி மீண்டும் சோதித்தோம்.",
+          ) +
+            " " +
+            outcome(d.outcome) +
+            " → " +
+            outcome(dispute.redecision.outcome) +
+            ".",
+        );
+      }
+      if (d.fix) {
+        const target = { loan_amount: amount, loan_tenure_months: months };
+        for (const c of d.fix.changes) target[c.field] = c.to;
+        const approved = scenarios.find(
+          (s) =>
+            s.outcome === "approved" &&
+            s.amount === target.loan_amount &&
+            s.months === target.loan_tenure_months,
+        );
+        if (approved) {
+          node(
+            parent,
+            "h3",
+            t(
+              "Which terms changed the answer?",
+              "எந்த நிபந்தனை முடிவை மாற்றியது?",
+            ),
+          );
+          node(
+            parent,
+            "p",
+            t(
+              `Bank X declined ${formatTerms(amount, months)} and approved ${formatTerms(approved.amount, approved.months)}. We kept the income, credit history and other application details fixed.`,
+              `வங்கி X ${formatTerms(amount, months)} கோரிக்கையை நிராகரித்தது. ${formatTerms(approved.amount, approved.months)} கோரிக்கையை ஏற்றது. வருமானம், கடன் வரலாறு மற்றும் பிற விவரங்கள் மாறவில்லை.`,
+            ),
+          );
+          const rate = 0.16 / 12,
+            payment = (amount * rate) / (1 - (1 + rate) ** -months);
+          const before = {
+            amount,
+            months,
+            installment: Math.round(payment),
+            interest: Math.round(payment * months - amount),
+            outcome: d.outcome,
+          };
+          scenarioTable(parent, [before, approved]);
+          node(
+            parent,
+            "small",
+            t(
+              "Monthly instalment and lifetime interest at an assumed fixed 16% annual rate, excluding fees.",
+              "ஆண்டுக்கு 16% நிலையான வட்டி எனக் கொண்டு கணக்கிட்ட மாதத் தவணையும் மொத்த வட்டியும். கட்டணங்கள் சேர்க்கப்படவில்லை.",
+            ),
+          );
+        }
+      } else if (scenarios.length) {
+        node(
+          parent,
+          "p",
+          t(
+            `We also tested ${scenarios.length} other amount and term combinations using the original credit report. Every one was declined.`,
+            `அசல் கடன் அறிக்கையுடன் தொகை மற்றும் காலத்தின் ${scenarios.length} மாற்றங்களையும் சோதித்தோம். அனைத்தும் நிராகரிக்கப்பட்டன.`,
+          ),
+        );
+      }
+      node(
+        parent,
+        "h3",
+        t(
+          "Which factors held up in testing?",
+          "சோதனையில் எந்தக் காரணிகளுக்கு ஆதாரம் கிடைத்தது?",
+        ),
+      );
+    }
+    function render() {
+      if (!current) return;
+      const { decision: d, scenarios } = current,
+        root = el("results");
+      root.replaceChildren();
+      if (current.saved_example)
+        node(
+          root,
+          "p",
+          t(
+            "Saved example • recorded using the original application terms.",
+            "சேமித்த உதாரணம் • அசல் விண்ணப்ப நிபந்தனைகளுடன் பதிவு செய்யப்பட்டது.",
+          ),
+          "tag",
+        );
+      const first = node(root, "section");
+      node(
+        first,
+        "div",
+        selected + " · " + t("Simulated Bank X", "மாதிரி வங்கி X"),
+        "tag",
+      );
+      node(first, "h2", outcome(d.outcome));
+      if (d.outcome === "denied") decisionSummary(first, d, scenarios);
+      if (d.outcome === "approved")
+        node(
+          first,
+          "p",
+          t(
+            "This application passed the model’s decision threshold with the terms you entered.",
+            "இந்த நிபந்தனைகளுடன் விண்ணப்பம் மாதிரியின் ஒப்புதல் வரம்பைக் கடந்தது.",
+          ),
+        );
+      for (const r of d.reasons) {
+        const box = node(
+          first,
+          "article",
+          undefined,
+          r.status === "greyed" ? "weak" : "",
+        );
+        node(box, "h3", nameOf(r.feature));
+        node(box, "p", explainFactor(r));
+        const confirmed = r.status === "confirmed";
+        node(
+          box,
+          "p",
+          confirmed
+            ? t(
+                "Changing this factor in comparable applications consistently reduced the model’s estimated risk.",
+                "ஒத்த விண்ணப்பங்களில் இந்தக் காரணியை மாற்றியபோது மாதிரியின் அபாய மதிப்பீடு தொடர்ந்து குறைந்தது.",
+              )
+            : t(
+                "This appeared in the initial comparison, but the follow-up tests gave mixed results. Its role is uncertain.",
+                "முதற்கட்ட ஒப்பீட்டில் இது தோன்றியது. அடுத்த சோதனைகளின் முடிவுகள் மாறுபட்டதால் இதன் தாக்கம் தெளிவாகவில்லை.",
+              ),
+        );
+        if (confirmed)
+          node(
+            box,
+            "small",
+            t(
+              "Estimated contribution to upward pressure on the score",
+              "மதிப்பெண் உயர்வில் மதிப்பிடப்பட்ட பங்கு",
+            ) +
+              " ≈ " +
+              (r.share_rounded === 0
+                ? "< 5"
+                : Math.round(r.share_rounded * 100)) +
+              "%",
+          );
+      }
+      const ev = node(root, "section");
+      node(
+        ev,
+        "h2",
+        t("Check the underlying record", "அடிப்படைப் பதிவைச் சரிபார்க்கவும்"),
+      );
+      if (d.correction_packet) {
+        const s = d.error_suspects[0],
+          ref = s.evidence_refs[0];
+        const messages = {
+          loan_closed: t(
+            "A loan listed as open has a matching closure payment.",
+            "நிலுவையில் உள்ளதாகப் பதிவான கடனுக்கு முடிப்புத் தொகை செலுத்தப்பட்டது.",
+          ),
+          card_balance: t(
+            "The latest card statement shows a smaller balance than the credit report.",
+            "சமீபத்திய அட்டை அறிக்கையில் கடன் அறிக்கையைவிடக் குறைந்த நிலுவை உள்ளது.",
+          ),
+        };
+        node(
+          ev,
+          "p",
+          messages[s.rule_id] ||
+            t(
+              "The credit report lists a payment as 61–90 days late. Your statement records an on-time instalment for the same loan and month.",
+              "கடன் அறிக்கையில் தவணை 61–90 நாட்கள் தாமதமாகப் பதிவாகியுள்ளது. அதே கடனுக்கும் மாதத்திற்கும் வங்கி அறிக்கை உரிய நேரத்தில் செலுத்தியதாகக் காட்டுகிறது.",
+            ),
+        );
+        node(
+          ev,
+          "p",
+          s.tradeline_id +
+            " · " +
+            ref.month +
+            " · " +
+            money(ref.amount ?? ref.closing_balance),
+        );
+        const challenge = node(ev, "details");
+        challenge.open = true;
+        node(
+          challenge,
+          "summary",
+          t(
+            "Result of correcting the disputed entry",
+            "இந்தப் பதிவைத் திருத்தினால் முடிவு மாறுமா? சோதனையைக் காண்க",
+          ),
+        );
+        node(
+          challenge,
+          "h3",
+          t("With this entry corrected", "இந்தப் பதிவைத் திருத்திய பின்") +
+            " — " +
+            outcome(s.redecision.outcome),
+        );
+        node(
+          ev,
+          "p",
+          t(
+            "Ask the lender to check this entry against the matching statement. The download is a draft you can review.",
+            "இந்தப் பதிவை வங்கி அறிக்கையுடன் ஒப்பிடக் கடன் நிறுவனத்திடம் கேளுங்கள். பதிவிறக்குவது ஒரு வரைவு.",
+          ),
+        );
+        const b = node(
+          ev,
+          "button",
+          t("Download dispute draft", "திருத்தக் கோரிக்கை வரைவைப் பதிவிறக்கு"),
+        );
+        b.onclick = () => download("dispute-draft.json", d.correction_packet);
+      } else
+        node(
+          ev,
+          "p",
+          t(
+            "The statement checks found no supported discrepancy for a late payment, closure, or card balance.",
+            "தாமதத் தவணை, கடன் முடிப்பு, அட்டை இருப்பு ஆகியவற்றில் அறிக்கை ஆதரிக்கும் முரண்பாடு கிடைக்கவில்லை.",
+          ),
+        );
+      if (scenarios.length) {
+        const sec = node(root, "section");
+        node(
+          sec,
+          "h2",
+          t("Tested changes to the loan", "சோதித்த கடன் மாற்றங்கள்"),
+        );
+        if (d.fix) {
+          const changes = d.fix.changes.map(
+            (c) =>
+              nameOf(c.field) +
+              " " +
+              (c.field === "loan_amount"
+                ? money(c.from) + " → " + money(c.to)
+                : c.from + " → " + c.to),
+          );
+          node(sec, "h3", changes.join(" · "));
+          node(
+            sec,
+            "p",
+            t(
+              "The model approved this combination with the rest of the application held fixed.",
+              "விண்ணப்பத்தின் பிற விவரங்கள் மாறாமல் இந்த மாற்றத்திற்கு மாதிரி ஒப்புதல் அளித்தது.",
+            ),
+          );
+        } else
+          node(
+            sec,
+            "p",
+            t(
+              "None of the tested changes reached approval on this model.",
+              "சோதித்த மாற்றங்கள் எதுவும் இந்த மாதிரியில் ஒப்புதல் பெறவில்லை.",
+            ),
+          );
+        if (d.fix && !current.saved_example) {
+          const apply = node(
+            sec,
+            "button",
+            t("Try these terms", "இந்த நிபந்தனைகளை முயற்சி செய்"),
+          );
+          apply.onclick = () => {
+            el("amount").value = d.officer.feature_values.loan_amount;
+            el("months").value = d.officer.feature_values.loan_tenure_months;
+            for (const c of d.fix.changes) {
+              el(c.field === "loan_amount" ? "amount" : "months").value = c.to;
+            }
+            run();
+          };
+        }
+        const det = node(sec, "details");
+        node(
+          det,
+          "summary",
+          t("Compare example terms", "மாதிரி நிபந்தனைகளை ஒப்பிடு"),
+        );
+        node(
+          det,
+          "p",
+          t(
+            "Monthly payment and total interest assume a fixed 16% annual rate and exclude fees.",
+            "மாதத் தவணையும் மொத்த வட்டியும் ஆண்டுக்கு 16% நிலையான வட்டி அடிப்படையில் கணக்கிடப்பட்டன. கட்டணங்கள் சேர்க்கப்படவில்லை.",
+          ),
+        );
+        const examples = [
+          scenarios.find((s) => s.outcome === "approved"),
+          scenarios.find((s) => s.outcome === "denied"),
+          scenarios[0],
+        ].filter(Boolean);
+        scenarioTable(det, [...new Set(examples)]);
+      }
+      const off = node(root, "aside"),
+        det = node(off, "details");
+      node(
+        det,
+        "summary",
+        t(
+          "Demo officer view · JSON and replay",
+          "அதிகாரி பார்வை · JSON மற்றும் மறுசோதனை",
+        ),
+      );
+      if (scenarios.length) {
+        node(
+          det,
+          "h3",
+          t("Every tested combination", "சோதித்த அனைத்து மாற்றங்களும்"),
+        );
+        scenarioTable(det, scenarios);
+      }
+      node(det, "pre", JSON.stringify(d, null, 2));
+      if (current.saved_example) return;
+      const b = node(
+          det,
+          "button",
+          t("Replay stored decision", "சேமித்த முடிவை மறுசோதனை செய்"),
+        ),
+        msg = node(det, "p");
+      b.onclick = async () => {
+        try {
+          const res = await fetch("/api/replay/" + d.record_hash);
+          if (!res.ok) throw Error();
+          const r = await res.json();
+          msg.textContent = r.matches
+            ? t(
+                "Audit chain intact. The recorded model reproduced the score.",
+                "பதிவு சங்கிலி சரியாக உள்ளது. அதே மாதிரி அதே மதிப்பெண்ணைத் தந்தது.",
+              )
+            : t("Replay mismatch", "மறுசோதனை பொருந்தவில்லை");
+        } catch {
+          msg.textContent = t("Replay unavailable", "மறுசோதனை கிடைக்கவில்லை");
+        }
+      };
+    }
+    function download(file, data) {
+      const url = URL.createObjectURL(
+        new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
+      );
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = file;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    async function run() {
+      const id = ++sequence;
+      current = null;
+      el("results").replaceChildren();
+      el("status").textContent = t(
+        "Testing the application and alternatives…",
+        "விண்ணப்பமும் மாற்றங்களும் சோதிக்கப்படுகின்றன…",
+      );
+      el("run").disabled = true;
+      selected = el("person").value === "meena" ? "Meena" : "Farida";
+      try {
+        const res = await fetch("/api/review", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            persona: el("person").value,
+            amount: +el("amount").value,
+            months: +el("months").value,
+          }),
+        });
+        if (!res.ok) {
+          const err = await res.json();
+          throw Error(err.detail);
+        }
+        const payload = await res.json();
+        if (id !== sequence) return;
+        current = payload;
+        el("status").textContent = "";
+        render();
+      } catch (error) {
+        if (id === sequence)
+          el("status").textContent =
+            error.message === "instalment_range"
+              ? t(
+                  "These instalments exceed the range supported by the model. Try a smaller amount or a longer term.",
+                  "இந்தத் தவணைகள் மாதிரியின் வரம்பை மீறுகின்றன. குறைந்த தொகை அல்லது நீண்ட காலத்தை முயற்சிக்கவும்.",
+                )
+              : t(
+                  "Review unavailable. Check the model setup and try again.",
+                  "மாதிரி அமைப்பைச் சரிபார்த்து மீண்டும் முயலவும்.",
+                );
+      } finally {
+        if (id === sequence) el("run").disabled = false;
+      }
+    }
+    el("example").onclick = async () => {
+      const id = ++sequence,
+        who = el("person").value;
+      el("run").disabled = false;
+      try {
+        const res = await fetch("/api/examples/" + who);
+        if (!res.ok) throw Error();
+        const data = await res.json();
+        if (sequence !== id) return;
+        selected = who === "meena" ? "Meena" : "Farida";
+        el("amount").value = who === "meena" ? 150000 : 300000;
+        el("months").value = who === "meena" ? 24 : 12;
+        current = data;
+        el("status").textContent = "";
+        render();
+      } catch {
+        if (sequence === id)
+          el("status").textContent = t(
+            "Saved example unavailable",
+            "சேமித்த உதாரணம் கிடைக்கவில்லை",
+          );
+      }
+    };
+    el("form").onsubmit = (e) => {
+      e.preventDefault();
+      run();
+    };
+    el("person").onchange = () => {
+      const meena = el("person").value === "meena";
+      el("amount").value = meena ? 150000 : 300000;
+      el("months").value = meena ? 24 : 12;
+      run();
+    };
+    el("lang").onclick = () => {
+      ta = !ta;
+      chrome();
+      render();
+    };
+    chrome();
+    run();
+  </script>
+</html>

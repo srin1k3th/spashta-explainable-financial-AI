@@ -1,0 +1,583 @@
+{
+  "decision": {
+    "applicant_id": "P-FARIDA",
+    "contract_version": "loans/1.0",
+    "correction_packet": null,
+    "decision_id": "511b2d54-1bed-4225-aab4-5fdfa261fbc4",
+    "error_suspects": [],
+    "fix": {
+      "changes": [
+        {
+          "field": "loan_tenure_months",
+          "from": 12,
+          "to": 24
+        }
+      ],
+      "outcome": "approved",
+      "valid_for_model_version": "7a379d9b976586a94e401c85f3d3908c014c4547f23c6dac1daab3775a673336"
+    },
+    "flags": [
+      "no_error_found"
+    ],
+    "group_values": {
+      "bank_statement": -0.09913655339285944,
+      "credit_history": -0.12328334474548334,
+      "income_work": -0.10902113105145551,
+      "loan_ask": 0.9254645095319033,
+      "profile": -0.036466009832817385
+    },
+    "margin_logodds": 0.5064703063546241,
+    "mock": false,
+    "model": {
+      "label": "Bank X",
+      "name": "M1",
+      "version_hash": "7a379d9b976586a94e401c85f3d3908c014c4547f23c6dac1daab3775a673336"
+    },
+    "officer": {
+      "deletions": {
+        "active_loans": {
+          "ci90": [
+            -0.018062862298815197,
+            -0.000337853246716884
+          ],
+          "delta_mean": -0.009202319728022944,
+          "n_donors": 20
+        },
+        "age": {
+          "ci90": [
+            -0.005408946654490486,
+            0.0018432449788320013
+          ],
+          "delta_mean": -0.0017779332100047673,
+          "n_donors": 20
+        },
+        "avg_monthly_balance": {
+          "ci90": [
+            -0.012585622908109174,
+            -0.004775585144805973
+          ],
+          "delta_mean": -0.008756146545616827,
+          "n_donors": 20
+        },
+        "card_utilisation_pct": {
+          "ci90": [
+            -0.14945776816268777,
+            -0.10346903690332553
+          ],
+          "delta_mean": -0.12498669463880359,
+          "n_donors": 20
+        },
+        "city_tier": {
+          "ci90": [
+            -0.04016707963939248,
+            -0.03190290041403916
+          ],
+          "delta_mean": -0.03544469151061915,
+          "n_donors": 20
+        },
+        "credit_vintage_months": {
+          "ci90": [
+            -0.003877553555015465,
+            0.027227018341578355
+          ],
+          "delta_mean": 0.010791207277022718,
+          "n_donors": 20
+        },
+        "emi_bounces_6m": {
+          "ci90": [
+            -0.3429884252891299,
+            -0.3429884252891299
+          ],
+          "delta_mean": -0.3429884252891299,
+          "n_donors": 20
+        },
+        "enquiries_6m": {
+          "ci90": [
+            -0.06849622679483924,
+            0.0045382438955514194
+          ],
+          "delta_mean": -0.03297713979481096,
+          "n_donors": 20
+        },
+        "foir_after_loan": {
+          "ci90": [
+            -0.04632610354015631,
+            0.6272992246830272
+          ],
+          "delta_mean": 0.2854538126899298,
+          "n_donors": 20
+        },
+        "income_proof": {
+          "ci90": [
+            -0.07794965274724293,
+            0.007653168685696677
+          ],
+          "delta_mean": -0.034363431938359223,
+          "n_donors": 20
+        },
+        "income_regularity": {
+          "ci90": [
+            -0.1165391813257604,
+            -0.0656109735165851
+          ],
+          "delta_mean": -0.08865350556712388,
+          "n_donors": 20
+        },
+        "loan_amount": {
+          "ci90": [
+            0.5341649968200965,
+            0.7076416849172166
+          ],
+          "delta_mean": 0.6209631111948727,
+          "n_donors": 20
+        },
+        "loan_tenure_months": {
+          "ci90": [
+            0.10278485343410336,
+            0.7086048785342584
+          ],
+          "delta_mean": 0.4088035535842979,
+          "n_donors": 20
+        },
+        "max_dpd_12m": {
+          "ci90": [
+            -1.0066805483537378,
+            -0.6445999852435077
+          ],
+          "delta_mean": -0.8149728330998365,
+          "n_donors": 20
+        },
+        "monthly_income": {
+          "ci90": [
+            -1.2827827385751256,
+            -0.5026150729492553
+          ],
+          "delta_mean": -0.8689837176130938,
+          "n_donors": 20
+        },
+        "months_with_lender": {
+          "ci90": [
+            -0.007838477071364348,
+            0.00046121486504373065
+          ],
+          "delta_mean": -0.004089183628139615,
+          "n_donors": 20
+        },
+        "occupation": {
+          "ci90": [
+            -0.022602544655442636,
+            -0.012720441553472673
+          ],
+          "delta_mean": -0.01766017598834475,
+          "n_donors": 20
+        },
+        "region_cluster": {
+          "ci90": [
+            -0.01917959967474217,
+            -0.01613296413678503
+          ],
+          "delta_mean": -0.017672842451021253,
+          "n_donors": 20
+        },
+        "work_tenure_months": {
+          "ci90": [
+            -0.01780857376010252,
+            -0.00440781965924722
+          ],
+          "delta_mean": -0.010631617204526189,
+          "n_donors": 20
+        }
+      },
+      "feature_values": {
+        "active_loans": 1.0,
+        "age": 35.0,
+        "avg_monthly_balance": 12000.0,
+        "card_utilisation_pct": 0.0,
+        "city_tier": 3.0,
+        "credit_vintage_months": 48.0,
+        "emi_bounces_6m": 0.0,
+        "enquiries_6m": 1.0,
+        "foir_after_loan": 1.308770294310489,
+        "income_proof": 0.0,
+        "income_regularity": 0.96,
+        "loan_amount": 300000.0,
+        "loan_tenure_months": 12.0,
+        "max_dpd_12m": 0.0,
+        "monthly_income": 25000.0,
+        "months_with_lender": 36.0,
+        "occupation": 0.0,
+        "region_cluster": 2.0,
+        "work_tenure_months": 72.0
+      },
+      "loo": {
+        "age": -0.0014596558365216339,
+        "city_tier": -0.023618855459566213,
+        "foir_after_loan": 0.7948718511528732,
+        "loan_amount": 0.007785073751790161,
+        "loan_tenure_months": 0.10037851527785335,
+        "region_cluster": -0.013686206831677428
+      },
+      "owen": {
+        "age": -0.0012904874258304094,
+        "city_tier": -0.023632819039435007,
+        "foir_after_loan": 0.8320498406102105,
+        "loan_amount": 0.0036273545800782105,
+        "loan_tenure_months": 0.08978731434161462,
+        "region_cluster": -0.011542703367551971
+      },
+      "rerun_agrees": true,
+      "rerun_top_group": "loan_ask",
+      "seconds": 0.017,
+      "tau": 0.09254645095319033,
+      "top_groups": [
+        "loan_ask",
+        "profile"
+      ],
+      "v_empty": -3.0599691382171352
+    },
+    "outcome": "denied",
+    "prob_default": 0.07568928599357605,
+    "reasons": [
+      {
+        "code_id": "foir_after_loan.up.60+",
+        "direction": "toward_denial",
+        "feature": "foir_after_loan",
+        "group": "loan_ask",
+        "phi": 0.8320498406102105,
+        "rank": 1,
+        "share_exact": 0.899061857089537,
+        "share_rounded": 0.9,
+        "status": "greyed",
+        "test": {
+          "ci90": [
+            -0.04632610354015631,
+            0.6272992246830272
+          ],
+          "consistency_ok": true,
+          "delta_mean": 0.2854538126899298,
+          "ref_class_p90": -0.002933558419072191,
+          "tau": 0.09254645095319033
+        }
+      },
+      {
+        "code_id": "loan_tenure_months.down.le12",
+        "direction": "toward_denial",
+        "feature": "loan_tenure_months",
+        "group": "loan_ask",
+        "phi": 0.08978731434161462,
+        "rank": 2,
+        "share_exact": 0.09701864676261733,
+        "share_rounded": 0.1,
+        "status": "confirmed",
+        "test": {
+          "ci90": [
+            0.10278485343410336,
+            0.7086048785342584
+          ],
+          "consistency_ok": true,
+          "delta_mean": 0.4088035535842979,
+          "ref_class_p90": -0.002933558419072191,
+          "tau": 0.09254645095319033
+        }
+      },
+      {
+        "code_id": "loan_amount.up.3L+",
+        "direction": "toward_denial",
+        "feature": "loan_amount",
+        "group": "loan_ask",
+        "phi": 0.0036273545800782105,
+        "rank": 3,
+        "share_exact": 0.003919496147845706,
+        "share_rounded": 0.0,
+        "status": "confirmed",
+        "test": {
+          "ci90": [
+            0.5341649968200965,
+            0.7076416849172166
+          ],
+          "consistency_ok": true,
+          "delta_mean": 0.6209631111948727,
+          "ref_class_p90": -0.002933558419072191,
+          "tau": 0.09254645095319033
+        }
+      }
+    ],
+    "record_hash": null,
+    "reference": {
+      "n_medoids": 20,
+      "name": "approved applicants nearest the cut-off",
+      "pool_size": 274,
+      "seed": 7
+    },
+    "rows_by_step": {
+      "fix": 12,
+      "gate": 200,
+      "level1": 1164,
+      "owen": 3148
+    },
+    "score_logodds": -2.5024116677078476,
+    "sensitive_routed": [
+      {
+        "feature": "occupation",
+        "flag_for_review": false,
+        "phi": null,
+        "status": "not_confirmed",
+        "test": {
+          "ci90": [
+            -0.022602544655442636,
+            -0.012720441553472673
+          ],
+          "consistency_ok": null,
+          "delta_mean": -0.01766017598834475,
+          "ref_class_p90": -0.002933558419072191,
+          "tau": 0.09254645095319033
+        }
+      }
+    ],
+    "sufficiency": {
+      "still_denied": true
+    },
+    "sum_positive": 0.9254645095319033,
+    "synthetic_applicant": true,
+    "threshold_logodds": -3.0088819740624717
+  },
+  "scenarios": [
+    {
+      "amount": 300000,
+      "changes": [
+        {
+          "field": "loan_tenure_months",
+          "from": 12,
+          "to": 24
+        }
+      ],
+      "installment": 14689,
+      "interest": 52534,
+      "months": 24,
+      "outcome": "approved"
+    },
+    {
+      "amount": 300000,
+      "changes": [
+        {
+          "field": "loan_tenure_months",
+          "from": 12,
+          "to": 36
+        }
+      ],
+      "installment": 10547,
+      "interest": 79696,
+      "months": 36,
+      "outcome": "approved"
+    },
+    {
+      "amount": 255000,
+      "changes": [
+        {
+          "field": "loan_amount",
+          "from": 300000,
+          "to": 255000
+        }
+      ],
+      "installment": 23136,
+      "interest": 22636,
+      "months": 12,
+      "outcome": "denied"
+    },
+    {
+      "amount": 255000,
+      "changes": [
+        {
+          "field": "loan_amount",
+          "from": 300000,
+          "to": 255000
+        },
+        {
+          "field": "loan_tenure_months",
+          "from": 12,
+          "to": 24
+        }
+      ],
+      "installment": 12486,
+      "interest": 44654,
+      "months": 24,
+      "outcome": "approved"
+    },
+    {
+      "amount": 255000,
+      "changes": [
+        {
+          "field": "loan_amount",
+          "from": 300000,
+          "to": 255000
+        },
+        {
+          "field": "loan_tenure_months",
+          "from": 12,
+          "to": 36
+        }
+      ],
+      "installment": 8965,
+      "interest": 67742,
+      "months": 36,
+      "outcome": "approved"
+    },
+    {
+      "amount": 210000,
+      "changes": [
+        {
+          "field": "loan_amount",
+          "from": 300000,
+          "to": 210000
+        }
+      ],
+      "installment": 19053,
+      "interest": 18642,
+      "months": 12,
+      "outcome": "denied"
+    },
+    {
+      "amount": 210000,
+      "changes": [
+        {
+          "field": "loan_amount",
+          "from": 300000,
+          "to": 210000
+        },
+        {
+          "field": "loan_tenure_months",
+          "from": 12,
+          "to": 24
+        }
+      ],
+      "installment": 10282,
+      "interest": 36774,
+      "months": 24,
+      "outcome": "approved"
+    },
+    {
+      "amount": 210000,
+      "changes": [
+        {
+          "field": "loan_amount",
+          "from": 300000,
+          "to": 210000
+        },
+        {
+          "field": "loan_tenure_months",
+          "from": 12,
+          "to": 36
+        }
+      ],
+      "installment": 7383,
+      "interest": 55787,
+      "months": 36,
+      "outcome": "approved"
+    },
+    {
+      "amount": 165000,
+      "changes": [
+        {
+          "field": "loan_amount",
+          "from": 300000,
+          "to": 165000
+        }
+      ],
+      "installment": 14971,
+      "interest": 14647,
+      "months": 12,
+      "outcome": "approved"
+    },
+    {
+      "amount": 165000,
+      "changes": [
+        {
+          "field": "loan_amount",
+          "from": 300000,
+          "to": 165000
+        },
+        {
+          "field": "loan_tenure_months",
+          "from": 12,
+          "to": 24
+        }
+      ],
+      "installment": 8079,
+      "interest": 28894,
+      "months": 24,
+      "outcome": "approved"
+    },
+    {
+      "amount": 165000,
+      "changes": [
+        {
+          "field": "loan_amount",
+          "from": 300000,
+          "to": 165000
+        },
+        {
+          "field": "loan_tenure_months",
+          "from": 12,
+          "to": 36
+        }
+      ],
+      "installment": 5801,
+      "interest": 43833,
+      "months": 36,
+      "outcome": "approved"
+    },
+    {
+      "amount": 120000,
+      "changes": [
+        {
+          "field": "loan_amount",
+          "from": 300000,
+          "to": 120000
+        }
+      ],
+      "installment": 10888,
+      "interest": 10652,
+      "months": 12,
+      "outcome": "approved"
+    },
+    {
+      "amount": 120000,
+      "changes": [
+        {
+          "field": "loan_amount",
+          "from": 300000,
+          "to": 120000
+        },
+        {
+          "field": "loan_tenure_months",
+          "from": 12,
+          "to": 24
+        }
+      ],
+      "installment": 5876,
+      "interest": 21014,
+      "months": 24,
+      "outcome": "approved"
+    },
+    {
+      "amount": 120000,
+      "changes": [
+        {
+          "field": "loan_amount",
+          "from": 300000,
+          "to": 120000
+        },
+        {
+          "field": "loan_tenure_months",
+          "from": 12,
+          "to": 36
+        }
+      ],
+      "installment": 4219,
+      "interest": 31878,
+      "months": 36,
+      "outcome": "approved"
+    }
+  ],
+  "saved_example": true
+}

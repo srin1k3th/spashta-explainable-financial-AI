@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Spashta | Loan decision review</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header><span class="brand">Spashta</span><button id="language" type="button" lang="ta">தமிழ்</button></header>
+    <nav class="model-nav" aria-label="Credit model">
+      <a id="synthetic-mode" href="/" data-copy="syntheticMode">Meena’s case</a>
+      <a id="lendingclub-mode" href="/?model=lendingclub" data-copy="bankMode">Simulated bank</a>
+    </nav>
+    <p class="eyebrow" data-copy="profile">Meena · Synthetic applicant</p>
+    <h1 data-copy="title">Loan decision review</h1>
+    <details class="evidence" id="synthetic-inputs">
+      <summary data-copy="try">Try different credit inputs</summary>
+      <form id="application">
+        <div class="inputs">
+          <label><span data-copy="credit">Credit score</span><input name="credit_score" type="number" min="300" max="900" value="645" required></label>
+          <label><span data-copy="income">Monthly income (₹)</span><input name="monthly_income" type="number" min="1000" max="10000000" value="42000" required></label>
+          <label><span data-copy="debt">Monthly debt payments (₹)</span><input name="monthly_debt" type="number" min="0" max="10000000" value="10000" required></label>
+          <label><span data-copy="loan">Requested loan (₹)</span><input name="loan_amount" type="number" min="1000" max="10000000" value="230000" required></label>
+          <label><span data-copy="tenure">Loan term (months)</span><input name="tenure_months" type="number" min="6" max="84" value="24" required></label>
+          <label><span data-copy="days">Days past due</span><input name="days_past_due" type="number" min="0" max="365" value="74" required></label>
+        </div>
+        <button id="assess" type="submit" data-copy="assess">Assess test application</button>
+        <button id="restore" type="button" data-copy="restore">Return to Meena’s case</button>
+      </form>
+    </details>
+    <p id="status" role="status"></p>
+    <section id="explanation" class="evidence" hidden aria-live="polite">
+      <h2 id="explanation-title"></h2>
+      <p id="summary"></p>
+      <div id="bank-comparison" class="bank-comparison" hidden>
+        <div class="comparison-case">
+          <h3 data-copy="originalCase">Original application</h3>
+          <span class="decision-badge badge-no" data-copy="bankNo">No</span>
+          <dl id="original-values"></dl>
+        </div>
+        <div class="comparison-case comparison-tested">
+          <h3 data-copy="testedCase">Bank-confirmed alternative</h3>
+          <span class="decision-badge badge-yes" data-copy="bankYes">Yes</span>
+          <dl id="tested-values"></dl>
+        </div>
+      </div>
+      <p id="principal-note" hidden data-copy="principalNote">Principal per month is the loan amount divided by the term. Actual payments include interest and any fees.</p>
+      <ul id="reasons"></ul>
+      <div class="finding-section" id="still-no-section" hidden>
+        <h3 data-copy="stillNo">Changes that still got No</h3>
+        <ul id="still-no"></ul>
+      </div>
+      <div id="plan-section" class="finding-section" hidden>
+        <h3 id="plan-heading">What to do next</h3>
+        <ol id="plan"></ol>
+        <button id="bank-apply" type="button" data-copy="applyTested" hidden>Try these inputs</button>
+      </div>
+      <p id="source"></p>
+    </section>
+    <details class="evidence" id="lendingclub-inputs" hidden>
+      <summary data-copy="lendingInputs">Edit bank application</summary>
+      <p data-copy="lendingNote">Send a test application to the separately running simulated bank. The bank responds with Yes or No.</p>
+      <form id="lendingclub-application">
+        <div class="inputs">
+          <label><span data-copy="fico">FICO score</span><input name="fico_score" type="number" min="660" max="850" value="662" required></label>
+          <label><span data-copy="annualUSD">Annual income (USD)</span><input name="annual_income_usd" type="number" min="10000" max="500000" value="30000" required></label>
+          <label><span data-copy="dti">Debt-to-income ratio (%)</span><input name="dti_percent" type="number" min="0" max="60" step="0.01" value="35" required></label>
+          <label><span data-copy="loanUSD">Requested loan (USD)</span><input name="loan_amount_usd" type="number" min="1000" max="40000" value="20000" required></label>
+          <label><span data-copy="tenure">Loan term (months)</span><select name="term_months"><option value="36">36</option><option value="60" selected>60</option></select></label>
+        </div>
+        <button id="lendingclub-assess" type="submit" data-copy="assess">Assess test application</button>
+        <button id="lendingclub-reset" type="button" data-copy="reset">Reset example</button>
+      </form>
+    </details>
+    <details id="bank-result" class="evidence" hidden aria-live="polite">
+      <summary data-copy="bankDetails">Test details</summary>
+      <p id="bank-answer"></p>
+      <p id="bank-surrogate"></p>
+      <p id="bank-agreement"></p>
+      <p id="bank-queries"></p>
+      <p id="bank-source"></p>
+    </details>
+    <details class="evidence" id="decision-json" hidden>
+      <summary data-copy="json">Decision JSON</summary>
+      <pre id="decision-json-body"></pre>
+    </details>
+    <section id="decision" hidden>
+      <div class="evidence">
+        <h2 data-copy="reason">Late payment on your credit report</h2>
+        <p id="evidence"></p>
+      </div>
+      <div class="evidence">
+        <h2 data-copy="correction">If the record is corrected</h2>
+        <p id="outcome"></p>
+      </div>
+      <button id="request" type="button" data-copy="request">Request a correction</button>
+      <p id="ticket" role="status"></p>
+    </section>
+    <section id="reviewer" hidden>
+      <h2 data-copy="reviewer">Reviewer</h2>
+      <button id="replay" type="button" data-copy="replay">Replay recorded decision</button>
+      <p id="replay-result" role="status"></p>
+      <dl id="details"></dl>
+    </section>
+  </main>
+</body>
+</html>

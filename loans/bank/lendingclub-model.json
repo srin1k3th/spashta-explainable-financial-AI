@@ -1,0 +1,94 @@
+{
+  "kind": "lendingclub_logistic_v1",
+  "source": "https://bigblue.depaul.edu/jlee141/econdata/LendingClub_LoanData/",
+  "inputs": [
+    "fico",
+    "log_annual_income",
+    "dti_percent",
+    "log_loan_amount",
+    "longer_term"
+  ],
+  "target": "Charged Off versus Fully Paid among resolved individual issued loans",
+  "sample_rows_by_year": {
+    "2014": 5934,
+    "2015": 10579,
+    "2016": 8999,
+    "2017": 3306
+  },
+  "source_sha256": {
+    "2014": "809aae9a3668f88adaf2eb9da81e0e36c75fc8fb02e873979474e3087d9260dc",
+    "2015": "ec743c0f6b29de0fdbac924132c3f563e9b5bf884492d76cc8c5f1975d8eff9e",
+    "2016": "8a63bf37c16c8623d12fd07cea43b9210b2959cf6f726d4bf560cbd1ed7f7ae2",
+    "2017": "52cdabfa3cf009b6875bf5e966c79d07dac54e3cfab491dbdc4ea2d3f1b06d63"
+  },
+  "training_rows": 25512,
+  "holdout_rows": 3306,
+  "holdout_year": 2017,
+  "cutoff_bps": 2500,
+  "center": [
+    692.6354264659768,
+    11.120209958418192,
+    18.664279162746944,
+    9.382822796035862,
+    0.23804484164314832
+  ],
+  "scale": [
+    29.37005838124892,
+    0.5273142303411348,
+    8.52276702708974,
+    0.6798533438105135,
+    0.4258867161702003
+  ],
+  "weights": [
+    -1.4179662310318017,
+    -0.333002596701534,
+    -0.22417031663113707,
+    0.14615571730056318,
+    0.16808620896377077,
+    0.39423031294954514
+  ],
+  "parity": [
+    {
+      "input": {
+        "fico_score": 662,
+        "annual_income_usd": 30000,
+        "dti_percent": 35,
+        "loan_amount_usd": 20000,
+        "term_months": 60
+      },
+      "basis_points": 5959
+    },
+    {
+      "input": {
+        "fico_score": 700,
+        "annual_income_usd": 58000,
+        "dti_percent": 18.25,
+        "loan_amount_usd": 15000,
+        "term_months": 36
+      },
+      "basis_points": 1670
+    },
+    {
+      "input": {
+        "fico_score": 820,
+        "annual_income_usd": 140000,
+        "dti_percent": 7.5,
+        "loan_amount_usd": 12000,
+        "term_months": 36
+      },
+      "basis_points": 271
+    }
+  ],
+  "held_out_metrics": {
+    "roc_auc": 0.662262,
+    "charge_off_rate": 0.22686,
+    "accuracy_at_cutoff": 0.711736,
+    "positive_recall_at_cutoff": 0.342667,
+    "confusion_at_cutoff": {
+      "true_positive": 257,
+      "false_positive": 460,
+      "true_negative": 2096,
+      "false_negative": 493
+    }
+  }
+}

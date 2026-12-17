@@ -30,7 +30,9 @@ def _strings(obj):
         yield obj
     elif isinstance(obj, dict):
         for k, v in obj.items():
-            yield from _strings(v)
+            # User-supplied record identifiers are data, not generated explanation text.
+            if k not in {"applicant_id", "tradeline_id"}:
+                yield from _strings(v)
     elif isinstance(obj, (list, tuple)):
         for v in obj:
             yield from _strings(v)

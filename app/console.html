@@ -1,0 +1,1116 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>Spashta · Loan test console</title>
+  <style>
+    :root {
+      font:
+        15px/1.5 system-ui,
+        sans-serif;
+      color: #1c2925;
+      background: #f6f8f6;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+    }
+    header {
+      background: #17352d;
+      color: white;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      padding: 14px 4vw;
+    }
+    header a {
+      color: #e4ece7;
+    }
+    header strong {
+      margin-right: auto;
+    }
+    main {
+      max-width: 1400px;
+      margin: 24px auto;
+      padding: 0 3vw;
+    }
+    h1 {
+      font-size: 28px;
+      letter-spacing: -1px;
+    }
+    h2 {
+      font-size: 18px;
+      margin: 0 0 12px;
+    }
+    section {
+      background: white;
+      border: 1px solid #cad5cf;
+      border-radius: 6px;
+      padding: 16px;
+      min-width: 0;
+    }
+    #layout {
+      display: grid;
+      grid-template-columns: minmax(300px, 0.82fr) minmax(360px, 1.18fr);
+      gap: 14px;
+      align-items: start;
+    }
+    label {
+      font-weight: 600;
+      display: block;
+      margin-bottom: 5px;
+    }
+    select,
+    button,
+    textarea {
+      font: inherit;
+    }
+    select,
+    button {
+      padding: 7px 10px;
+      border: 1px solid #acbcb3;
+      background: white;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    select {
+      max-width: 100%;
+    }
+    textarea,
+    pre,
+    code {
+      font:
+        13px/1.55 ui-monospace,
+        monospace;
+    }
+    textarea,
+    pre {
+      background: #f5f7f5;
+      color: #172d24;
+      border: 1px solid #d6e0db;
+      border-radius: 4px;
+      padding: 12px;
+      width: 100%;
+    }
+    textarea {
+      min-height: 220px;
+      resize: vertical;
+    }
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      max-height: 65vh;
+      overflow: auto;
+      margin: 8px 0;
+    }
+    #run {
+      background: #165744;
+      color: white;
+    }
+    button:disabled {
+      opacity: 0.55;
+    }
+    p {
+      margin: 8px 0;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 10px 0;
+    }
+    #endpoint,
+    #status,
+    #hint {
+      color: #41594e;
+    }
+    .history {
+      margin-top: 14px;
+    }
+    ol {
+      padding-left: 23px;
+    }
+    li {
+      padding: 2px;
+    }
+    li button {
+      border: 0;
+      text-align: left;
+      text-decoration: underline;
+    }
+    a {
+      color: #175c46;
+    }
+    @media (max-width: 780px) {
+      #layout {
+        grid-template-columns: 1fr;
+      }
+      header {
+        gap: 12px;
+      }
+    }
+    #editor details {
+      margin: 8px 0;
+      padding: 7px 10px;
+      border: 1px solid #d5dfd8;
+      border-radius: 4px;
+    }
+    #editor summary {
+      cursor: pointer;
+      font-weight: 650;
+    }
+    #editor label {
+      display: grid;
+      grid-template-columns: minmax(105px, 1fr) minmax(90px, 1fr);
+      gap: 8px;
+      align-items: center;
+      margin: 7px 0;
+      font-weight: 450;
+    }
+    #editor input,
+    #editor select {
+      width: 100%;
+      min-width: 0;
+      font: inherit;
+      padding: 5px;
+      border: 1px solid #abbcaf;
+      border-radius: 4px;
+    }
+    #editor button {
+      font-size: 12px;
+      margin: 3px;
+    }
+    #training {
+      margin-bottom: 16px;
+    }
+    #terminal {
+      background: #10261e;
+      color: #dcefe4;
+      min-height: 5em;
+      max-height: 19em;
+    }
+    #trainStatus {
+      font:
+        13px ui-monospace,
+        monospace;
+    }
+    #flowInputs,
+    #flowOutputs,
+    .answers {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 14px;
+    }
+    #flowInputs {
+      align-items: stretch;
+      margin-bottom: 14px;
+    }
+    #training {
+      margin: 0;
+    }
+    #flowForm {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px 12px;
+    }
+    #flowForm label {
+      font-size: 14px;
+    }
+    #flowForm input,
+    #flowForm select {
+      display: block;
+      width: 100%;
+      font: inherit;
+      margin-top: 4px;
+      padding: 7px;
+      border: 1px solid #acbcb3;
+      border-radius: 4px;
+    }
+    #flowForm button {
+      align-self: end;
+      background: #165744;
+      color: white;
+    }
+    #flowResult {
+      margin-bottom: 16px;
+    }
+    .answers {
+      margin: 12px 0;
+    }
+    .answers div {
+      padding: 10px 14px;
+      background: #eef4f0;
+    }
+    .answers strong {
+      display: block;
+      font-size: 23px;
+    }
+    #decisionJson {
+      max-height: 310px;
+    }
+    #training pre {
+      max-height: 145px;
+    }
+    #extraTools > summary {
+      cursor: pointer;
+      font-weight: 600;
+      margin: 18px 0;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 780px) {
+      #flowInputs,
+      #flowOutputs {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+  <header>
+    <strong>Spashta</strong><a href="/applicant">Applicant preview</a
+    ><a href="/docs">API docs</a>
+  </header>
+  <main>
+    <h1>Loan test console</h1>
+    <div id="flowInputs">
+      <section id="training">
+        <h2>Train Spashta on a simulated bank</h2>
+        <p>
+          Choose a black box. Spashta sends it test applications, learns from
+          its yes/no replies, then checks its predictions on unseen
+          applications. Restarting the Go API restores the bundled model.
+        </p>
+        <div class="row">
+          <label for="bankProfile">Simulated bank</label
+          ><select id="bankProfile" disabled>
+            <option value="standard">Standard LendingClub policy</option>
+            <option value="conservative">Stricter LendingClub policy</option>
+            <option value="scorecard">Rule-based credit scorecard</option>
+          </select>
+          <button id="retrain" disabled>Retrain selected model</button>
+        </div>
+        <p id="trainStatus" role="status">Connecting to training service…</p>
+        <pre id="terminal" aria-label="Live model training log">
+Waiting for training status…</pre
+        >
+      </section>
+      <section>
+        <h2>Loan application</h2>
+        <form id="flowForm">
+          <label
+            >FICO score<input
+              required
+              type="number"
+              name="fico_score"
+              min="660"
+              max="850"
+              value="700"
+          /></label>
+          <label
+            >Annual income (USD)<input
+              required
+              type="number"
+              name="annual_income_usd"
+              min="10000"
+              max="500000"
+              value="58000"
+          /></label>
+          <label
+            >Debt-to-income (%)<input
+              required
+              type="number"
+              name="dti_percent"
+              min="0"
+              max="60"
+              step="any"
+              value="18.25"
+          /></label>
+          <label
+            >Loan amount (USD)<input
+              required
+              type="number"
+              name="loan_amount_usd"
+              min="1000"
+              max="40000"
+              value="15000"
+          /></label>
+          <label
+            >Term (months)<select name="term_months">
+              <option>36</option>
+              <option selected>60</option>
+            </select></label
+          >
+          <button id="scoreFlow" disabled>Score and explain</button>
+        </form>
+        <p id="flowStatus" role="status">
+          Choose a bank or score with the active model.
+        </p>
+      </section>
+    </div>
+    <section id="flowResult" hidden>
+      <h2>Application result</h2>
+      <small id="flowVersion"></small>
+      <div class="answers">
+        <div>Bank reply<strong id="actual"></strong></div>
+        <div>Spashta prediction<strong id="predicted"></strong></div>
+      </div>
+      <div id="flowOutputs">
+        <div>
+          <h3>Explanation and next steps</h3>
+          <p id="flowSource"></p>
+          <div id="flowNarrative"></div>
+        </div>
+        <div>
+          <h3>Decision JSON</h3>
+          <pre id="decisionJson"></pre>
+        </div>
+      </div>
+    </section>
+    <details id="extraTools">
+      <summary>Additional backend tests and request history</summary>
+      <div id="layout">
+        <section>
+          <h2>Request</h2>
+          <label for="area">Test area</label
+          ><select id="area"></select>
+          <label for="op">Action</label
+          ><select id="op"></select>
+          <p id="hint"></p>
+          <div class="row" id="presets">
+            <label for="preset">Test case</label
+            ><select id="preset"></select>
+          </div>
+          <p><code id="endpoint"></code></p>
+          <div id="editor"></div>
+          <details id="raw">
+            <summary>Request JSON</summary>
+            <label for="body" hidden>Request JSON</label
+            ><textarea id="body" spellcheck="false"></textarea>
+          </details>
+          <div class="row">
+            <button id="run">Run request</button
+            ><button id="reset">Reset input</button
+            ><button id="suite">Run loan checks</button>
+          </div>
+        </section>
+        <section>
+          <h2>Response</h2>
+          <p id="status" role="status">
+            Edit the application and run it to see the result.
+          </p>
+          <div class="row" id="views" hidden>
+            <label for="view">Inspect</label
+            ><select id="view"></select
+            ><button id="save">Download JSON</button>
+          </div>
+          <pre id="output">—</pre>
+        </section>
+      </div>
+      <section class="history">
+        <h2>Run history</h2>
+        <ol id="history"></ol>
+      </section>
+    </details>
+  </main>
+  <script src="/console/editor.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      pretty = (x) => (typeof x === "string" ? x : JSON.stringify(x, null, 2));
+    const bank = {
+      fico_score: 700,
+      annual_income_usd: 58000,
+      dti_percent: 18.25,
+      loan_amount_usd: 15000,
+      term_months: 60,
+    };
+    const credit = {
+      credit_score: 680,
+      monthly_income: 28000,
+      monthly_debt: 3000,
+      loan_amount: 150000,
+      tenure_months: 24,
+      days_past_due: 75,
+    };
+    const cases = {
+      "Meena · disputed payment": {
+        persona: "meena",
+        evidence: "original",
+        application: {
+          loan_amount: 150000,
+          loan_tenure_months: 24,
+          monthly_income: 28000,
+        },
+        statement: {},
+      },
+      "Meena · missing payment evidence": {
+        persona: "meena",
+        evidence: "missing_payment",
+      },
+      "Meena · conflicting evidence": {
+        persona: "meena",
+        evidence: "late_payment",
+      },
+      "Farida · original decline": { persona: "farida" },
+      "Farida · approved alternative": {
+        persona: "farida",
+        application: { loan_tenure_months: 24 },
+      },
+      "Farida · loan reported open": {
+        persona: "farida",
+        evidence: "closed_loan",
+      },
+      "Farida · wrong card balance": {
+        persona: "farida",
+        evidence: "card_balance",
+      },
+    };
+    const actions = [],
+      service = (id, label, desc, body) =>
+        add(id, label, "POST", "/api/console/service/" + id, desc, body);
+    function add(id, label, method, path, hint, body) {
+      actions.push({ id, label, method, path, hint, body });
+    }
+    let token = "",
+      ticket = "",
+      hash = "",
+      busy = false,
+      active,
+      shown;
+    add(
+      "application",
+      "Score a loan application",
+      "POST",
+      "/api/console/application",
+      "Edit the application, credit report and statement below. The model recalculates repayment burden, utilisation and other derived inputs when you score it.",
+      () => ({}),
+    );
+    add(
+      "review",
+      "Bank X · live review",
+      "POST",
+      "/api/console/review",
+      "Edit application and statement fields, then inspect model inputs, attribution, evidence, correction and recourse.",
+      () => cases[$("preset").value],
+    );
+    add(
+      "schema",
+      "Bank X · input schema",
+      "GET",
+      "/api/console/schema",
+      "Inspect the accepted fields, ranges, categories and derived inputs.",
+    );
+    for (const who of ["meena", "farida"]) {
+      add(
+        "fixture-" + who,
+        "Source records · " + who,
+        "GET",
+        "/api/console/fixture/" + who,
+        "Inspect the synthetic application, bureau report and bank statement.",
+      );
+      add(
+        "saved-" + who,
+        "Saved response · " + who,
+        "GET",
+        "/api/examples/" + who,
+        "Inspect the recorded example without scoring a new decision.",
+      );
+    }
+    add(
+      "replay",
+      "Bank X · replay decision",
+      "GET",
+      "/api/replay/",
+      "Replay a live decision by its record hash.",
+      () => ({ digest: hash }),
+    );
+    add(
+      "eval",
+      "Evaluation · error detector",
+      "GET",
+      "/api/console/evaluate",
+      "Run the detector on the held-out synthetic split. Compare true positives, false positives and misses for each rule.",
+    );
+    service(
+      "bank",
+      "Simulated bank · yes/no",
+      "Query the binary bank directly with the five LendingClub inputs.",
+      () => bank,
+    );
+    service(
+      "surrogate",
+      "LendingClub · surrogate and bank probes",
+      "Compare the surrogate prediction with the bank reply and each tested alternative.",
+      () => bank,
+    );
+    service(
+      "bank-demo",
+      "LendingClub · demo assessment",
+      "Run the standard LendingClub application.",
+      () => ({}),
+    );
+    service(
+      "credit",
+      "Go · credit assessment",
+      "Score a custom application with the Go credit model.",
+      () => credit,
+    );
+    service(
+      "credit-demo",
+      "Go · credit demo",
+      "Score the standard credit-correction case.",
+      () => ({}),
+    );
+    service(
+      "explain",
+      "Go · explanation and plan",
+      "Run a Go assessment first. Its signed token is filled in here. Change language to en or ta. Inspect source for LLM or template output.",
+      () => ({ token, language: "en" }),
+    );
+    service(
+      "ticket",
+      "Go · create grievance",
+      "Create or retrieve the demo correction ticket.",
+      () => ({}),
+    );
+    service(
+      "ticket-replay",
+      "Go · replay ticket",
+      "Replay the ticket returned by the grievance operation.",
+      () => ({ ticket }),
+    );
+    function option(select, value, text) {
+      select.add(new Option(text, value));
+    }
+    const areas = {
+      "Loan application": ["application", "review"],
+      "Simulated bank and explanation": [
+        "surrogate",
+        "bank",
+        "bank-demo",
+        "explain",
+      ],
+      "Reference data and model checks": [
+        "schema",
+        "fixture-meena",
+        "fixture-farida",
+        "saved-meena",
+        "saved-farida",
+        "eval",
+        "replay",
+      ],
+      "Credit and correction tickets": [
+        "credit",
+        "credit-demo",
+        "ticket",
+        "ticket-replay",
+        "explain",
+      ],
+    };
+    for (const name of Object.keys(areas)) option($("area"), name, name);
+    function fillActions() {
+      $("op").replaceChildren();
+      for (const id of areas[$("area").value]) {
+        const a = actions.find((x) => x.id === id);
+        option($("op"), a.id, a.label);
+      }
+    }
+    fillActions();
+    $("area").onchange = () => {
+      fillActions();
+      reset();
+    };
+    Object.keys(cases).forEach((k) => option($("preset"), k, k));
+    let version = 0;
+    async function reset() {
+      const generation = ++version;
+      active = actions.find((a) => a.id === $("op").value);
+      $("hint").textContent = active.hint;
+      $("endpoint").textContent =
+        active.method +
+        " " +
+        active.path +
+        (active.id === "replay" ? "{digest}" : "");
+      $("presets").style.display = ["review", "application"].includes(active.id)
+        ? "flex"
+        : "none";
+      $("body").disabled = !active.body;
+      $("body").value = active.body ? pretty(active.body()) : "";
+      const form = ["application", "credit", "bank", "surrogate"].includes(
+        active.id,
+      );
+      $("editor").replaceChildren();
+      $("raw").open = !form;
+      $("body").readOnly = form;
+      $("run").textContent =
+        active.id === "application" ? "Score application" : "Run request";
+      $("run").disabled = false;
+      $("suite").disabled = false;
+      if (!form) return;
+      let data, schema;
+      if (active.id === "application") {
+        $("suite").disabled = $("run").disabled = true;
+        $("body").value = "";
+        $("editor").textContent = "Loading application…";
+        try {
+          const res = await fetch("/api/console/editor-template", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: pretty(cases[$("preset").value]),
+          });
+          if (!res.ok) throw Error("Unable to load application");
+          const template = await res.json();
+          if (generation !== version) return;
+          data = template.record;
+          schema = template.schema;
+        } catch (e) {
+          if (generation === version) {
+            $("editor").textContent = e.message;
+            $("suite").disabled = false;
+          }
+          return;
+        }
+      } else {
+        data = structuredClone(active.body());
+        schema = {
+          properties: Object.fromEntries(
+            Object.keys(data).map((k) => [
+              k,
+              { type: k === "dti_percent" ? "number" : "integer" },
+            ]),
+          ),
+        };
+      }
+      const sync = () => {
+        $("body").value = pretty(data);
+      };
+      recordEditor($("editor"), schema, data, sync);
+      sync();
+      $("suite").disabled = $("run").disabled = false;
+    }
+    $("op").onchange = $("preset").onchange = $("reset").onclick = reset;
+    function state(on) {
+      busy = on;
+      for (const k of ["run", "suite", "area", "op", "reset", "preset"])
+        $(k).disabled = on;
+      updateScoreButton();
+    }
+    async function request(a, body) {
+      let path = a.path;
+      if (a.id === "replay") {
+        if (!body.digest)
+          throw Error(
+            "Run a live Bank X review first or enter its record hash.",
+          );
+        path += encodeURIComponent(body.digest);
+      }
+      const start = performance.now(),
+        res = await fetch(path, {
+          method: a.method,
+          headers:
+            a.method === "POST" ? { "Content-Type": "application/json" } : {},
+          body: a.method === "POST" ? JSON.stringify(body) : undefined,
+        });
+      const raw = await res.text();
+      let data;
+      try {
+        data = JSON.parse(raw);
+      } catch {
+        data = raw;
+      }
+      return {
+        label: a.label,
+        path,
+        method: a.method,
+        body,
+        status: res.status,
+        ms: Math.round(performance.now() - start),
+        data,
+      };
+    }
+    const runs = [];
+    function record(r) {
+      runs.unshift(r);
+      if (runs.length > 30) runs.pop();
+      $("history").replaceChildren(
+        ...runs.map((x) => {
+          const li = document.createElement("li"),
+            b = document.createElement("button");
+          b.textContent = x.label + " · " + x.status + " · " + x.ms + " ms";
+          b.onclick = () => display(x);
+          li.append(b);
+          return li;
+        }),
+      );
+      display(r);
+    }
+    function display(r) {
+      shown = r;
+      const d = r.data?.decision,
+        a = r.data?.assessment;
+      const sections = {
+        "Full response": r.data,
+        "Submitted request": { method: r.method, path: r.path, body: r.body },
+      };
+      if (d && typeof d === "object")
+        Object.assign(sections, {
+          "Outcome and threshold": {
+            outcome: d.outcome,
+            score_logodds: d.score_logodds,
+            threshold_logodds: d.threshold_logodds,
+            model: d.model,
+          },
+          "Model inputs": r.data.model_inputs ?? d.officer?.feature_values,
+          "Tested reasons": d.reasons,
+          "Source groups": d.group_values,
+          "Evidence and re-score": d.error_suspects,
+          "Dispute draft": d.correction_packet,
+          "Improvement plan": d.fix,
+          "Tested alternatives": r.data.scenarios,
+          "Sensitive factor review": d.sensitive_routed,
+          "Reference and tests": {
+            reference: d.reference,
+            sufficiency: d.sufficiency,
+            flags: d.flags,
+            officer: d.officer,
+          },
+          "Audit record": { digest: d.record_hash, rows: d.rows_by_step },
+          "Source records": r.data.source_records,
+        });
+      if (a)
+        Object.assign(sections, {
+          "Assessment JSON": a,
+          "Bank probes": a.bank?.probes,
+          "Bank findings": a.bank?.findings,
+          "Tested reasons": a.tested_reasons,
+          "Improvement options": a.tested_improvement_options,
+        });
+      $("views").hidden = false;
+      $("view").replaceChildren();
+      for (const [key, value] of Object.entries(sections))
+        if (value !== undefined) option($("view"), key, key);
+      $("view").value =
+        d && typeof d === "object" ? "Outcome and threshold" : "Full response";
+      $("view").onchange = () => {
+        $("output").textContent = pretty(sections[$("view").value]);
+      };
+      $("view").onchange();
+      $("status").textContent =
+        r.label + " · " + r.status + " · " + r.ms + " ms";
+    }
+    $("save").onclick = () => {
+      if (!shown) return;
+      const a = document.createElement("a"),
+        url = URL.createObjectURL(
+          new Blob([JSON.stringify(shown.data, null, 2)], {
+            type: "application/json",
+          }),
+        );
+      a.href = url;
+      a.download = "loan-test-response.json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    $("run").onclick = async () => {
+      state(true);
+      $("status").textContent = "Running " + active.label + "…";
+      try {
+        const body = active.body ? JSON.parse($("body").value) : undefined;
+        const r = await request(active, body);
+        if (r.status === 200) {
+          if (r.data?.explanation_token) token = r.data.explanation_token;
+          if (r.data?.ticket) ticket = r.data.ticket;
+          if (r.data?.decision?.record_hash) hash = r.data.decision.record_hash;
+        }
+        record(r);
+      } catch (e) {
+        $("status").textContent = e.message;
+        $("output").textContent = "—";
+        $("views").hidden = true;
+      } finally {
+        state(false);
+      }
+    };
+    $("suite").onclick = async () => {
+      state(true);
+      const checks = [],
+        start = performance.now();
+      for (const [name, body] of Object.entries(cases)) {
+        const begin = performance.now();
+        $("status").textContent = "Checking " + name + "…";
+        try {
+          const r = await request(
+              actions.find((a) => a.id === "review"),
+              body,
+            ),
+            d = r.data.decision;
+          record(r);
+          if (r.status !== 200) {
+            checks.push({
+              name,
+              pass: false,
+              http_status: r.status,
+              error: r.data,
+              ms: r.ms,
+            });
+            continue;
+          }
+          const expectedOutcome =
+            body.evidence === "closed_loan" || body.evidence === "card_balance"
+              ? null
+              : body.persona === "farida" &&
+                  body.application?.loan_tenure_months === 24
+                ? "approved"
+                : "denied";
+          const expected =
+            {
+              missing_payment: [],
+              late_payment: [],
+              closed_loan: ["loan_closed"],
+              card_balance: ["card_balance"],
+              original: ["late_payment"],
+            }[body.evidence] ?? [];
+          const observed = d.error_suspects.map((s) => s.rule_id);
+          const pass =
+            expected.length === observed.length &&
+            expected.every((k) => observed.includes(k)) &&
+            (!expectedOutcome || d.outcome === expectedOutcome) &&
+            (body.evidence === "original"
+              ? d.error_suspects[0]?.redecision?.outcome === "approved"
+              : true);
+          checks.push({
+            name,
+            pass,
+            outcome: d.outcome,
+            expected_outcome: expectedOutcome,
+            expected_rules: expected,
+            observed_rules: observed,
+            ms: r.ms,
+          });
+          hash = d.record_hash;
+        } catch (e) {
+          checks.push({
+            name,
+            pass: false,
+            error: e.message,
+            ms: Math.round(performance.now() - begin),
+          });
+        }
+      }
+      record({
+        label: "Loan checks",
+        path: "/api/console/review",
+        method: "POST",
+        body: cases,
+        status:
+          checks.filter((c) => c.pass).length + "/" + checks.length + " passed",
+        ms: Math.round(performance.now() - start),
+        data: checks,
+      });
+      state(false);
+    };
+    let activeVersion = "",
+      flowSequence = 0,
+      scoring = false;
+    function updateScoreButton() {
+      $("scoreFlow").disabled = !trainingReady || scoring;
+    }
+    function clearFlow(message) {
+      flowSequence++;
+      scoring = false;
+      $("flowResult").hidden = true;
+      $("flowStatus").textContent = message;
+      updateScoreButton();
+    }
+    function renderNarrative(n) {
+      $("flowNarrative").replaceChildren();
+      $("flowSource").textContent =
+        n.source === "llm"
+          ? "Local LLM · wording selected from tested results"
+          : "Template · wording based on tested results";
+      const summary = document.createElement("p");
+      summary.textContent = n.summary;
+      $("flowNarrative").append(summary);
+      for (const [title, lines] of [
+        ["Evidence", n.reasons],
+        ["Improvement plan", n.improvement_plan],
+        ["Changes that still returned No", n.still_no],
+      ]) {
+        if (!lines?.length) continue;
+        const h = document.createElement("strong"),
+          list = document.createElement("ul");
+        h.textContent = title;
+        for (const line of lines) {
+          const li = document.createElement("li");
+          li.textContent = line;
+          list.append(li);
+        }
+        $("flowNarrative").append(h, list);
+      }
+    }
+    $("flowForm").oninput = () =>
+      clearFlow(
+        "Inputs changed. Score the application to see the updated result.",
+      );
+    $("flowForm").onsubmit = async (event) => {
+      event.preventDefault();
+      if (!trainingReady || scoring) return;
+      const sequence = ++flowSequence,
+        version = activeVersion;
+      const input = Object.fromEntries(
+        [...new FormData(event.currentTarget)].map(([k, v]) => [k, Number(v)]),
+      );
+      scoring = true;
+      updateScoreButton();
+      $("flowResult").hidden = true;
+      $("flowStatus").textContent =
+        "Querying the bank and comparing the trained model…";
+      let scored = false;
+      try {
+        const response = await trainingRequest("surrogate", input);
+        if (sequence !== flowSequence) return;
+        const assessment = response.assessment,
+          trace = assessment.bank;
+        if (trace.surrogate_version !== version)
+          throw Error(
+            "The active model changed. Score again using the new model.",
+          );
+        $("flowVersion").textContent =
+          "Simulated bank · " +
+          trace.bank_profile +
+          " · Model " +
+          trace.surrogate_version;
+        $("actual").textContent = trace.bank_reply.toUpperCase();
+        $("predicted").textContent = trace.surrogate_prediction.toUpperCase();
+        $("decisionJson").textContent = pretty({
+          application: response.lendingclub_inputs,
+          assessment,
+        });
+        $("flowNarrative").replaceChildren();
+        $("flowSource").textContent = "Requesting the explanation…";
+        $("flowResult").hidden = false;
+        scored = true;
+        $("flowStatus").textContent =
+          "Decision received. Preparing the explanation…";
+        const narrative = await trainingRequest("explain", {
+          token: response.explanation_token,
+          language: "en",
+        });
+        if (sequence !== flowSequence) return;
+        renderNarrative(narrative);
+        $("flowStatus").textContent = "Assessment complete.";
+      } catch (err) {
+        if (sequence !== flowSequence) return;
+        if (scored)
+          $("flowSource").textContent =
+            "Explanation unavailable. The bank reply and decision JSON are shown.";
+        $("flowStatus").textContent = err.message;
+      } finally {
+        if (sequence === flowSequence) {
+          scoring = false;
+          updateScoreButton();
+        }
+      }
+    };
+    let trainingReady = false,
+      trainTimer,
+      trainingGeneration = 0;
+    async function trainingRequest(endpoint, payload = {}) {
+      const res = await fetch("/api/console/service/" + endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const message = await res.text();
+        throw Error("HTTP " + res.status + " · " + message);
+      }
+      return res.json();
+    }
+    function showTraining(info) {
+      const running = info.state === "training";
+      $("bankProfile").value = running ? info.target : info.active;
+      $("bankProfile").disabled = running;
+      $("retrain").disabled = running;
+      if (
+        (activeVersion && activeVersion !== info.version) ||
+        (running && trainingReady)
+      )
+        clearFlow(
+          "The bank model changed. Score the application when training is complete.",
+        );
+      if (
+        !running &&
+        (!trainingReady || activeVersion !== info.version) &&
+        $("flowResult").hidden
+      ) {
+        $("flowStatus").textContent =
+          info.state === "failed"
+            ? "Training failed. You can score with the last active model."
+            : "Model ready. Edit the loan application and select Score and explain.";
+      }
+      activeVersion = info.version;
+      trainingReady = !running;
+      updateScoreButton();
+      $("trainStatus").textContent =
+        (running
+          ? "Training " + info.target
+          : info.state === "failed"
+            ? "Training failed"
+            : "Ready") +
+        " · Active model " +
+        info.version;
+      const lines = info.lines.join("\n");
+      if ($("terminal").textContent !== lines) {
+        $("terminal").textContent = lines;
+        $("terminal").scrollTop = $("terminal").scrollHeight;
+      }
+    }
+    async function refreshTraining(generation) {
+      try {
+        const info = await trainingRequest("training-status");
+        if (generation !== trainingGeneration) return;
+        showTraining(info);
+        trainTimer = setTimeout(
+          () => refreshTraining(generation),
+          info.state === "training" ? 100 : 3000,
+        );
+      } catch (err) {
+        if (generation !== trainingGeneration) return;
+        $("trainStatus").textContent =
+          "Training service unavailable. Start the Go API and simulated bank.";
+        $("terminal").textContent = err.message;
+        trainingReady = false;
+        updateScoreButton();
+        $("bankProfile").disabled = $("retrain").disabled = true;
+        trainTimer = setTimeout(() => refreshTraining(generation), 3000);
+      }
+    }
+    async function startTraining() {
+      clearTimeout(trainTimer);
+      const generation = ++trainingGeneration;
+      const profile = $("bankProfile").value;
+      clearFlow(
+        "Training the selected bank model. Your application inputs are preserved.",
+      );
+      trainingReady = false;
+      updateScoreButton();
+      $("bankProfile").disabled = $("retrain").disabled = true;
+      try {
+        const info = await trainingRequest("train", { profile });
+        showTraining(info);
+        token = "";
+      } catch (err) {
+        $("trainStatus").textContent = "Could not start training";
+        $("terminal").textContent = err.message;
+      }
+      trainTimer = setTimeout(() => refreshTraining(generation), 100);
+    }
+    $("bankProfile").onchange = $("retrain").onclick = startTraining;
+    refreshTraining(trainingGeneration);
+    reset();
+  </script>
+</html>

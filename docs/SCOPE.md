@@ -1,162 +1,149 @@
-# Scope v6.2: one engine, four financial decisions
+# Final build (17 Dec 2026)
 
-Overrides `BLUEPRINT.md` (v6.1) §6 (scope) and §7.2 (hour plan). Every method, number and red line in v6.1 still stands. Research behind this file: `docs/research/XAI for recommendations and fraud.md`.
+This **replaces SCOPE v6.2**. Three flows: **Loans** (the hero), **Recommendations**, **Fraud**. Each flow has its own engine, method and folder. They share only the app shell, the EN/TA copy system and the record. Languages: **English and Tamil only**. Credit-limit cuts and Hindi are cut.
 
-## 1. Targets
+Research behind it: `docs/research/notes-final-build/` and `docs/research/XAI for recommendations and fraud.md`. How to talk to the Temenos judge: `docs/Spashta-Temenos-context.pdf` (Part A). Check every cited figure against its primary source before it goes on a slide.
 
-| Order | Domain | The user's question | Deadline |
-|---|---|---|---|
-| D1 | **Credit decision** (loan approve or deny) | "Why was I denied?" | **Green and cached by H10** |
-| D2 | **Product recommendation** (which loan or card is offered) | "Why was I offered A and not B?" | **Green and cached by H10** |
-| D3 | **Fraud detection** (UPI or card payment blocked) | "Why was my payment blocked?" | H11–H16 |
-| D4 | **Risk assessment** (existing customer flagged at-risk; credit line cut) | "Why was my limit cut?" | H13–H17 |
+## 1. The product in one line
 
-**Cut order if late:** D4, then D3. D1 and D2 are never cut. Blind test: credit only, as in v6.1.
+**Spashta answers the three questions Indian customers get no real answer to: "Why was I denied?", "Why was I offered this and not that?", "Why was my payment blocked?". Each answer is tested, says what to do next, and is in the customer's language.**
 
-**The pitch line:** *"Spashta doesn't know what a loan is. It reads a schema. Same engine, same tests: a denial, an offer, a blocked payment, a limit cut."*
+Pitch order: Loans first, at about 60% of demo time; then Recommendations and Fraud, at about 20% each.
 
-## 2. The contract is general from H0 (lane A)
+## 2. Flow 1: Loans (hero). "A wrong entry caused this denial"
 
-`schema.json` declares:
-- `domain` and `decision_type`: `binary` (deny or block or flag above a threshold), or `ranking` (a per-product score; the top product is offered);
-- `outcome_labels` (EN/TA);
-- `better_outcome`: how to build the contrastive reference;
-- `actionable` fields with grid levels (may be empty, as in fraud);
-- `sensitive`, `protected` and `model_input` flags;
-- `derived` formulas;
-- `contest_route` (bureau correction, lender grievance, bank fraud desk);
-- `templates` file.
+**Why it's the hero:**
+- CIBIL logged about 22.9 lakh complaints in FY25, about 17.1 lakh of them traced to lenders' data.
+- The RBI circular of Oct 2023 sets ₹100/day compensation after 30 days.
+- Nobody links a specific report error to a specific denial by re-scoring the lender's model.
 
-**No engine module names a domain field.** P20 reviews check this.
+**Engine:** the v6.1 methods.
+- Group Shapley over 5 data-source groups, against approved applicants near the cut-off.
+- Confirmed-driver deletion test with a bootstrap interval and the τ threshold.
+- Error re-scoring.
 
-**Explanation target, per decision type:**
-- **Binary:** the denial log-odds; reference = cases just on the good side of the threshold (v6.1 §4.2).
-- **Ranking:** the score **difference** s(A) − s(B) in log-odds, where A is the offered product and B the one the user asks about (default: the next-ranked). Reference = applicants just across the swap boundary, i.e. for whom B narrowly outranked A. Group Shapley and Owen values are computed on this difference, exactly as for credit. (We explain the pairwise gap, not the whole list. NDCG-style ranking SHAP, e.g. RankSHAP, ICLR 2025, answers a different question; say why if asked.)
+**MUST:**
+1. **Synthetic data.** Application, bureau record and bank-statement summary. Planted bureau errors: a stale late payment, a loan closed but reported open, a wrong outstanding amount. Each is contradicted by the bank statement, with labels kept separately.
+2. **Models.** M1, "Bank X", a black box. M4, C's secret blind model.
+3. **Reasons.** Up to 3, with influence share rounded to 10%. Each is a Confirmed driver or greyed. Badge copy: "the model used this; it does not mean the data is correct".
+4. **Error detector.** Cross-check bureau against statement, re-score with the plausible corrected value (FOIR re-derived), and rank by "matters". Result: "Would be approved if this entry is corrected."
+5. **Correction packet.** A pre-filled dispute draft: the entry, the evidence, the effect of fixing it, the route (lender, then bureau), and the RBI clock (21 + 9 days; verify). Shown as a draft. Never submitted to a real bureau.
+6. **One tested fix.** At most 2 actionable fields; "valid for this model version only".
+7. **Numbers.** Error-detection precision and recall on planted errors; confirmed-driver pass rate; latency; blind test on M4, **with misses shown**.
 
-## 3. D2: product recommendation (H3–H10)
+**SHOULD:**
+- The proxy test on M3 (a screen, never proof).
+- Owen values for the top 2 groups.
+- Farida, the honest "no error found" case.
 
-**What it is:** a marketplace screen that shows all products the applicant matches, each with APR, tenor, EMI and charges, ranked by a **disclosed** metric. The Digital Lending Directions 2025 require multi-lender apps to show all matching offers and rank them only by a pre-disclosed metric: a binding rule, cited with its date.
+**Persona:** Meena (synthetic applicant).
 
-**Data and models (B1):** the same synthetic applicants, plus product terms:
-- 4 products: gold loan, personal loan, MSME (Mudra-type) loan, credit card. Each has an APR band and hard eligibility rules (for example, MSME needs an enterprise; a card needs income above X).
-- **R1:** a per-product score (one LightGBM, or one model per product) trained on a synthetic "accepted and repaid" label.
-- **R3 (planted steering):** R1 + 0.9 to the gold-loan score (the higher APR) if home-based. This is the designed-for steering case.
+## 3. Flow 2: Recommendations. "Why this offer and not that one?"
 
-**"Why not B?" has three layers** (show them in this order):
-1. **Ineligible:** a hard rule failed. Show the rule; no attribution.
-2. **Unsuitable:** a profile rule ("not suitable for: …"). Show the rule.
-3. **Ranked lower:** the s(A) − s(B) gap, with tested reasons (attribution, then the gate). Same badge: "Confirmed driver: tested, this drove the ranking."
+**Why:** the Digital Lending Directions 2025 (binding) require multi-lender apps to show all matching offers, ranked by a **pre-disclosed metric**. That gives us a checkable standard: is the ranking really what was disclosed?
 
-**Fixes:** "You'd be offered B if…": the bounded grid, re-scored through the model, with at most 2 actionable fields, jitter-tested. Plus "Apply for B anyway", which records the request and routes it to the lender.
+**Engine (its own; simpler and transparent):**
+1. **Eligibility.** Hard rules per product (gold loan, personal loan, Mudra-type MSME loan, credit card). Ineligible → show the failed rule.
+2. **Suitability.** Profile rules ("not suitable for: …") → show the rule.
+3. **Disclosed ranking.** Rank eligible offers by the disclosed metric (default: **total cost of credit** over the requested tenor, from APR, fees and tenor). The explanation of "why A above B" is arithmetic the customer can check: "B costs ₹X more over 24 months."
+4. **Steering check.** The platform's *actual* ranker (fixture R3: a scorer that quietly adds +0.9 to the higher-APR gold loan for home-based applicants) is compared against the disclosed ranking.
+   - **Flag** when the shown order departs from the disclosed metric, with the cost to the customer: "The offer shown first costs ₹Y more than the cheapest you qualify for."
+   - **Flip test:** change only occupation type, re-rank, and report whether the top offer changes.
+5. **Customer actions:** "Show me the cheapest offer I qualify for", and "Apply for B anyway".
 
-**Steering test (lane A, reusing the proxy test):**
-- (a) Flip the occupation to the other-leaning neighbour value. Flag if the top offer changes to a product with a **lower APR** and the gap moved by at least 0.3.
-- (b) Cohort view for auditors: the median APR of the top offer by gender, among applicants with matched eligibility.
+**MUST:** items 1–4 for the 4 products, plus one flip test.
 
-There is precedent: mortgage steering settlements (Countrywide 2011, $335M; Wells Fargo 2012). Neither involved an algorithmic recommender; say so.
+**SHOULD:** a cohort view for auditors (median APR of the top offer by gender, among applicants with matched eligibility).
 
-**Story (persona: Selvi Arumugam, a home-based baker; see `docs/PERSONAS-FEATURES.md`):**
-- R3 ranks a **gold loan** at a higher APR first, and the MSME loan she asked about third.
-- "Why not the business loan?" → eligible; ranked lower because of the Confirmed drivers; steering flag ("changing only your occupation type changes the offer…").
-- She taps "Apply for the business loan anyway"; the officer sees the flag.
+**Persona:** Selvi Arumugam, a home-based baker in Coimbatore. R3 ranks a gold loan at a higher APR first, ahead of the MSME loan she asked about.
 
-**Copy (C):**
-- About 10 new templates (EN/TA).
-- Label the AI: "These offers are ranked by our model on [disclosed metric]".
-- Disclose own versus partner products.
-- No urgency language ("offer expires!"); consent defaults to "No". This follows RBI's 2026 mis-selling rules: draft 11 Feb 2026; a final version is reported effective 1 Jan 2027. Keep it marked unverified.
+**Red lines:**
+- Never say steering is "proven". Say "the ranking departs from the disclosed metric".
+- The mortgage-steering settlements (Countrywide 2011, Wells Fargo 2012) are background only: they did not involve algorithms. Say so.
 
-## 4. D3: fraud, a blocked payment (H11–H16)
+## 4. Flow 3: Fraud. "Why was my payment blocked?"
 
-**Data (B1):** our own seeded generator with Sparkov-style readable fields (no Kaggle data in the repo; PCA datasets can't produce readable reasons). About 50k transactions over about 2k users, fraud about 1–2%.
-- Five groups: **amount** (vs. the user's usual), **velocity and history** (transactions in the last hour, account age), **device** (new device, SIM change), **payee** (new payee, payee risk), **location and time** (distance from home, hour).
-- Injected data errors: city mis-tagged by geolocation; device ID reset after an app reinstall.
+**Why:**
+- UPI fraud in FY25: about 12.6 lakh incidents and ₹981 crore (verify).
+- RBI's 2017 customer-liability circular: zero liability if the customer reports within 3 working days; limited liability for 4–7 days (verify).
+- Blocked genuine payments are the daily pain; frauds that get through are the costly one.
 
-**Models (B1):**
-- **F1:** gradient-boosted, trained with **class weighting, not SMOTE**; resampling distorts SHAP attributions.
-- **F3:** F1 + 0.9 if region R4 (designed-for proxy).
+**Engine (its own):**
+1. **Synthetic UPI/card transactions.** Our own generator, in the style of the Sparkov simulator: per-user habits (usual amounts, payees, hours, device, city) and planted fraud patterns (a new payee plus a large amount, a burst of transactions, a new device plus a new city, a late-night first transfer).
+2. **Model F1.** A gradient-boosted classifier with class weighting (no SMOTE). **F3:** F1 plus a planted penalty for region R4, for the bias screen.
+3. **Reasons.** Attribution grouped into **5 behaviour groups**: amount vs habit, payee, device, location, timing and velocity. The reference is the customer's own last 30 days. Each reason says what was unusual: "₹48,000 to a payee you've never paid; your usual is under ₹5,000."
+4. **Two audiences:**
+   - **Customer:** before verification, only "we paused this payment to protect you". After "This was me" plus OTP (simulated), up to 2 plain reasons and a release.
+   - **Analyst console:** full reasons, scores and the deletion test (does removing a reason drop the score below the threshold?).
+   - Never reveal detection logic before verification: it would teach fraudsters what to avoid.
+5. **"This wasn't me" path:** a report draft and the liability clock (3 days for zero liability; verify), plus a record entry.
+6. **Numbers:** precision and recall at the threshold, false-positive rate on genuine transactions, share of blocks with at least one confirmed reason, and whether the region screen fires on F3.
 
-**Engine:**
-- **Reference:** genuine transactions just below the alert threshold, from the same user's history if there are at least 20, otherwise the peer group. Never the global mean.
-- **Deletion:** donors swap **whole groups**, because velocity features are aggregates.
+**MUST:** items 1–5.
 
-**Two tiers (required):**
-- **Customer:** coarse reasons as ranges, shown **only after "This was me" plus verification** (OTP), so they don't tip off fraudsters.
-- **Analyst console:** full reasons, tests and the re-score.
-- **Correct-and-re-decide** needs extra authentication, because a "correction" is itself an attack surface.
+**SHOULD:** the region-bias screen on F3, and a confirmed/greyed badge in the analyst console.
 
-**Clocks (RBI 2017 customer-liability circular, binding):**
-- zero liability if a third-party breach is reported within 3 working days;
-- capped liability for reports in 4–7 days;
-- a shadow credit within 10 working days.
+**Persona:** Irfan Qureshi, a vegetable trader in Hyderabad. His genuine ₹48,000 transfer to a new wholesale supplier is blocked.
 
-Show these on the grievance.
+**Red lines:**
+- No real UPI or NPCI integration; every transaction is synthetic.
+- Never call the model "fair". Region is never shown as a reason.
 
-**Named misses:** mule rings and network fraud (a query-only explainer can't explain graph structure); adaptive fraudsters.
+## 5. Shared pieces (thin, built once)
 
-**Demo (about 15 s; persona: Irfan Qureshi, a vegetable trader):** his 4:30 a.m. mandi payment is blocked after he set up a new phone. He verifies → confirmed driver "new device" → the error check finds the same SIM and number as his registered device → re-scored, it would not have been blocked → the payment is released.
+- **App shell:** home page with three doors (Loan / Offers / Payment), the applicant view and the analyst view, and an EN/TA toggle.
+- **Copy:** one key-based EN/TA file per flow. The Tamil is reviewed by a native speaker. The comprehension check covers one screen per flow.
+- **Record:** an append-only, hash-linked log that all three flows write to. Fields: flow, model-version hash, inputs, outputs, tests.
+- **Demo cache:** each persona's full run is saved so the demo works offline.
 
-## 5. D4: risk assessment, a credit-line cut on an existing customer (H13–H17)
+## 6. Agents and lanes
 
-Rate tiers are dropped.
+Flows don't share engine code, so they can be built fully in parallel. **One owner per folder; nobody edits another lane's folder.**
 
-**Why this case:**
-- It reuses the credit data plus 6 months of statement history.
-- It's a real early-warning use case: an existing customer is flagged "at-risk", and their card or overdraft limit is cut.
-- It has the strongest contest story after the denial, with the same bureau-error path.
+| Lane | Agent | Owns |
+|---|---|---|
+| L-core | Claude Code (A) | Loans engine: reasons, confirmed-driver test, record |
+| L-data | Codex 1 | Loans data with planted errors; M1/M4 |
+| L-err | Codex 2 | Loans error detector, re-score, correction packet, fix, numbers |
+| R | Codex 3 | Recommendations: products, eligibility, disclosed ranking, R3, steering check |
+| F-data | Codex 4 | Fraud generator and F1/F3 |
+| F-xai | Codex 5 | Fraud reasons, customer/analyst split, "This wasn't me" path, numbers |
+| UI | Codex 6 | App shell, three flows' screens, EN/TA copy wiring, demo cache |
+| Review | Any spare agent | P20-style cross-review every 3 hours; red-line check on all copy |
 
-**Model:** M1-style, on behaviour features (utilisation trend, bounces, salary-credit gap, new enquiries). **Decision:** binary (flag, then a limit cut).
+With fewer agents, merge R into UI and F-data into F-xai. Breaks every 2 hours and the Build Brief/Report rules (AGENTS.md §4) still apply.
 
-**Fixes:** "Limit restored if…" via the grid (utilisation, salary credit regular for 3 months).
+## 7. Hour plan (H0 = 10:30 on 17 Dec; submit by 10:30 on 18 Dec)
 
-**Error angle (persona: Aravind Krishnan, who changed jobs):** salary credited under a new employer's name, after a gap month, was treated as "income stopped".
-
-**Alternative if B1 is overloaded:** an insurance-style risk score on the same applicants. Decide at H11; the default is the limit cut.
-
-## 6. Lanes and hour plan
-
-| Lane | Agent | Owns | H0–H10 | H10–H17 |
-|---|---|---|---|---|
-| **A** | Claude Code | contract, socket, attribution, gate, bias and steering | P2 contract (both decision types) → P5 socket → P6 attribution (binary + difference target) → P7 gate → P10 proxy and steering test | Fraud reference (own history or peers), group-wise deletion; D4 schema; blind freeze |
-| **B1** | Codex 1 | `data/`, `fixtures/` | P3 credit generator → P4 M1/M3/M5 + H3 checks → product terms + R1/R3 | Fraud generator + F1/F3 → D4 behaviour data + model |
-| **B2** | Codex 2 | `engine/errors/`, `engine/recourse/`, `eval/` | P8 errors → P9 correct-and-re-decide + grid, for binary and "offered B if…" | Fraud "verify" mode; D4 recourse; P17 numbers |
-| **C** | Codex 3 | `ui/`, `api/`, `engine/record/`, `copy/` | P11 loan screens → marketplace + "Why not B?" screens → P12 record and consoles → P14 demo cache | Fraud two-tier screens, D4 screen; P13/P15 blind work outside the repo |
-
-(This replaces the lane table in `AGENTS.md` §5 if they ever differ: A now also owns `engine/bias/`; B2 owns `engine/errors/`.)
-
-| Hour | Gate |
+| By | Gate |
 |---|---|
-| H0–1 | Contract with `binary` and `ranking`; mocks for Meena's loan and Selvi's offer list; repo pushed |
-| **H3** | Credit generator and fixtures pass the v6.1 H3 checks (hero, margins ≥ 0.3) |
-| H5 | R1/R3 product scores; Selvi is top-ranked for gold loan on R3 and MSME on R1, with a gap of at least 0.3 |
-| H6 | Meena's loan end to end (gate mocked) |
-| H7 | Gate live for both decision types |
-| H8 | "Why not the MSME loan?" end to end; steering flag fires on R3 |
-| H9 | Errors by re-score, correct-and-re-decide, grid; DPD rule precision logged |
-| **H10** | **D1 + D2 demo path green and cached.** Everyone takes a break, then a review round (P20) |
-| H11–16 | D3 fraud |
-| H13–17 | D4 limit cut |
-| H14–17 | Blind run (credit) on a frozen engine commit |
-| H17–19 | Numbers: a credit column as v6.1; recommendation (steering catch on R3, flags on R1); fraud (error catch, F3 catch) |
-| H19 | Freeze |
-| H19–22 | Slides on the organisers' template; the **3-minute video** |
-| H22–24 | Rehearsals and an offline dry run |
+| H2 (12:30) | Each flow's contract frozen: inputs, decision object, explanation object. Shell skeleton up |
+| H6 (16:30) | Data and models for all three flows. Loans reasons working on Meena |
+| H10 (20:30) | **Loans green:** reasons, test, error re-score, correction packet. Recommendations ranking and steering flag working |
+| H13 (23:30) | **Recommendations green.** Fraud reasons and customer/analyst split working |
+| H16 (02:30) | **All three green and cached, EN + TA.** Feature freeze for MUST items |
+| H18 (04:30) | Numbers measured for all three; blind test on M4; SHOULD items only if green |
+| H20 (06:30) | Backup video recorded (≤3 min); deck on the organisers' template |
+| H22 (08:30) | Two timed rehearsals with a harsh-judge pass; code freeze |
+| H24 (10:30) | Submit the prototype, deck and video |
 
-**Breaks:** every agent stops its human every 2 hours (`AGENTS.md` §4.3). **Sleep:** between H14 and H20, each person takes one 90-minute sleep, staggered so two people are always awake.
+**Cut order if late:** Fraud SHOULD items, then Recommendations SHOULD items, then Loans SHOULD items, then Fraud's "This wasn't me" path. **Loans MUST is never cut.**
 
-## 7. The 3-minute video
+## 8. Pitch spine (90 seconds)
 
-| Time | Content |
-|---|---|
-| 0:00–0:15 | The problem, and the statement's four functions |
-| 0:15–1:30 | Meena's denial: tested reasons → "This looks wrong" → "Would be approved" |
-| 1:30–2:15 | Selvi's offer list: "Why a gold loan, not the business loan?" → steering flagged → apply anyway |
-| 2:15–2:35 | Same engine: Irfan's blocked payment (after verification) and Aravind's limit cut, 10 s each |
-| 2:35–3:00 | What we caught, what we missed; the ask |
+"Three moments when a financial system says no and won't say why.
 
-## 8. Honest notes for judges
+Meena was denied a loan. The reason given, repayment history, is real: our test confirms the model used it. But the late payment behind it never happened; her bank statement shows the EMI was paid. Re-score with the corrected entry and she's approved. We hand her the correction, with RBI's 30-day clock on it.
 
-- Deployed recommender explanations today (TikTok, Meta, YouTube) show coarse categories with no contribution and no test. Ours test whether the model really used the reason. Still, say "goes beyond what's required"; never "compliant".
-- Fraud vendors give analysts 1–3 reason codes; customers get "security reasons". Our two-tier design reflects this tension rather than ignoring it.
-- Recommendation, fraud and limit-cut numbers are **designed-for only**. The blind test is on credit.
-- Mark every legal citation's status: binding, draft or report.
+Selvi was shown a gold loan first. The app is supposed to rank offers by a disclosed metric, but the gold loan costs ₹Y more than the business loan she qualified for. We show her the cheapest option and flag the ranking.
+
+Irfan's ₹48,000 payment to a new supplier was blocked. After he confirms it was him, we tell him why, in Tamil, and release it. The analyst sees the full, tested reasons.
+
+Explanation tools exist; Temenos has shipped them since 2019. What's missing is a tested answer the customer can act on. Synthetic data, built in 24 hours, and here's what it caught and what it missed."
+
+## 9. Do not claim
+
+- "First explainable AI", "fair", "proves bias", or "legally required".
+- Any integration with a bureau, NPCI or a bank, or any pilot or partner.
+- That Temenos or anyone else "can't" do something.
+- Any figure marked "verify" until it has been checked.

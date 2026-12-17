@@ -391,3 +391,13 @@ body[data-role=applicant].signed-in .intro #toolbar button { min-height:48px; }
 .consultation-details { padding:.15rem 0 .6rem 1.15rem; }
 .consultation-details p, .consultation-details ul { margin:.25rem 0; }
 .consultation-details ul { padding-inline-start:1.1rem; }
+
+.dispute-thread { border:1px solid var(--line); border-radius:.65rem; padding:.85rem; }
+.dispute-thread h3 { margin:0; }
+.dispute-messages { display:grid; gap:.6rem; list-style:none; margin:.75rem 0 0; padding:0; }
+.dispute-message { justify-self:start; max-width:min(90%,38rem); padding:.6rem .75rem; background:var(--bg); border:1px solid var(--line); border-radius:.65rem .65rem .65rem .2rem; }
+.dispute-message.own-message { justify-self:end; background:var(--soft); border-radius:.65rem .65rem .2rem .65rem; }
+.dispute-message time, .dispute-event { font-size:.8rem; }
+.dispute-message p { margin:.2rem 0 0; }
+.dispute-event { font-weight:700; }
+.dispute-composer { border-top:1px solid var(--line); padding-top:.7rem; margin-top:.75rem; }

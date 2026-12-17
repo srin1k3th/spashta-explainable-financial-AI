@@ -243,16 +243,20 @@ function applicationCard(c, openSections, readOnly = false) {
     const explanation = customerExplanation(c, readOnly);
     if (explanation) supporting.push(explanation);
   }
-  if (!readOnly && c.decision === "rejected" && (!c.dispute || c.dispute.outcome === "documents_requested")) {
+  let composer = null;
+  if (!readOnly && c.decision === "rejected" && (!c.dispute || ["open", "documents_requested"].includes(c.dispute.outcome))) {
     const key = c.id + "/dispute";
-    const [label, value] = noteControl(key, "What should the bank look at?");
-    const review = detailsFor(c.dispute ? "Reply to the bank" : "Ask the bank to review this",
-      wrap("div", "stack", label, button(t("Send to the bank"), async () => {
+    const [label, value] = noteControl(key, c.dispute ? "Write a reply" : "What should the bank look at?");
+    composer = wrap("div", "dispute-composer stack", label, wrap("div", "actions",
+      button(t(c.dispute ? "Send reply" : "Send to the bank"), async () => {
         await api(`applicant/${c.id}/dispute`, { note: value() });
         noteDrafts.delete(key);
       })));
-    review.classList.add("customer-review-action");
-    supporting.push(review);
+    if (!c.dispute) {
+      const review = detailsFor("Ask the bank to review this", composer);
+      review.classList.add("customer-review-action");
+      supporting.push(review);
+    }
   }
   if (canUpdate && !readOnly) supporting.push(button(t("Change my application"), () => {
     fillForm(c.inputs, c);
@@ -267,7 +271,7 @@ function applicationCard(c, openSections, readOnly = false) {
     el("p", t(next), "muted"), wrap("div", "meta customer-case-profile",
       el("strong", caseApplicantName(c) || t("Applicant")), el("span", c.reference, "mono muted")),
     ...(c.decision_note ? [el("p", c.decision_note, "note")] : []),
-    ...disputeDetails(c.dispute),
+    ...disputeDetails(c.dispute, composer, "applicant"),
     ...(c.decision === "approved" ? terms.slice(2) : []),
     ...supporting,
     ...(terms.length || c.history.length ? [detailsFor("Application history and permissions",

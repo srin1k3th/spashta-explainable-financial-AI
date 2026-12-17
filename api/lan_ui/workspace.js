@@ -283,12 +283,25 @@ function noteControl(key, placeholder) {
   }];
 }
 
-function disputeDetails(dispute) {
+function disputeDetails(dispute, composer = null, viewer = role) {
   if (!dispute) return [];
-  return [wrap("div", "", wrap("div", "meta", el("strong", t("Dispute")), tag(dispute.outcome)),
-    el("p", dispute.note, "note"), ...(dispute.review_note ? [el("p", dispute.review_note, "note muted")] : []),
-    ...(dispute.history?.length ? [details(t("History"), wrap("ul", "", ...dispute.history.map(item =>
-      el("li", dateTime(item.at) + " · " + t(item.step) + " · " + item.note))))] : []))];
+  const entries = dispute.history?.length ? dispute.history : [
+    { step: "Submitted", note: dispute.note },
+    ...(dispute.review_note ? [{ step: dispute.outcome, note: dispute.review_note }] : []),
+  ];
+  const applicantSteps = ["Submitted", "Documents supplied", "Applicant message"];
+  const statusSteps = { documents_requested: "Documents requested", accepted: "Dispute accepted", dismissed: "Dispute dismissed" };
+  const messages = entries.map(item => {
+    const fromApplicant = applicantSteps.includes(item.step);
+    const own = fromApplicant === (viewer === "applicant");
+    return wrap("li", "dispute-message" + (own ? " own-message" : ""),
+      wrap("div", "meta", el("strong", t(own ? "You" : fromApplicant ? "Applicant" : "Bank")),
+        ...(item.at ? [Object.assign(el("time", dateTime(item.at), "muted"), { dateTime: item.at })] : [])),
+      ...(statusSteps[item.step] ? [el("p", t(statusSteps[item.step]), "dispute-event")] : []),
+      el("p", item.note, "note"));
+  });
+  return [wrap("section", "dispute-thread", wrap("div", "split", el("h3", t("Dispute conversation")), tag(dispute.outcome)),
+    wrap("ol", "dispute-messages", ...messages), ...(composer ? [composer] : []))];
 }
 
 function history(entries) {
@@ -317,15 +330,18 @@ function banker() {
         }, true))));
   }
   const actions = [];
-  if (c?.dispute?.outcome === "open") {
+  if (["open", "documents_requested"].includes(c?.dispute?.outcome)) {
     const key = c.id + "/review";
-    const [label, value] = noteControl(key, "Review note for the applicant");
+    const [label, value] = noteControl(key, "Write a reply");
     const choices = [
       ["Accept dispute", "accepted", false], ["Ask for documents", "documents_requested", false],
       ["Dismiss dispute", "dismissed", false],
       ...(c.result?.findings?.length ? [["Accept correction and rescore", "accepted", true]] : []),
     ];
-    actions.push(label, wrap("div", "actions", ...choices.map(([label, outcome, apply_correction]) =>
+    actions.push(label, wrap("div", "actions", button("Send reply", async () => {
+      await api(`banker/${c.id}/dispute-message`, { revision: c.revision, note: value() });
+      noteDrafts.delete(key);
+    }), ...(c.dispute.outcome === "open" ? choices : []).map(([label, outcome, apply_correction]) =>
       button(label, async () => {
         await api(`banker/${c.id}/review`, { outcome, note: value(), revision: c.revision, apply_correction });
         noteDrafts.delete(key);
@@ -378,8 +394,7 @@ function banker() {
         ...bankerScoreSummary(c.result),
         ...bankerEvidence(c, openSections),
         ...(decision.length ? [wrap("section", "decision-actions stack", el("h3", "Bank decision"), ...decision)] : []),
-        ...disputeDetails(c.dispute),
-        ...(actions.length ? [wrap("section", "decision-actions stack", el("h3", "Review dispute"), ...actions)] : []),
+        ...disputeDetails(c.dispute, actions.length ? wrap("div", "dispute-composer stack", ...actions) : null),
         wrap("div", "actions workbench-tools", ...workbench)),
       panel("Application details", details("Submitted inputs", table(["Field", "Value"], Object.entries(c.inputs).map(([key, value]) => [
         labels[key], count(value),

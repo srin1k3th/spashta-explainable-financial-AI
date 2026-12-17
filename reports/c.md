@@ -81,3 +81,7 @@ Chrome checks covered five widths from 320 to 1440 pixels, the Tamil dropdown la
 ## Applicant profile switching
 
 The applicant screen now shows one profile identity. Changing the selection updates the name, initial and loan details, and starts a new draft if the customer was editing a saved application. Browser checks covered switching profiles, reviewing a quote and responsive alignment.
+
+## Applicant and banker dispute conversation
+
+Dispute history now appears as a conversation with sender labels and timestamps. Both sides can reply while a dispute is active. Banker decisions still use the review controls and appear in the thread. A browser check against a database copy sent messages in both directions and confirmed they appeared on the other screen through the existing WebSocket.

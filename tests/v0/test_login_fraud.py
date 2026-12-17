@@ -52,3 +52,40 @@ def test_sign_in_code_and_live_payment_review(tmp_path):
         assert person.post("/lan/applicant/logout").status_code == 204
         login(person, "applicant", CODES["applicant"])
         assert [p["status"] for p in person.get("/lan/applicant/state").json()["payments"]] == ["blocked", "released", "allowed"]
+
+
+def test_email_alias_keeps_customer_records_with_shared_demo_code(tmp_path):
+    shared = "654321"
+    codes = {**CODES, "shared_demo": shared,
+             "applicant_email": "alex@example.test", "applicant_name": "Alex"}
+    app = create_app(tmp_path / "demo-login.sqlite", codes)
+    with TestClient(app, headers=ORIGIN) as client:
+        for role in ("banker", "monitor"):
+            login(client, role, shared)
+            assert client.get(f"/lan/{role}/state").status_code == 200
+
+        login(client, "applicant", shared)
+        payment = client.post("/lan/applicant/payments", json={
+            "scenario": "routine", "request_id": "existing-payment",
+        }).json()
+        assert client.post("/lan/applicant/logout").status_code == 204
+
+        assert client.post("/lan/applicant/login", json={
+            "account": "alex@example.test", "password": CODES["applicant"],
+        }).status_code == 401
+        start = client.post("/lan/applicant/login", json={
+            "account": "  ALEX@example.test  ", "password": shared,
+        })
+        assert start.status_code == 200
+        body = start.json()
+        assert client.get("/lan/applicant/state").status_code == 401
+        assert client.post("/lan/applicant/login/verify", json={
+            "challenge_id": body["challenge_id"], "code": body["demo_code"],
+        }).status_code == 204
+        state = client.get("/lan/applicant/state").json()
+        assert state["display_name"] == "Alex"
+        assert [item["id"] for item in state["payments"]] == [payment["id"]]
+        assert "display_name" not in client.get("/lan/monitor/state").json()
+        assert client.post("/lan/banker/login", json={
+            "account": "alex@example.test", "password": shared,
+        }).status_code == 401

@@ -13,7 +13,7 @@ function signInForm(roleName, onDone, host) {
     Object.assign(password, { name: "password", type: "password", required: true, autocomplete: "current-password" });
     const passwordOnly = ["banker", "monitor"].includes(roleName);
     const send = el("button", t(passwordOnly ? "Sign in" : "Continue"));
-    const login = wrap("form", "stack", wrap("label", "", t(roleName === "applicant" ? "Customer ID" : "Staff ID"), account),
+    const login = wrap("form", "stack", wrap("label", "", t(roleName === "applicant" ? "Email or customer ID" : "Staff ID"), account),
       wrap("label", "", t("Password"), password), send);
     body.replaceChildren(el("p", t("Sign in with your demo account."), "muted"), login);
     login.onsubmit = event => {

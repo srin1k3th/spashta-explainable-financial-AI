@@ -1,0 +1,17 @@
+{
+  "applicant_id": "R-SELVI",
+  "synthetic_applicant": true,
+  "display_name": "Selvi Arumugam (synthetic applicant)",
+  "city": "Coimbatore",
+  "business": "Home bakery",
+  "requested_item": "Deck oven",
+  "age": 29,
+  "occupation": "home_based",
+  "purpose": "business",
+  "monthly_income": 35000,
+  "amount": 200000,
+  "months": 24,
+  "business_months": 36,
+  "gold_value": 300000,
+  "willing_to_pledge": true
+}

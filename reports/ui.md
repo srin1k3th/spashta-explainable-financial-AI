@@ -35,3 +35,13 @@ Append each Build Brief summary, Checkpoint and Build Report below, newest last.
 - The example shows a 60-month No beside the 36-month Yes with the same $15,000 request, FICO, income, and DTI. Principal divided by term is $250.00 versus $416.67 per month before interest and fees. The separate $9,000 and 10.95% DTI probes still returned No, and the page shows each comparison.
 - The initial English/Tamil explanation renders from observed results while local phrasing selection runs. The browser's **Try these inputs** action loaded the verified scenario and submitting it returned Yes. A separate four-probe rejection displayed that every tested variation returned No.
 - The bank supplies binary decisions, so the explanation describes counterfactual evidence; no internal policy reason is inferred. Browser comparison, live English LLM wording, the Tamil initial view, Go race tests and vet passed. Implementation commits `641ba1b` and `6a19c76`.
+
+## Integrated loan demo
+
+The Bank X application uses the trained ONNX model with the five-group attribution and deletion tests. The new local UI exposes two synthetic applicants, adjustable amount and term, evidence-based correction, a downloadable dispute draft, repayment scenarios, model JSON and counted audit replay. English and Tamil views share the same decision. Saved examples are labelled and available without model setup. Start with the command in README.md.
+
+On the seeded synthetic test split, model AUC was 0.7727 and approval was 54.62%. The separate evidence detector found 233 of 248 planted discrepancies with zero false positives. Its 15 misses were late-payment cases. Reproduce using python -m loans.data.checks and python -m loans.eval.demo. These results apply to the generator. External blind testing and human Tamil review are pending.
+
+The integrated Python test suite passed 66 tests. Go race tests and vet passed. Chrome exercised both decisions, Tamil, the dispute download, loan-term changes and audit replay. The local officer view is intended for a trusted demo machine.
+
+Implementation commits: 14bcaf4, d663550, 33c6f85. Separate P20 review cleared the core integration at 33c6f85.

@@ -113,7 +113,8 @@ When the task ends, successful or not, reply with a **Build Report** and append 
 | **L-core** | Claude Code (phase 1) | `loans/core/`, `record/`, `docs/contracts/loans.md`, `docs/TESTS.md`, `tests/l-core/` | Loans contract, counted adapter, group Shapley against near-cut-off approvals, Confirmed-driver test; the shared hash-linked record | P2 → P5 → P6 → P7 → P12 (record part); SCOPE §2, §5 |
 | **L-data** | Codex 1 (phase 1) | `loans/data/`, `tests/l-data/` | Loans synthetic data (application, bureau record, statement summary) with planted bureau errors and separate labels; M1 ("Bank X"); M3 if the SHOULD is reached | P3 → P4; SCOPE §2 MUST 1–2 |
 | **L-err** | Codex 2 (phase 1) | `loans/errors/`, `loans/eval/`, `tests/l-err/` | Error detector (bureau vs statement), re-score with FOIR re-derived, "matters" ranking, correction packet, one tested fix, Loans numbers. Phase 2: see the table below | P8 → P9 → P17; SCOPE §2 MUST 4–7 |
-| **R** | Codex 1 (phase 1, after L-data) | `recs/`, `docs/contracts/recs.md`, `tests/r/` | 4 products, eligibility, suitability, disclosed ranking by total cost of credit, R3, steering flag and flip test, customer actions | SCOPE §3 |
+| **L-bias** | Codex 2 (phase 2) | `loans/bias/`, `tests/l-bias/` | M3 (M1 + 0.9 to the log-odds if home-based) as a wrapper; the proxy test on M3 (gender AUC ≥ 0.6 screen → flip to a value common among 50 neighbours → flag if the log-odds drop ≥ 0.3 and the decision changes); the model-change comparison M1 vs M3 (proposal P-1) | SCOPE §2 SHOULD; P10; `docs/PROPOSALS.md` P-1 |
+| **R** | Codex 1 builds the MUST engine (phase 1); **Codex 2 owns it from H10** | `recs/`, `docs/contracts/recs.md`, `tests/r/` | 4 products, eligibility, suitability, disclosed ranking by total cost of credit, R3, steering flag and flip test, customer actions | SCOPE §3 |
 | **F-data** | Codex 1 (phase 2) | `fraud/data/`, `tests/f-data/` | Synthetic UPI/card transactions with per-user habits and planted fraud patterns; F1 (class weighting, no SMOTE), F3 | SCOPE §4 items 1–2 |
 | **F-xai** | Codex 1 (phase 2) | `fraud/xai/`, `docs/contracts/fraud.md`, `tests/f-xai/` | Reasons in 5 behaviour groups against the user's own last 30 days, customer/analyst split, "This wasn't me" path, fraud numbers | SCOPE §4 items 3–6 |
 | **UI** | Claude Code (phase 2) | `app/` (api, ui, copy wiring, demo cache), `tests/ui/` | Shell with three doors (Loan / Offers / Payment), applicant and analyst views, EN/TA toggle, demo cache per persona | P11 → P14; SCOPE §5 |
@@ -124,8 +125,33 @@ When the task ends, successful or not, reply with a **Build Report** and append 
 | Agent | Phase 1: the app core (H0 → H10) | Phase 2: the app and Fraud (H10 → H17) |
 |---|---|---|
 | **Claude Code** (machine 1) | **L-core:** Loans contract, counted adapter, attribution, Confirmed-driver test, record | **UI:** the overall app (shell, Loans and Recommendations screens, EN/TA wiring, demo cache), then the Fraud screens |
-| **Codex 1** (machine 1) | **L-data:** Loans data, planted errors, M1 (aim to finish by about H4). Then **R:** the Recommendations engine (eligibility, suitability, disclosed ranking, R3, steering flag, flip test) | **Fraud:** F-data, then F-xai (generator, F1/F3, behaviour-group reasons, customer/analyst split, "This wasn't me") |
-| **Codex 2** | **L-err:** error detector, re-score, correction packet, one tested fix. Build against the Loans contract mocks until L-data lands | **Loans and Recommendations, deeper:** Loans numbers (`loans/eval/`), blind-test support for C, Recommendations SHOULD items (cohort view, in `recs/` only after Codex 1 hands R over), then any Loans proposal the humans approve (`docs/PROPOSALS.md`) |
+| **Codex 1** (machine 1) | **L-data:** Loans data, planted errors, M1 (aim to finish by about H4). Then **R, MUST engine only:** eligibility, suitability, disclosed ranking by total cost of credit, R3, steering flag. At H10 it posts a Build Report and **hands `recs/` to Codex 2** | **Fraud:** F-data, then F-xai (generator, F1/F3, behaviour-group reasons, customer/analyst split, "This wasn't me") |
+| **Codex 2** | **L-err**, in this order: (1) the error detector (bureau vs statement) written as a **readable rule trace**: versioned rules with source references, each check giving supports / missing evidence / conflicting → review (proposal P-2); (2) re-score with FOIR re-derived, on the original model version, and the "matters" ranking; (3) the correction packet as a draft; (4) one tested fix (at most 2 actionable fields); (5) the five P-2 test cases. Build against the Loans contract mocks until L-data lands | See **Codex 2's phase-2 queue** below |
+
+**Codex 2's phase-2 queue** (H10 → H17, in order; post a Build Brief for each):
+1. **Take over Recommendations (`recs/`) and get it green by H13:**
+   - the customer actions' logic ("Show me the cheapest offer I qualify for", "Apply for B anyway");
+   - the flip test across all synthetic applicants, not only Selvi;
+   - the explanation object the UI needs.
+2. **Loans numbers** (`loans/eval/`), by H15:
+   - precision and recall of error detection on the planted errors;
+   - the Confirmed-driver pass rate;
+   - latency p50/p95 and model rows per explained denial;
+   - Farida's honest "no error found" run;
+   - a harness that C can point at M4 for the blind test, without seeing its spec.
+3. **Proxy test on M3** (`loans/bias/`, SCOPE §2 SHOULD). Occupation never appears as a plain reason; flags go to the auditor view only.
+4. **Model-change comparison, M1 vs M3** (proposal P-1, in `loans/bias/`). The same applicant on both versions: decision, influence shares and "applicant data changed: no". Flag "decision changed after model update; review recommended". Exact values are for the auditor only.
+5. **Policy-rule check** (proposal P-2, in `loans/errors/`). A few fixture policy rules (for example minimum income, no write-off in 24 months). If the model's threshold flips but a policy rule still blocks, the output never says "would be approved".
+6. **Recommendations cohort view** for auditors (SCOPE §3 SHOULD): median APR of the top offer by gender, among applicants with matched eligibility.
+7. **Stretch: SHAP and LIME benchmark** (`loans/eval/`). On about 30 of M1's denials, compare KernelSHAP (`shap`), `lime` and our method on four measures:
+   - stability over 5 reruns;
+   - agreement of the top reason;
+   - how many of each method's top reasons pass our Confirmed-driver test;
+   - rows and seconds per decision.
+
+   Report whatever is measured, including where SHAP holds up.
+
+Items 3–7 are SHOULD: cut from the bottom if late. Codex 2 never edits `loans/core/` or `app/`. It asks L-core or UI for contract or screen changes.
 
 **The app core is done** when the Loans engine is green (reasons, test, error re-score, correction packet, checked by tests) and the Recommendations engine ranks Selvi's offers and raises the steering flag. Only then do the app and Fraud start.
 
@@ -156,7 +182,7 @@ When the task ends, successful or not, reply with a **Build Report** and append 
 **Shared files and branches:**
 - `README.md`, `AGENTS.md`, `requirements.txt` and `docs/SCOPE.md` change only after asking your human.
 - Copy text (EN/TA) is written and reviewed by the humans. The UI lane wires it into `app/copy/<flow>.json`.
-- Each lane works on its own branch (`lane/l-core`, `lane/l-data`, `lane/l-err`, `lane/r`, `lane/f-data`, `lane/f-xai`, `lane/ui`), in its own worktree, for example `git worktree add ../spashta-r -b lane/r`.
+- Each lane works on its own branch (`lane/l-core`, `lane/l-data`, `lane/l-err`, `lane/l-bias`, `lane/r`, `lane/f-data`, `lane/f-xai`, `lane/ui`), in its own worktree, for example `git worktree add ../spashta-r -b lane/r`.
 
 **Blind test:**
 - C builds M4 and runs the blind test (P13, P15) in a separate folder **outside this repo**, in a separate session.
@@ -173,7 +199,8 @@ docs/                       SCOPE.md (final build), PERSONAS-FEATURES.md, PITCH.
 loans/core/                 adapter, attribution, Confirmed-driver test            (L-core)
 loans/data/                 generator with planted bureau errors, M1 (M3)          (L-data)
 loans/errors/               error detector, re-score, correction packet, fix       (L-err)
-loans/eval/                 Loans numbers for the slide                            (L-err)
+loans/eval/                 Loans numbers for the slide, blind-test harness         (L-err)
+loans/bias/                 M3, proxy test, model-change comparison                (L-bias)
 recs/                       products, eligibility, disclosed ranking, R3, steering (R)
 fraud/data/                 transaction generator, F1, F3                          (F-data)
 fraud/xai/                  behaviour-group reasons, customer/analyst split, numbers (F-xai)

@@ -1,10 +1,12 @@
 # Proposals: noted, not approved
 
-**Agents: don't build anything in this file unless your human says "go" for that item.** Each proposal lists how it fits, what it costs, and a recommended default. Scope stays as in `docs/SCOPE.md` until a human moves an item there.
+**Agents: don't build anything in this file unless your human says "go" for that item.** P-1 and P-2 are now assigned to Codex 2 (see `AGENTS.md` §5); P-3 is not approved. Each proposal lists how it fits, what it costs, and a recommended default. Scope stays as in `docs/SCOPE.md` until a human moves an item there.
 
 ---
 
 ## P-1. Model-change comparison: "the decision changed, but the applicant didn't"
+
+> **Assigned (17 Dec):** Codex 2, phase-2 queue item 4, as a Loans SHOULD (`loans/bias/`).
 
 **The idea:** run the same applicant through two model versions and show both explanations side by side to the auditor. When the decision flips while the applicant's data is identical, flag it.
 
@@ -46,6 +48,8 @@ Mock-up (values illustrative):
 ---
 
 ## P-2. Readable rule trace for the evidence behind a correction
+
+> **Assigned (17 Dec):** the rule-trace format and the five test cases are part of Codex 2's L-err MUST work. The policy-rule check is phase-2 queue item 5 (SHOULD).
 
 **The idea:** two tracks, joined by input field.
 - **Model drivers:** the existing Loans engine. Group Shapley with near-cut-off references, Confirmed or inconclusive drivers, influence shares and proxy flags. Sensitive findings go to reviewers.

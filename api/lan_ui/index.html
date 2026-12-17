@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Spashta</title>
+  <link rel="stylesheet" href="/lan-assets/style.css">
+  <script src="/lan-assets/tamil.js" defer></script>
+  <script src="/lan-assets/workspace.js" defer></script>
+</head>
+<body>
+  <header class="top"><a class="brand" href="/">Spashta<span>.</span></a><span id="role-name"></span>
+    <button id="language" class="secondary" type="button" lang="ta" hidden>தமிழ்</button>
+    <span id="connection" class="connection" role="status">Connecting</span></header>
+  <main>
+    <header class="intro"><div><div class="eyebrow" id="role-context"></div><h1 id="title"></h1></div><div id="toolbar"></div></header>
+    <form id="sign-in" class="panel login" hidden>
+      <h2 id="sign-in-title">Sign in</h2>
+      <label><span id="code-label">Role passcode</span> <input name="code" type="password" required autocomplete="current-password"></label>
+      <button type="submit" id="connect-button">Connect</button>
+    </form>
+    <p id="notice" class="notice" role="status" hidden></p>
+    <section id="workspace" hidden></section>
+  </main>
+</body>
+</html>

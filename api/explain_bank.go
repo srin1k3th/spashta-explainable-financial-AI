@@ -85,7 +85,7 @@ func dollars(amount int) string {
 var bankCopy = map[string]map[string][2]string{
 	"en": {
 		"bank_yes":        {"The bank returned Yes for the application as entered.", "The submitted terms received Yes."},
-		"single_change":   {"One change flipped the bank’s answer. %s.", "The decision changed from No to Yes. %s was the only input change."},
+		"single_change":   {"One change flipped the bank’s answer. %s.", "The decision changed from No to Yes with one input change. %s."},
 		"combined_change": {"Two changes together flipped the bank’s answer. %s.", "The bank returned Yes when we tested these changes together. %s."},
 		"no_flip":         {"All %d tested changes still returned No.", "None of the %d variations changed the decision."},
 		"scope":           {"These comparisons establish what happened for the tested inputs. The bank’s internal reasons are unavailable."},
@@ -95,9 +95,9 @@ var bankCopy = map[string]map[string][2]string{
 		"fixed_income":    {"%s annual income"},
 		"fixed_dti":       {"%.2f%% debt-to-income"},
 		"fixed_term":      {"%d-month term"},
-		"term":            {"Term went from %d to %d months"},
-		"amount":          {"Requested amount went from %s to %s"},
-		"dti":             {"Debt-to-income went from %.2f%% to %.2f%%"},
+		"term":            {"The term changed from %d to %d months"},
+		"amount":          {"The requested amount changed from %s to %s"},
+		"dti":             {"The debt-to-income ratio changed from %.2f%% to %.2f%%"},
 		"join":            {" · "},
 		"other":           {"Another tested option returned Yes. %s."},
 		"next_term":       {"Compare the monthly payment for the tested term with your budget before choosing it. Ask for a quote that includes interest and fees.", "Ask for a monthly payment quote on the tested term, including interest and fees. Check that it fits your budget."},

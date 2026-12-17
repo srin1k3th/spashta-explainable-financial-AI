@@ -28,3 +28,10 @@ Append each Build Brief summary, Checkpoint and Build Report below, newest last.
 - Spashta sends the original application, then runs up to six targeted probes after No. It retains a one-variable check per available field before ranking the remaining comparisons with the learner. The only changes are to loan amount, term, and DTI. The demo's original 60-month application got No and a term-only change to 36 months got Yes. The LLM explanation cited that observed flip. Browser JSON, the literal bank response, outage handling, and the test suite were checked.
 - The demo runs at `/?model=lendingclub` on port 8765 with `-bank-url http://127.0.0.1:8766`. The two processes run locally. For a separate machine, build `./cmd/mockbank`, deploy it to the selected host, and point Spashta to that HTTPS origin. This endpoint scores test applications.
 - Implementation commits `04fcad7` and `273e421`.
+
+## Bank explanation · observed comparisons and next steps
+
+- The explanation leads with the fewest tested changes that flipped the answer. An observed Yes that already requires fewer changes removes redundant suggestions. Different trade-offs remain available when their individual changes differ.
+- The example shows a 60-month No beside the 36-month Yes with the same $15,000 request, FICO, income, and DTI. Principal divided by term is $250.00 versus $416.67 per month before interest and fees. The separate $9,000 and 10.95% DTI probes still returned No, and the page shows each comparison.
+- The initial English/Tamil explanation renders from observed results while local phrasing selection runs. The browser's **Try these inputs** action loaded the verified scenario and submitting it returned Yes. A separate four-probe rejection displayed that every tested variation returned No.
+- The bank supplies binary decisions, so the explanation describes counterfactual evidence; no internal policy reason is inferred. Browser comparison, live English LLM wording, the Tamil initial view, Go race tests and vet passed. Implementation commits `641ba1b` and `6a19c76`.

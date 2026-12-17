@@ -37,3 +37,9 @@ The customer confirmation dialog groups monthly and total repayments above the c
 Declined applications show the explanation and supported record differences in plain language. Record comparisons label the original entry and the suggested correction. The customer can download the correction letter and open the bank review form from the same application. The interface uses the existing decision reasons and evidence findings and adds English and Tamil copy in `api/lan_ui`. No model calls or scoring changes were added.
 
 All 27 Python tests passed. The browser check tested the review at 320, 390 and 900 CSS pixels, signed a loan, forced a reconnect, and checked the declined decision, evidence labels, PDF link and review form. Testing used Chrome on one Mac. Implementation commit `4364f13`.
+
+## Plain-language decline explanations
+
+The applicant sees the distinction between the bank’s decision and the automated check. A flagged repayment term shows the requested amount and duration and the actual results of any checks at the same amount. The credit record section explains whether the suggested correction passed the automated check. The copy uses existing role-scoped scenario results and adds no scoring calls.
+
+The three-session Chrome check reproduced a ₹9,50,000 request over 12 months and verified the results for 24, 36, 48 and 60 months and the unchanged automated outcome after the record correction. It also exercised reconnect, the bank review form, and the PDF link at phone and desktop widths. Implementation commit `6291d0d`.

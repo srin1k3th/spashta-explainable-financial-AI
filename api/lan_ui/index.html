@@ -13,18 +13,28 @@
   <script src="/lan-assets/customer.js" defer></script>
 </head>
 <body>
-  <header class="top"><a class="brand" href="/">Spashta<span>.</span></a><span id="role-name"></span>
+  <header class="top"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>Spashta</a><span id="role-name"></span>
     <nav class="role-nav" aria-label="Demo screens">
       <a href="/applicant">Customer app</a><a href="/banker">Bank console</a><a href="/monitor">AI monitor</a>
     </nav>
     <button id="language" class="secondary" type="button" lang="ta" hidden>தமிழ்</button>
-    <span id="connection" class="connection" role="status">Connecting</span></header>
+    <span id="connection" class="connection" role="status">Connecting</span>
+    <div id="toolbar" hidden></div>
+  </header>
   <main>
-    <header class="intro"><div><div class="eyebrow" id="role-context"></div><h1 id="title"></h1></div><div id="toolbar"></div></header>
-    <section id="sign-in" class="panel login" hidden>
-      <h2 id="sign-in-title">Sign in</h2>
-      <div id="login-content"></div>
-    </section>
+    <div class="auth-shell">
+      <section class="hero" aria-labelledby="access-title">
+        <div>
+          <span class="eyebrow" id="access-role"></span>
+          <h1 id="access-title"></h1>
+          <p id="access-description"></p>
+        </div>
+      </section>
+      <section id="sign-in" class="panel login" hidden>
+        <h2 id="sign-in-title">Sign in</h2>
+        <div id="login-content"></div>
+      </section>
+    </div>
     <section id="live-news" class="live-news panel" role="status" hidden></section>
     <p id="notice" class="notice" role="status" hidden></p>
     <section id="workspace" hidden></section>

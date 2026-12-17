@@ -143,8 +143,10 @@ function refreshQuote() {
       const result = await response.json();
       if (controller !== quoteController) return;
       const cost = details(t("See interest, fees and total"), loanTerms(result), output.querySelector("details")?.open);
-      output.replaceChildren(wrap("div", "split", el("p", t("Estimated monthly payment")),
-        el("strong", inr(result.emi_inr), "monthly-payment")), cost);
+      output.replaceChildren(el("span", t(products[result.product]), "eyebrow"),
+        wrap("div", "stack quote-lead", el("p", t("Estimated monthly payment")),
+          el("strong", inr(result.emi_inr), "monthly-payment")),
+        wrap("div", "split quote-total", el("span", t("Total repayable")), el("strong", inr(result.total_repayable_inr))), cost);
     } catch (error) {
       if (!controller.signal.aborted) output.replaceChildren(el("p", t(error.message), "muted"));
     }
@@ -616,15 +618,12 @@ async function openSignInHistory() {
 }
 
 function userToolbar() {
-  if (role === "monitor") return;
-  const ends = [...(role === "applicant" ? [] : [button(t("Sign-in history"), openSignInHistory, true)]), button(t("Sign out"), async () => {
+  const actions = role === "banker" ? [button(t("Sign-in history"), openSignInHistory, true)] : [];
+  actions.push(button(t("Sign out"), async () => {
     await api(role + "/logout", undefined, "POST");
     showSignIn();
-  }, true)];
-  $("toolbar").replaceChildren(wrap("div", "actions", ...(role === "applicant" ?
-    [] :
-    [button("New applicant", () => editBankCase(), true), button("Model report", openReport, true),
-      button("Audit", () => openAudit(state.cases.find(c => c.id === selected) || state.cases[0]), true)]), ...ends));
+  }, true));
+  $("toolbar").replaceChildren(wrap("div", "actions", ...actions));
 }
 
 function trackActivity() {

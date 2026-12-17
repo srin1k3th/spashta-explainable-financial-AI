@@ -1,6 +1,11 @@
 "use strict";
 
 const customerTabs = { apply: "Apply", applications: "My applications", help: "Help & payments" };
+const customerTabInfo = {
+  apply: "Get a monthly estimate",
+  applications: "See the bank’s decision",
+  help: "Payments and other support",
+};
 const basicFields = {
   loan_amount: "How much do you need? (₹)",
   loan_tenure_months: "How many months to repay?",
@@ -10,6 +15,8 @@ const basicFields = {
 let customerPage = "apply";
 let customerNav;
 let customerHelp;
+let customerHero;
+let customerApply;
 
 function plainProof() {
   const input = el("select");
@@ -51,8 +58,7 @@ function initApplicant() {
   const quote = el("section", undefined, "customer-quote");
   quote.id = "quote-live";
   quote.setAttribute("aria-live", "polite");
-  basics.append(basicLabels.get("loan_amount"), basicLabels.get("loan_tenure_months"), quote,
-    basicLabels.get("monthly_income"), basicLabels.get("income_proof"), purpose);
+  basics.append(...Object.keys(basicFields).map(key => basicLabels.get(key)), purpose);
   const other = details(t("Other application details"), wrap("div", "stack", profile, extras, reset));
   other.querySelector("summary").dataset.label = "Other application details";
   form = wrap("form", "stack", basics, other, productOptions(), wrap("div", "actions", send));
@@ -64,9 +70,12 @@ function initApplicant() {
     if (group) group.open = true;
   }, true);
   editor = panel(t("Apply for a loan"), el("p", t("Enter the amount you need and see what you could pay each month."), "muted"), form);
+  editor.classList.add("customer-form");
+  customerApply = wrap("div", "customer-layout", editor, quote);
+  customerHero = wrap("header", "hero customer-hero");
   applications = panel(t("My applications"));
   customerHelp = panel(t("Help & payments"));
-  workspace.replaceChildren(wrap("div", "customer-shell stack", customerNav, editor, applications, customerHelp));
+  workspace.replaceChildren(wrap("div", "customer-shell stack", customerHero, customerNav, customerApply, applications, customerHelp));
   customerPage = "apply";
   fillForm(formDefinition.example);
   form.onsubmit = event => {
@@ -107,7 +116,7 @@ function updateSubmit() {
 function customerSection(page, moveFocus = false) {
   customerPage = page;
   if (!customerNav) return;
-  for (const [name, panelNode] of Object.entries({ apply: editor, applications, help: customerHelp })) {
+  for (const [name, panelNode] of Object.entries({ apply: customerApply, applications, help: customerHelp })) {
     panelNode.hidden = name !== page;
   }
   for (const item of customerNav.querySelectorAll("button")) {
@@ -188,12 +197,21 @@ function applicationCard(c, openSections, readOnly = false) {
 function applicant() {
   if (!form) initApplicant();
   updateSubmit();
+  const recent = state.cases[0];
+  customerHero.replaceChildren(wrap("div", "", el("span", t("Customer app"), "eyebrow"),
+    el("h1", t("Plan your loan")),
+    el("p", t("Work out your monthly payment, apply, and see what the bank decides."))),
+    wrap("div", "hero-side", el("h2", t(recent ? "Latest application" : "How applying works")),
+      ...(recent ? [el("p", t(customerStatus(recent)[0])), button(t("My applications"), () => customerSection("applications", true))] :
+        [wrap("ol", "customer-steps", ...["Enter your details", "Confirm with a code", "Wait for the bank’s reply"].map(step => el("li", t(step))))])));
   const open = new Set(Array.from(applications.querySelectorAll("details[open][data-section-key]"),
     item => item.dataset.sectionKey));
   if (customerNav.dataset.language !== language) {
     customerNav.dataset.language = language;
     customerNav.replaceChildren(...Object.entries(customerTabs).map(([page, name]) => {
       const tab = button(t(name), () => customerSection(page, true), true);
+      tab.setAttribute("aria-label", t(name));
+      tab.replaceChildren(el("span", t(name)), el("span", t(customerTabInfo[page]), "tab-description"));
       tab.dataset.section = page;
       return tab;
     }));

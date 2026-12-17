@@ -1,0 +1,66 @@
+{
+  "flow": "loans",
+  "schema_version": "1.0",
+  "target": "probability of default; the lender denies if p >= threshold",
+  "threshold_source": "loans/data/out/m1_meta.json (set by L-data on the calibration split for about 55% approval)",
+  "as_of": "2026-12-01",
+  "constants": {
+    "new_loan_apr": 0.16,
+    "enquiry_window_days": 182,
+    "note": "new_loan_apr is a labelled assumption used only to derive the new loan's EMI inside FOIR"
+  },
+  "groups": {
+    "credit_history": ["credit_vintage_months", "max_dpd_12m", "active_loans", "card_utilisation_pct", "enquiries_6m"],
+    "income_work": ["occupation", "monthly_income", "income_proof", "work_tenure_months"],
+    "bank_statement": ["avg_monthly_balance", "emi_bounces_6m", "income_regularity", "months_with_lender"],
+    "loan_ask": ["loan_amount", "loan_tenure_months", "foir_after_loan"],
+    "profile": ["age", "city_tier", "region_cluster"]
+  },
+  "group_labels": {
+    "credit_history": "Credit history (credit bureau)",
+    "income_work": "Income and work (application)",
+    "bank_statement": "Bank statement (consented)",
+    "loan_ask": "The loan you asked for",
+    "profile": "Profile"
+  },
+  "features": [
+    {"name": "credit_vintage_months", "type": "numeric", "min": 0, "max": 240, "risk_direction": "-", "source": "bureau"},
+    {"name": "max_dpd_12m", "type": "ordinal", "levels": ["0", "1-30", "31-60", "61-90", "90+"], "risk_direction": "+", "source": "bureau",
+     "note": "worst days-past-due bucket on any tradeline in the last 12 months; code = index in levels"},
+    {"name": "active_loans", "type": "numeric", "min": 0, "max": 8, "risk_direction": "+", "source": "bureau",
+     "note": "open tradelines other than credit cards"},
+    {"name": "card_utilisation_pct", "type": "numeric", "min": 0, "max": 100, "risk_direction": "+", "source": "bureau",
+     "actionable": true, "grid": ["current", 50, 30, 10], "grid_rule": "only levels below the current value",
+     "note": "outstanding / limit over open cards x 100; 0 when there is no card"},
+    {"name": "enquiries_6m", "type": "numeric", "min": 0, "max": 12, "risk_direction": "+", "source": "bureau",
+     "actionable": true, "grid": ["current", 0], "grid_rule": "0 means 'wait 6 months'"},
+    {"name": "occupation", "type": "categorical", "levels": ["salaried", "shop_based", "home_based", "gig", "msme_owner"],
+     "risk_direction": null, "source": "application", "sensitive": true},
+    {"name": "monthly_income", "type": "numeric", "min": 8000, "max": 300000, "risk_direction": "-", "source": "application"},
+    {"name": "income_proof", "type": "categorical", "levels": ["salary_slip", "itr", "bank_statement", "self_declared"],
+     "risk_direction": null, "source": "application", "actionable": true,
+     "grid": ["current", "salary_slip", "itr", "bank_statement"], "grid_rule": "salary_slip only if occupation is salaried"},
+    {"name": "work_tenure_months", "type": "numeric", "min": 0, "max": 480, "risk_direction": "-", "source": "application"},
+    {"name": "avg_monthly_balance", "type": "numeric", "min": 0, "max": 2000000, "risk_direction": "-", "source": "statement"},
+    {"name": "emi_bounces_6m", "type": "numeric", "min": 0, "max": 6, "risk_direction": "+", "source": "statement"},
+    {"name": "income_regularity", "type": "numeric", "min": 0, "max": 1, "risk_direction": "-", "source": "statement"},
+    {"name": "months_with_lender", "type": "numeric", "min": 0, "max": 240, "risk_direction": "-", "source": "statement"},
+    {"name": "loan_amount", "type": "numeric", "min": 25000, "max": 1000000, "risk_direction": "+", "source": "application",
+     "actionable": true, "grid": [1.0, 0.85, 0.7, 0.55, 0.4], "grid_rule": "multiples of the current amount, floored at the min"},
+    {"name": "loan_tenure_months", "type": "numeric", "min": 6, "max": 60, "risk_direction": "-", "source": "application",
+     "actionable": true, "grid": ["current", "+12", "+24"], "grid_rule": "capped at the max"},
+    {"name": "foir_after_loan", "type": "numeric", "min": 0, "max": 5, "risk_direction": "+", "source": "derived",
+     "derived": {"formula": "(existing_emi_total + emi(loan_amount, loan_tenure_months, new_loan_apr)) / monthly_income",
+                 "depends_on": ["monthly_income", "loan_amount", "loan_tenure_months", "existing_emi_total"],
+                 "existing_emi_total": "sum of EMIs on open non-card tradelines (bureau detail, not a model input)"}},
+    {"name": "age", "type": "numeric", "min": 21, "max": 65, "risk_direction": null, "source": "application", "sensitive": true},
+    {"name": "city_tier", "type": "numeric", "min": 1, "max": 3, "risk_direction": null, "source": "application", "sensitive": true},
+    {"name": "region_cluster", "type": "categorical", "levels": ["R1", "R2", "R3", "R4", "R5", "R6"],
+     "risk_direction": null, "source": "application", "sensitive": true,
+     "note": "synthetic PIN-code clusters"}
+  ],
+  "protected": {
+    "gender": {"model_input": false, "levels": ["F", "M"], "used_by": "bias tests only"}
+  },
+  "encoding": "Model rows are float arrays of the 19 inputs in the order listed in 'features'. Categorical and ordinal fields are integer codes = index in 'levels'. City tier is its number. Models do their own one-hot encoding inside the pipeline."
+}

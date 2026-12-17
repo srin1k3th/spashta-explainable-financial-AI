@@ -43,7 +43,7 @@ K! Hacks 4.0 Finals · FinTech track · 24-hour on-site build, Anna University, 
 
 ```
 Lender's model (black box) <-- predict_proba on batches --> Spashta engine (inside lender perimeter)
-                                                                  |--> Applicant screens (EN | TA | HI)
+                                                                  |--> Applicant screens (EN | TA)
                                                                   |--> Grievance console (officer) / audit console (auditor)
 ```
 
@@ -56,7 +56,7 @@ Lender's model (black box) <-- predict_proba on batches --> Spashta engine (insi
 
 Applicants see ranges; officers and auditors see exact values.
 
-**Badge (one wording on screens, slides, stimulus and script):** "**Confirmed driver.** Tested: this drove the model's result. It does not mean the record is correct." The native reviewer picks Tamil and Hindi meaning "affected the result", never "verified". They also rule on the prototype's Tamil "(சோதிக்கப்பட்டது)", meaning "tested/checked".
+**Badge (one wording on screens, slides, stimulus and script):** "**Confirmed driver.** Tested: this drove the model's result. It does not mean the record is correct." The native reviewer picks the Tamil meaning "affected the result", never "verified". They also rule on the prototype's Tamil "(சோதிக்கப்பட்டது)", meaning "tested/checked".
 
 ## 3. Data: one labelled-synthetic Indian-lending dataset
 
@@ -136,7 +136,7 @@ Applicants see ranges; officers and auditors see exact values.
 
 **Influence share (the one number shown per field):** φ_i ÷ Σφ⁺, where Σφ⁺ is the sum of the positive group values (the total push toward denial). It is rounded to 10% and labelled "of what separated you from applicants approved near the cut-off".
 
-**Reason codes:** about 25 (feature × direction × bucket), each with reviewed EN/TA/HI templates.
+**Reason codes:** about 25 (feature × direction × bucket), each with reviewed EN/TA templates.
 
 ### 4.3 The Confirmed-driver gate
 
@@ -261,7 +261,7 @@ We never suggest the ombudsman reviews commercial judgment.
 ### 4.8 Record, language, security
 
 - **Record:** JSON with input hash, model version hash, output, reasons with tests, routed sensitive drivers, error re-scores, flags, rows and timestamp. Records are SHA-256 hash-chained. **Replay** re-scores against the recorded version (Q&A).
-- **Language:** reviewed EN/TA/HI templates; the engine fills in the numbers. **The MUST path makes no LLM or external call.** On stage, Tamil sits beside English, with at most 2 reasons, because bilingual stacking doubles the length (FINDINGS).
+- **Language:** reviewed EN/TA templates; the engine fills in the numbers. **The MUST path makes no LLM or external call.** On stage, Tamil sits beside English, with at most 2 reasons, because bilingual stacking doubles the length (FINDINGS).
 - **Security:** against model extraction, in-perimeter, ≤ 3 options and ≤ 3 re-decisions per decision, rows logged. Against gaming, ranges only and results conditional on proof. Against explainer-fooling, the on-manifold test.
 
 ## 5. Trade-offs: each one is a dial with a number
@@ -292,7 +292,7 @@ We never suggest the ombudsman reviews commercial judgment.
 | F8 | EN/TA screens; grievance console; hash-chained record with replay | C |
 | F9 | Blind protocol: M4 and secret error split (built H8–H10), scoring (H14–17) | C |
 
-**SHOULD (after H14, in order):** S1 fragile and unfamiliar flags · S2 Hindi · S3 disclosure toggle and downloadable record · S4 cohort audit (Fairlearn) and EBM twin · S5 Slack-style scaffold fixture · S6 LLM polish behind a grounding check, Sarvam voice · S7 cached M2 screen.
+**SHOULD (after H14, in order):** S1 fragile and unfamiliar flags · S3 disclosure toggle and downloadable record · S4 cohort audit (Fairlearn) and EBM twin · S5 Slack-style scaffold fixture · S6 LLM polish behind a grounding check, Sarvam voice · S7 cached M2 screen.
 
 **CUT:** fraud, insurance and recommendation models; DiCE; random baselines; permutation nulls; live model upload; conformal sets; twin matching; agents; a multi-field proxy screen.
 
@@ -319,7 +319,7 @@ We never suggest the ombudsman reviews commercial judgment.
 |---|---|---|
 | A | Prototype fixes + hashes; `METHODS.md`; `CONTRACT.md` (`sensitive`, derived formulas); lane-A prompts | `TESTS.md` |
 | B | `GENERATOR_SPEC.md` (≈ 0.4% stale, dated enquiries, 30% no-bounce); `PERSONAS.md` with margins; `EVAL.md`; lane-B prompts | Fixture specs |
-| C | EN/TA copy for 3 screens + sensitive-driver copy; native Tamil review (badge first); comprehension check; deck skeleton | `BLIND_SPEC.md` + hash (sent to a third party before H0); Hindi; `REGPACK.md` (NBFC wording); `RUNBOOK.md` |
+| C | EN/TA copy for 3 screens + sensitive-driver copy; native Tamil review (badge first); comprehension check; deck skeleton | `BLIND_SPEC.md` + hash (sent to a third party before H0); `REGPACK.md` (NBFC wording); `RUNBOOK.md` |
 
 **Comprehension check:**
 - **Who:** 4–6 Tamil-speaking adults who aren't students; about 10 minutes each; verbal consent; no personal data kept.

@@ -1,6 +1,6 @@
 # Spashta master prompts (K! Hacks 4.0 Finals, 17–18 Dec 2026)
 
-> **In this build repo:** P0 is replaced by `AGENTS.md` (which `CLAUDE.md` imports), and the scope and lanes in `docs/SCOPE.md` override the session map below. Prompts P1–P20 still apply. Every prompt follows the AGENTS.md protocol: post a Build Brief and wait for "go", post a Build Report after, and take a break every 2 hours.
+> **In this build repo:** P0 is replaced by `AGENTS.md` (which `CLAUDE.md` imports), and the final build in `docs/SCOPE.md` overrides the scope, models, languages, lanes and session map below. Prompts P2–P20 are written for the **Loans** flow (lanes L-core, L-data, L-err, UI, Review); Recommendations and Fraud are specified in `docs/SCOPE.md` §3–4. Every prompt follows the AGENTS.md protocol: post a Build Brief and wait for "go", post a Build Report after, and take a break every 2 hours.
 
 Copy-paste prompts for tonight, tomorrow morning and the 24-hour build. They follow blueprint v6.1 (`blueprints/v6.md`); the section numbers (§) refer to it.
 
@@ -360,7 +360,7 @@ Pass check: eval/blind.md has the freeze commit, the hash match, the counts, and
 
 ```text
 The demo path is green. Work down the SHOULD list in order, one item at a time, each behind a config flag that stays OFF for the demo unless I turn it on:
-S1 fragile and unfamiliar flags (if not done) → S2 Hindi templates → S3 disclosure toggle and downloadable record → S4 cohort audit (Fairlearn) and EBM twin → S5 Slack-style scaffold fixture → S6 LLM polish behind a grounding check → S7 cached M2 screen.
+S1 fragile and unfamiliar flags (if not done) → S3 disclosure toggle and downloadable record → S4 cohort audit (Fairlearn) and EBM twin → S5 Slack-style scaffold fixture → S6 LLM polish behind a grounding check → S7 cached M2 screen.
 Don't touch the engine at the blind-freeze commit until C has published the blind score. Stop at H19 wherever you are: unfinished items are cut, not merged.
 
 Pass check, per item: P14's click-through still passes with the flag off.

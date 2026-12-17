@@ -136,6 +136,56 @@ function customerStatus(c) {
   return ["Application under review", "The bank’s decision will appear here.", "pending"];
 }
 
+const customerReasonLabels = {
+  max_dpd_12m: "Late payments in the past year",
+  enquiries_6m: "Recent credit checks",
+};
+
+function customerRecordCheck(finding) {
+  const latePayment = finding.field === "max_dpd_12m";
+  const enquiry = finding.field === "enquiries_6m";
+  const paymentValue = days => Number(days) === 0 ? t("Paid on time") : count(days) + " " + t("days late");
+  const title = latePayment ? "A late payment may be recorded incorrectly" :
+    enquiry ? "A credit check may be listed twice" : "Two records show different information";
+  const source = latePayment ? "Your bank statement shows a matching payment made on time." :
+    enquiry ? "Two entries have the same date and lender reference." : finding.source;
+  return wrap("section", "customer-record-check",
+    el("h5", t(title)), el("p", t(source)),
+    wrap("dl", "customer-record-values",
+      termPair("Credit record", latePayment ? paymentValue(finding.reported) : count(finding.reported)),
+      termPair("What the evidence suggests", latePayment ? paymentValue(finding.correction) : count(finding.correction))),
+    el("p", t(finding.changes_recommendation ? "Using the suggested correction changed the result of our check." :
+      "Using the suggested correction gave the same result in our check.")),
+    el("p", t("Record reference") + " · " + finding.evidence_ref, "muted"));
+}
+
+function customerExplanation(c, readOnly) {
+  const findings = (c.result.findings || []).filter(finding => finding?.field);
+  const reasons = c.result.reasons.filter(reason => reason.direction === "higher");
+  // A record comparison already explains the related reason.
+  const otherReasons = reasons.filter(reason => !findings.some(finding => finding.field === reason.field));
+  const parts = [];
+  if (c.decision === "rejected" && otherReasons.length) {
+    parts.push(el("p", t("These details may have played a part in the decision.")),
+      wrap("ul", "customer-reasons", ...otherReasons.map(reason =>
+        el("li", t(customerReasonLabels[reason.field] || labels[reason.field] || "Application details")))));
+  }
+  if (findings.length) {
+    parts.push(...findings.map(customerRecordCheck));
+    if (!readOnly) {
+      const pdf = el("a", t("Download the correction letter (PDF)"), "customer-text-link");
+      pdf.href = `/lan/applicant/${c.id}/packet.pdf`;
+      pdf.download = "";
+      parts.push(pdf);
+    }
+  }
+  if (c.decision === "rejected" && !parts.length) {
+    parts.push(el("p", t("There’s no single reason to show here. You can still ask the bank to review the decision.")));
+  }
+  return parts.length ? wrap("section", "customer-explanation",
+    el("h4", t(c.decision === "rejected" ? "Why was my loan declined?" : "Check your records")), ...parts) : null;
+}
+
 function applicationCard(c, openSections, readOnly = false) {
   const [title, next, tone] = customerStatus(c);
   const canUpdate = ["scored", "failed"].includes(c.status) && !c.online?.acceptance &&
@@ -148,35 +198,26 @@ function applicationCard(c, openSections, readOnly = false) {
     return section;
   };
   if (c.result) {
-    const info = [];
-    if (c.decision === "rejected") {
-      info.push(el("p", t("These details may have affected the decision."), "muted"),
-        wrap("ul", "", ...c.result.reasons.filter(reason => reason.direction === "higher").map(reason =>
-          el("li", t(labels[reason.field])))));
-    }
-    if (c.result.findings?.length) {
-      const pdf = el("a", t("Download the correction letter (PDF)"));
-      pdf.href = `/lan/applicant/${c.id}/packet.pdf`;
-      pdf.download = "";
-      info.push(...evidenceCards(c.result.findings));
-      if (!readOnly) info.push(pdf);
-    }
-    if (!readOnly) info.push(button(t("See what changing the loan could do"), () => whatIf(c), true));
-    if (info.length) supporting.push(detailsFor(c.decision === "rejected" ? "Why was my loan declined?" : "Check a different loan amount",
-      wrap("div", "stack", ...info)));
+    const explanation = customerExplanation(c, readOnly);
+    if (explanation) supporting.push(explanation);
+  }
+  if (!readOnly && c.decision === "rejected" && (!c.dispute || c.dispute.outcome === "documents_requested")) {
+    const key = c.id + "/dispute";
+    const [label, value] = noteControl(key, "What should the bank look at?");
+    const review = detailsFor(c.dispute ? "Reply to the bank" : "Ask the bank to review this",
+      wrap("div", "stack", label, button(t("Send to the bank"), async () => {
+        await api(`applicant/${c.id}/dispute`, { note: value() });
+        noteDrafts.delete(key);
+      })));
+    review.classList.add("customer-review-action");
+    supporting.push(review);
   }
   if (canUpdate && !readOnly) supporting.push(button(t("Change my application"), () => {
     fillForm(c.inputs, c);
     customerSection("apply", true);
   }, true));
-  if (!readOnly && c.decision === "rejected" && (!c.dispute || c.dispute.outcome === "documents_requested")) {
-    const key = c.id + "/dispute";
-    const [label, value] = noteControl(key, "What should the bank look at?");
-    supporting.push(detailsFor(c.dispute ? "Reply to the bank" : "Ask the bank to review this",
-      wrap("div", "stack", label, button(t("Send to the bank"), async () => {
-        await api(`applicant/${c.id}/dispute`, { note: value() });
-        noteDrafts.delete(key);
-      }))));
+  if (c.result && !readOnly) {
+    supporting.push(button(t("See what changing the loan could do"), () => whatIf(c), true));
   }
   const terms = onlineDetails(c, false, readOnly);
   return wrap("article", "customer-case stack case-" + tone,

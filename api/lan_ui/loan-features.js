@@ -55,6 +55,7 @@ function numberInput(name, value, min, max) {
 
 function loanDialog(title, ...contents) {
   const dialog = el("dialog", undefined, "panel loan-dialog");
+  dialog.setAttribute("aria-label", t(title));
   const error = el("p", "", "notice");
   error.dataset.dialogError = "";
   error.setAttribute("role", "status");
@@ -70,6 +71,21 @@ function loanDialog(title, ...contents) {
 function loanTerms(terms) {
   const pairs = breakdown.map(([label, key]) => [t(label), key === "apr_pct" ? terms[key].toFixed(2) + "%" : inr(terms[key])]);
   return stats(pairs);
+}
+
+function termPair(label, value) {
+  return wrap("div", "term-pair", el("dt", t(label)), el("dd", value));
+}
+
+function reviewTerms(quote) {
+  return wrap("section", "review-terms",
+    wrap("dl", "review-totals",
+      termPair("You pay each month", inr(quote.emi_inr)),
+      termPair("You repay in total", inr(quote.total_repayable_inr))),
+    wrap("dl", "review-costs",
+      termPair("Total interest", inr(quote.interest_inr)),
+      termPair("Processing fee", inr(quote.fee_inr)),
+      termPair("Yearly cost including fees (APR)", quote.apr_pct.toFixed(2) + "%")));
 }
 
 function readInputs(target) {
@@ -223,13 +239,18 @@ async function reviewSubmission() {
     const input = el("input");
     Object.assign(input, { type: "checkbox", required: formDefinition.required.includes(key) });
     consents[key] = input;
-    return wrap("label", "check-label", input, t(consentCopy[key]));
+    return wrap("label", "review-consent", input, el("span", t(consentCopy[key])));
   });
   const submit = el("button", t("Get my confirmation code"));
-  const consentForm = wrap("form", "stack", ...list, wrap("div", "actions", submit));
+  const permissions = wrap("fieldset", "review-permissions",
+    el("legend", t("Give the bank permission")),
+    el("p", t("Tick the first three boxes to continue. The last box is optional.")),
+    ...list);
+  const consentForm = wrap("form", "stack", permissions, submit);
   const { dialog, body } = loanDialog("Check your loan details",
     el("p", t(products[loanQuote.product]) + " · " + inr(loanQuote.amount_inr) + " · " + loanQuote.months + " " + t("months")),
-    loanTerms(loanQuote), el("h3", t("Give the bank permission")), consentForm);
+    reviewTerms(loanQuote), consentForm);
+  dialog.classList.add("loan-review");
   const id = requestId();
   const draft = { inputs, request_id: id, case_id: caseId, revision, purpose: form.elements.purpose.value,
     fixture: draftFixture, offer, gold_value: Number(form.elements.gold_value.value),
@@ -239,6 +260,10 @@ async function reviewSubmission() {
     perform(async () => {
       draft.consents = Object.fromEntries(Object.entries(consents).map(([key, check]) => [key, check.checked]));
       const challenge = await api("applicant/sign", draft);
+      const title = t("Enter your confirmation code");
+      dialog.querySelector("h2").textContent = title;
+      dialog.setAttribute("aria-label", title);
+      dialog.scrollTop = 0;
       confirmCode(body, challenge, id, "Confirm and submit", async confirmation => {
         const path = caseId ? `applicant/${caseId}/rescore` : "applicant/applications";
         await api(path, confirmation);

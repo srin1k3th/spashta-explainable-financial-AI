@@ -43,7 +43,6 @@ export async function overview(el) {
           ${kpi("Decisions explained", o.decisions)}${kpi("Declined", o.denied)}
           ${kpi("Declines with a confirmed driver", o.denied ? `${o.with_confirmed_driver}/${o.denied}` : "–")}
           ${kpi("Record errors that matter", o.error_suspects_matter)}${kpi("Open grievances", o.open_tickets)}
-          ${kpi("Customer re-checks", o.rechecks)}
         </div>
         <div class="two">
           <div class="card"><div class="row spread"><h2>Recent decisions</h2><a class="btn sm ghost" href="#/b/work">${icon("search")} Explain an applicant</a></div>

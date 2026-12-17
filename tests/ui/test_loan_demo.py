@@ -34,3 +34,4 @@ def test_decision_and_custom_terms(tmp_path, monkeypatch):
         inputs[{"loan_amount":"amount","loan_tenure_months":"months"}[c["field"]]] = c["to"]
     assert client.post("/api/review", json=inputs).json()["decision"]["outcome"] == "approved"
     assert client.post("/api/review",json={"persona":"farida","months":0}).status_code == 422
+    assert client.post("/api/review",json={"persona":"farida","months":6,"amount":1000000}).json()["detail"] == "instalment_range"

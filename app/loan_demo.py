@@ -128,6 +128,8 @@ def review(request: Application):
         a["application"]["loan_amount"] = request.amount
     if request.months is not None:
         a["application"]["loan_tenure_months"] = request.months
+    if to_model_row(a)["foir_after_loan"] > load_schema().feature("foir_after_loan")["max"]:
+        raise HTTPException(422, "instalment_range")
     with lock:
         eng = engine()
         d = eng.explain_applicant(a, decision_id=str(uuid4()))
@@ -155,3 +157,8 @@ def replay(digest: str):
         score = float(sock.score(body["inputs"], "replay", digest)[0])
         return {"matches": abs(score - body["outputs"]["score_logodds"]) <= 1e-6,
                 "score_logodds": score, "rows_by_step": sock.rows(digest)}
+
+
+@app.get("/api/examples/{name}")
+def saved_example(name: Literal["meena", "farida"]):
+    return FileResponse(Path(__file__).with_name("examples") / f"{name}.json")

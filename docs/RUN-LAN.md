@@ -71,3 +71,16 @@ To also run the legacy credit-workspace tests, rebuild their local ONNX artifact
 python -m fixtures.train_stack
 python -m pytest -q
 ```
+
+## Applicant and banker workflows
+
+The applicant page still starts with a synthetic profile and editable loan terms. Pick Meena, Arjun, or Farida, compare eligible offers, and review the live quote. The quote shows simulated product terms and an APR that includes the fee. The scoring model still uses its original repayment-burden formula.
+
+1. Select **Submit application**, grant the required consents, and select **Send signing code**. The demo displays the temporary six-digit code in the same dialog. Enter it to sign and queue the application. The applicant sees the recommendation before the banker decides.
+2. The banker can search by application reference, filter the queue, compare the stack with the logistic benchmark, inspect the applicant preview, and review the exact model outputs. Only the banker can approve or reject. The applicant can accept an approved offer with a separate code. The Key Fact Statement shows the synthetic cooling-off period.
+3. With the Meena profile, the source evidence identifies a disputed overdue-days value. Test the evidence in **What-if check** or download a draft PDF. The banker can request document references, dismiss the dispute, accept it for applicant rescore, or apply the supported correction and queue a new revision. The original decision record remains available for replay.
+4. In **Programs for you**, request a consultation. The banker can see the program's fit signals, disclosures, and talking points, and record follow-up or closure. Run **Model report** for the held-out risk book, calibration, model comparison, attribution repeatability, and offer-ranking audit.
+
+Sign-in still uses role passcodes. Signing and offer acceptance each use a short-lived, single-use simulated code. The applicant and banker sessions idle out while retaining the browser's synthetic applicant association for a subsequent sign-in. The bank console's **Audit** button uses the operator passcode by default. Set a distinct `SPASHTA_AUDITOR_CODE` before launch to assign a separate auditor credential.
+
+The server archives matched model versions for same-model checks and replay. Replay requires the archived ONNX model. A prior revision whose model was replaced before this upgrade may have no archived artifact. The risk book uses synthetic application-time records and held-out labels. Correction drafts and document replies stay inside the demo.

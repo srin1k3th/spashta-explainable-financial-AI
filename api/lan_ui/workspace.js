@@ -21,7 +21,7 @@ const labels = {
 };
 const statusNames = { queued: "Queued", scoring: "Scoring", scored: "Scored", failed: "Failed",
   approved: "Approved", rejected: "Rejected", accepted: "Accepted", dismissed: "Dismissed",
-  open: "Awaiting review", ready: "Ready", running: "Training", idle: "Awaiting training" };
+  documents_requested: "Documents requested", open: "Awaiting review", ready: "Ready", running: "Training", idle: "Awaiting training" };
 const percent = (n) => (n * 100).toFixed(2) + "%";
 const pp = (n) => (n > 0 ? "+" : "") + n.toFixed(2) + " pp";
 const duration = (ms) => ms >= 1000 ? (ms / 1000).toFixed(2) + " s" : ms.toFixed(1) + " ms";
@@ -59,11 +59,14 @@ function setNotice(text) {
 
 async function perform(action, control) {
   control.disabled = true;
-  setNotice("");
+  const inline = control.closest("dialog")?.querySelector("[data-dialog-error]");
+  if (inline) inline.hidden = true;
+  else setNotice("");
   try {
     await action();
   } catch (error) {
-    setNotice(error.message);
+    if (inline) { inline.textContent = t(error.message); inline.hidden = false; }
+    else setNotice(error.message);
   } finally {
     control.disabled = false;
   }
@@ -79,7 +82,7 @@ async function api(path, body, method = body === undefined ? "GET" : "POST") {
     const failure = new Error(typeof error.detail === "string" ? error.detail :
       Array.isArray(error.detail) ? "Check that all required fields and notes are filled in." : "Could not complete the request.");
     failure.status = res.status;
-    if (res.status === 401 && authenticated) showSignIn();
+    if (res.status === 401 && authenticated && path.startsWith(role + "/")) showSignIn();
     throw failure;
   }
   return res.status === 204 ? undefined : res.json();
@@ -95,6 +98,7 @@ function showSignIn() {
   authenticated = false;
   clearTimeout(retryTimer);
   if (socket) socket.close();
+  for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
   workspace.hidden = true;
   $("toolbar").hidden = true;
   $("sign-in").hidden = false;
@@ -111,6 +115,8 @@ async function connect() {
     $("sign-in").hidden = true;
     $("toolbar").hidden = false;
     workspace.hidden = false;
+    userToolbar();
+    if (role !== "monitor") trackActivity();
     render(initial);
     connection("Connecting");
     socket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/" + role);
@@ -261,7 +267,8 @@ function initApplicant() {
   for (const field of formDefinition.fields) {
     const control = el("input");
     Object.assign(control, { type: "number", name: field.key, min: field.min, max: field.max,
-      step: field.integer ? 1 : "any", required: true });
+      step: field.integer || field.key === "loan_amount" ? 1 : "any", required: true,
+      readOnly: formDefinition.locked.includes(field.key) });
     if (["occupation", "income_proof", "city_tier", "region_cluster"].includes(field.key)) {
       control.title = `Synthetic data code, ${field.min}–${field.max}`;
     }
@@ -270,35 +277,39 @@ function initApplicant() {
     fields.append(wrap("label", "", name, control));
   }
   const send = el("button", "Submit application");
+  send.type = "submit";
   const reset = button(t("Load synthetic example"), () => fillForm(formDefinition.example), true);
   reset.id = "load-example";
-  form = wrap("form", "", fields, wrap("div", "actions", send, reset));
+  const quote = el("section", undefined, "inline-quote");
+  quote.id = "quote-live";
+  quote.setAttribute("aria-live", "polite");
+  form = wrap("form", "", formSelection(), fields, quote, productOptions(), wrap("div", "actions", send, reset));
+  form.addEventListener("input", (event) => {
+    if (["loan_amount", "loan_tenure_months"].includes(event.target.name)) refreshQuote();
+  });
   editor = panel(t("Application details"), el("p", t("Enter a synthetic profile or load an example. Repayment burden is calculated from your application."), "muted"), form);
   applications = panel("Your applications");
   workspace.replaceChildren(wrap("div", "workspace-grid", editor, applications));
   fillForm(formDefinition.example);
-  let request;
-  form.onsubmit = (event) => {
+  form.onsubmit = event => {
     event.preventDefault();
-    perform(async () => {
-      const body = Object.fromEntries(new FormData(form).entries());
-      for (const key of Object.keys(body)) body[key] = Number(body[key]);
-      const fingerprint = JSON.stringify([form.dataset.case, body]);
-      request = request?.fingerprint === fingerprint ? request : { fingerprint, id: requestId() };
-      const path = form.dataset.case ? `applicant/${form.dataset.case}/rescore` : "applicant/applications";
-      const outcome = await api(path, { inputs: body, request_id: request.id });
-      request = undefined;
-      fillForm(formDefinition.example);
-      render(await api("applicant/state"));
-      setNotice(`${t("Application")} ${outcome.id.slice(0, 8)} · ${t("Revision")} ${outcome.revision} · ${t("Queued")}`);
-    }, send).then(updateSubmit);
+    perform(reviewSubmission, send).then(updateSubmit);
   };
 }
 
-function fillForm(values, caseId) {
-  form.dataset.case = caseId || "";
+function fillForm(values, existing, fixture = "meena") {
+  draftFixture = existing?.online?.fixture || fixture;
+  form.dataset.case = existing?.id || "";
+  form.dataset.revision = existing?.revision || "";
+  form.elements.fixture.value = draftFixture;
+  form.elements.fixture.disabled = Boolean(existing);
+  form.elements.purpose.value = existing?.online?.purpose || "other";
+  form.elements.gold_value.value = existing?.online?.gold_value || 0;
+  form.elements.willing_to_pledge.checked = existing?.online?.willing_to_pledge || false;
+  selectedProduct = existing?.online?.offer || "personal";
   for (const [field, value] of Object.entries(values)) form.elements.namedItem(field).value = value;
   translateEditor();
+  refreshQuote();
   editor.scrollIntoView({ block: "nearest" });
 }
 
@@ -329,7 +340,9 @@ function noteControl(key, placeholder) {
 function disputeDetails(dispute) {
   if (!dispute) return [];
   return [wrap("div", "", wrap("div", "meta", el("strong", t("Dispute")), tag(dispute.outcome)),
-    el("p", dispute.note, "note"), ...(dispute.review_note ? [el("p", dispute.review_note, "note muted")] : []))];
+    el("p", dispute.note, "note"), ...(dispute.review_note ? [el("p", dispute.review_note, "note muted")] : []),
+    ...(dispute.history?.length ? [details(t("History"), wrap("ul", "", ...dispute.history.map(item =>
+      el("li", dateTime(item.at) + " · " + t(item.step) + " · " + item.note))))] : []))];
 }
 
 function history(entries) {
@@ -342,63 +355,108 @@ function applicant() {
   if (!form) initApplicant();
   updateSubmit();
   const cases = state.cases.map(c => {
-    const canRescore = ["scored", "failed"].includes(c.status) && c.dispute?.outcome !== "open";
+    const canRescore = ["scored", "failed"].includes(c.status) &&
+      !["open", "documents_requested"].includes(c.dispute?.outcome) && !c.online?.acceptance;
     const actions = [];
     if (canRescore) {
-      actions.push(button(t("Edit and rescore"), () => fillForm(c.inputs, c.id), true));
+      actions.push(button(t("Edit and rescore"), () => fillForm(c.inputs, c), true));
     }
-    if (c.decision === "rejected" && !c.dispute) {
+    if (c.result) actions.push(button(t("What-if check"), () => whatIf(c), true));
+    if (c.result?.findings?.length) {
+      const pdf = el("a", t("Download correction draft"));
+      pdf.href = `/lan/applicant/${c.id}/packet.pdf`;
+      pdf.download = "";
+      actions.push(details(t("Evidence to review"), wrap("div", "stack", ...evidenceCards(c.result.findings), pdf)));
+    }
+    if (c.decision === "rejected" && (!c.dispute || c.dispute.outcome === "documents_requested")) {
       const key = c.id + "/dispute";
       const [label, value] = noteControl(key, "What should the banker review?");
-      actions.push(details(t("Dispute this decision"), wrap("div", "stack", label, button(t("Send dispute"), async () => {
+      actions.push(details(t(c.dispute ? "Reply with documents" : "Dispute this decision"), wrap("div", "stack", label, button(t("Send dispute"), async () => {
         await api(`applicant/${c.id}/dispute`, { note: value() });
         noteDrafts.delete(key);
       })), noteDrafts.has(key)));
     }
-    return wrap("article", "case", wrap("div", "meta", el("strong", c.id.slice(0, 8)), tag(c.decision || c.status)),
+    return wrap("article", "case", wrap("div", "meta", el("strong", c.reference), tag(c.decision || c.status)),
       el("p", t("Revision") + " " + c.revision + " · " + t(c.stage), "muted"),
-      ...(c.result ? [el("p", t(c.result.recommendation)),
-        wrap("ul", "", ...c.result.reasons.map(reason =>
-          el("li", `${t(labels[reason.field])} · ${t(reason.direction + " estimated risk")} (${t(reason.range)})`)))] : []),
-      ...disputeDetails(c.dispute), ...actions, ...history(c.history));
+      ...(c.result ? previewApplicantResult(c) : []),
+      ...(c.decision_note ? [el("p", c.decision_note, "note muted")] : []),
+      ...disputeDetails(c.dispute), ...actions, ...onlineDetails(c), ...history(c.history));
   });
   applications.replaceChildren(el("h2", t("Your applications")),
     ...(!state.model_ready ? [el("p", t("Waiting for the operator to train the model."), "muted")] : []),
-    ...(cases.length ? cases : [el("p", t("Submitted applications appear here."), "muted")]));
+    ...(cases.length ? cases : [el("p", t("Submitted applications appear here."), "muted")]),
+    ...consultationList(state.consults || [], false));
 }
 
 function banker() {
   const c = state.cases.find(c => c.id === selected) || state.cases[0];
-  const queue = panel("Application queue", ...state.cases.map(item => {
-    const control = button(item.id.slice(0, 8) + " · " + (item.dispute?.outcome === "open" ? "Dispute open" :
-      statusNames[item.decision || item.status]), () => { selected = item.id; banker(); }, true);
-    control.classList.add("queue-item");
-    control.setAttribute("aria-pressed", item.id === c?.id);
-    return control;
-  }), ...(!c ? [el("p", "Waiting for an application.", "muted")] : []));
-  const decision = c?.status === "scored" && !c.decision ? wrap("div", "actions", ...[
-    ["Approve", "approved"], ["Reject", "rejected"],
-  ].map(([label, decision]) => button(label, () =>
-    api(`banker/${c.id}/decision`, { decision, revision: c.revision }), decision === "rejected"))) : "";
+  const decision = c?.status === "scored" && !c.decision ? [
+    ...(() => {
+      const [label, value] = noteControl(c.id + "/decision", "Optional decision note");
+      const input = label.querySelector("textarea");
+      input.required = false;
+      return [label, wrap("div", "actions", ...[
+        ["Approve", "approved"], ["Reject", "rejected"],
+      ].map(([label, decision]) => button(label, async () => {
+        await api(`banker/${c.id}/decision`, { decision, revision: c.revision, note: input.value });
+        noteDrafts.delete(c.id + "/decision");
+      }, decision === "rejected")))];
+    })(),
+  ] : [];
   const actions = [];
   if (c?.dispute?.outcome === "open") {
     const key = c.id + "/review";
     const [label, value] = noteControl(key, "Review note for the applicant");
-    actions.push(label, wrap("div", "actions", ...[
-      ["Accept dispute", "accepted"], ["Dismiss dispute", "dismissed"],
-    ].map(([label, outcome]) => button(label, async () => {
-      await api(`banker/${c.id}/review`, { outcome, note: value(), revision: c.revision });
-      noteDrafts.delete(key);
-    }, outcome === "dismissed"))));
+    const choices = [
+      ["Accept dispute", "accepted", false], ["Ask for documents", "documents_requested", false],
+      ["Dismiss dispute", "dismissed", false],
+      ...(c.result?.findings?.length ? [["Accept correction and rescore", "accepted", true]] : []),
+    ];
+    actions.push(label, wrap("div", "actions", ...choices.map(([label, outcome, apply_correction]) =>
+      button(label, async () => {
+        await api(`banker/${c.id}/review`, { outcome, note: value(), revision: c.revision, apply_correction });
+        noteDrafts.delete(key);
+      }, outcome !== "accepted"))));
   }
-  workspace.replaceChildren(wrap("div", "workspace-grid", queue, wrap("div", "stack", ...(c ? [
-    panel("Application " + c.id.slice(0, 8), wrap("p", "meta", tag(c.decision || c.status), `Revision ${c.revision} · ${c.stage}`),
-      decision, ...disputeDetails(c.dispute), ...actions,
-      details("Submitted inputs", table(["Field", "Value"], Object.entries(c.inputs).map(([key, value]) => [
-        labels[key], count(value),
-      ]))), ...history(c.history)),
-    ...explanations(c.result),
-  ] : [panel("Review workspace", el("p", "Open an application to inspect its score and take action.", "muted"))]))));
+  const workbench = [];
+  if (c) {
+    if (["scored", "failed"].includes(c.status) && !c.online?.acceptance &&
+        !["open", "documents_requested"].includes(c.dispute?.outcome)) {
+      workbench.push(button("Edit and rescore", () => editBankCase(c), true));
+    }
+    workbench.push(button("Applicant preview", async () => {
+      const views = await api(`banker/${c.id}/details`);
+      loanDialog("Applicant preview", el("p", views.applicant.reference),
+        ...(views.applicant.result ? previewApplicantResult(views.applicant) : []), ...onlineDetails(views.applicant, true));
+    }, true));
+    if (c.result) {
+      workbench.push(button("Default risk", async () => {
+        const modal = loanDialog("Default risk", el("p", "Testing swaps against low-risk reference records…", "muted"));
+        try { modal.body.replaceChildren(riskPanel(await api(`banker/${c.id}/risk`))); }
+        catch (error) { modal.body.replaceChildren(el("p", error.message, "notice")); }
+      }, true), button("Model comparison", async () => {
+        const result = await api(`banker/${c.id}/compare`);
+        loanDialog("Model comparison", el("p", result.agree ? "Both models recommend the same outcome on identical inputs." :
+          "The models differ on identical inputs. The credit stack supplies the live recommendation.", "muted"),
+        table(["Model", "Version", "Default estimate", "Cutoff"], [result.stack, result.challenger].map(model =>
+          [model.name, model.version.slice(0, 12), percent(model.probability), percent(model.cutoff)])));
+      }, true), button("Decision record", () => caseRecord(c), true));
+    }
+    workbench.push(button("Program fit", async () => {
+      const result = await api(`banker/${c.id}/programs`);
+      loanDialog("Program fit", ...result.items.map(program => programCard(program, [], true)));
+    }, true));
+  }
+  workspace.replaceChildren(wrap("div", "workspace-grid",
+    wrap("div", "stack", bankerQueue(c), ...consultationList(state.consults || [], true)),
+    wrap("div", "stack", ...(c ? [
+      panel("Application " + c.reference, wrap("p", "meta", tag(c.decision || c.status), `Revision ${c.revision} · ${c.stage}`),
+        ...decision, ...disputeDetails(c.dispute), ...actions, wrap("div", "actions", ...workbench),
+        details("Submitted inputs", table(["Field", "Value"], Object.entries(c.inputs).map(([key, value]) => [
+          labels[key], count(value),
+        ]))), ...onlineDetails(c, true), ...showFindings(c), ...history(c.history)),
+      ...explanations(c.result),
+    ] : [panel("Review workspace", el("p", "Open an application to inspect its score and take action.", "muted"))]))));
 }
 
 function translatePage() {
@@ -425,7 +483,8 @@ $("language").onclick = () => {
   localStorage.setItem("spashta-language", language);
   translatePage();
   translateEditor();
-  if (form) applicant();
+  if (authenticated) userToolbar();
+  if (form) { refreshQuote(); applicant(); }
 };
 $("sign-in").onsubmit = (event) => {
   event.preventDefault();
@@ -436,4 +495,4 @@ $("sign-in").onsubmit = (event) => {
     await connect();
   }, login.querySelector("button"));
 };
-connect();
+window.addEventListener("DOMContentLoaded", connect, { once: true });

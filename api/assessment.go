@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -43,7 +44,11 @@ func assessmentEndpoints(mux *http.ServeMux, model credit.Model, llm *narrator, 
 				Assessment credit.Assessment            `json:"assessment"`
 				Input      *credit.LendingClubApplicant `json:"lendingclub_inputs"`
 				Token      string                       `json:"explanation_token"`
-			}{Assessment: a, Input: input, Token: token})
+				Initial    map[string]narrative         `json:"initial_explanations"`
+			}{Assessment: a, Input: input, Token: token, Initial: map[string]narrative{
+				"en": explain(context.Background(), nil, a, "en"),
+				"ta": explain(context.Background(), nil, a, "ta"),
+			}})
 			return
 		}
 		writeJSON(w, assessmentResponse{Result: a.Review, Assessment: a, Token: token})

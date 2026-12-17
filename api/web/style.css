@@ -34,3 +34,24 @@ summary { cursor: pointer; font-weight: 650; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .83rem; }
 
 .bank-answer { font-weight: 750; font-size: 28px; margin: 0 0 6px; }
+
+#summary { font-size: clamp(19px, 3.3vw, 25px); line-height: 1.35; font-weight: 650; }
+.bank-comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 16px 0 8px; }
+.bank-comparison[hidden] { display: none; }
+.comparison-case { border: 1px solid #c6d5ce; border-radius: 9px; background: #f6faf7; padding: 12px; }
+.comparison-tested { border-color: #a6c9b8; background: #edf7f1; }
+.comparison-case h3, .finding-section h3 { font-size: 1rem; margin: 0 0 7px; }
+.comparison-case dl { margin: 7px 0 0; }
+.comparison-case dt, #principal-note { color: #435d55; font-size: .86rem; }
+.decision-badge { display: inline-block; font-weight: 700; border-radius: 5px; padding: 0 8px; }
+.badge-no { color: #59342d; background: #f2dfd9; }
+.badge-yes { color: #174b3c; background: #d6ede0; }
+.finding-section { border-top: 1px solid #d5e0d9; padding-top: 12px; margin-top: 12px; }
+#plan, #still-no, #reasons { margin: 8px 0; padding-inline-start: 21px; }
+#bank-apply { margin-top: 5px; }
+#bank-result p { margin-top: 6px; }
+@media (max-width: 420px) {
+  main { padding-left: 14px; padding-right: 14px; }
+  .evidence { padding: 14px; }
+  .comparison-case { padding: 8px; }
+}

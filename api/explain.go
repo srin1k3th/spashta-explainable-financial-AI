@@ -51,6 +51,7 @@ type narrative struct {
 	Summary string   `json:"summary"`
 	Reasons []string `json:"reasons"`
 	Plan    []string `json:"improvement_plan"`
+	StillNo []string `json:"still_no,omitempty"`
 }
 
 func (n *narrator) choose(ctx context.Context, a credit.Assessment, lang string) (presentation, error) {
@@ -62,9 +63,11 @@ func (n *narrator) choose(ctx context.Context, a credit.Assessment, lang string)
 		Reasons  []credit.Reason    `json:"tested_reasons"`
 		Options  []credit.Option    `json:"tested_improvement_options"`
 		Probes   []credit.BankProbe `json:"observed_bank_probes,omitempty"`
+		Finding  string             `json:"finding,omitempty"`
 	}{Language: lang, Source: a.Source, Decision: a.Decision, Reasons: a.Reasons, Options: a.Options}
 	if a.Bank != nil {
-		facts.Probes = a.Bank.Probes
+		facts.Probes = a.Bank.Findings.Successes
+		facts.Finding = a.Bank.Findings.Kind
 	}
 	content, err := json.Marshal(facts)
 	if err != nil {
@@ -136,7 +139,7 @@ func explain(ctx context.Context, n *narrator, a credit.Assessment, lang string)
 	copy := explanationCopy[lang]
 	output.Summary = copy[a.Decision][reasonStyle]
 	if a.Bank != nil {
-		return explainBank(output, a.Bank, copy, planStyle)
+		return explainBank(output, a.Bank, lang, reasonStyle, planStyle)
 	}
 	for _, reason := range a.Reasons {
 		output.Reasons = append(output.Reasons, copy[reason.Code][reasonStyle])
@@ -151,52 +154,8 @@ func explain(ctx context.Context, n *narrator, a credit.Assessment, lang string)
 	return output
 }
 
-func explainBank(output narrative, trace *credit.BankTrace, copy map[string][2]string, style int) narrative {
-	if trace.BaselineReply == "yes" {
-		return output
-	}
-	output.Reasons = append(output.Reasons, copy["bank_scope"][0])
-	seen := make(map[string]bool)
-	for _, probe := range trace.Probes {
-		if probe.BankReply != "yes" || seen[probe.Code] {
-			continue
-		}
-		seen[probe.Code] = true
-		line := copy[probe.Code][style]
-		switch probe.Code {
-		case "bank_shorter_term":
-			line = fmt.Sprintf(line, probe.Term)
-		case "bank_lower_amount":
-			line = fmt.Sprintf(line, probe.LoanAmount)
-		case "bank_lower_dti":
-			line = fmt.Sprintf(line, *probe.DTIPercent)
-		case "bank_term_and_amount":
-			line = fmt.Sprintf(line, probe.Term, probe.LoanAmount)
-		case "bank_term_and_dti":
-			line = fmt.Sprintf(line, probe.Term, *probe.DTIPercent)
-		}
-		output.Plan = append(output.Plan, line)
-		if len(output.Plan) == 3 {
-			break
-		}
-	}
-	if len(output.Plan) == 0 {
-		output.Plan = append(output.Plan, copy["bank_no_flip"][0])
-	}
-	return output
-}
-
 var explanationCopy = map[string]map[string][2]string{
 	"en": {
-		"bank_yes":                      {"The simulated bank returned Yes for these exact inputs."},
-		"bank_no":                       {"The simulated bank returned No for this application.", "The original application received No from the simulated bank."},
-		"bank_scope":                    {"The bank supplies a binary reply. Each change below was tested by sending a separate application to the same simulated bank."},
-		"bank_no_flip":                  {"All tested variations of this application received No."},
-		"bank_shorter_term":             {"Changing only the term to %d months returned Yes.", "A %d-month term returned Yes with the other inputs held fixed."},
-		"bank_lower_amount":             {"Changing only the request to $%d returned Yes.", "The same application with a $%d request returned Yes."},
-		"bank_lower_dti":                {"Changing only debt-to-income to %.2f%% returned Yes.", "The same application with a debt-to-income ratio of %.2f%% returned Yes."},
-		"bank_term_and_amount":          {"The %d-month, $%d scenario returned Yes.", "The bank returned Yes when the term was %d months and the request was $%d."},
-		"bank_term_and_dti":             {"The %d-month scenario with %.2f%% debt-to-income returned Yes.", "The bank returned Yes for a %d-month term and %.2f%% debt-to-income together."},
 		"declined":                      {"The application was declined because its estimated risk exceeded the demo model’s limit.", "The demo model declined the application. Here are the factors that raised its risk estimate."},
 		"threshold_passed":              {"The application met the demo model’s risk limit. The lender still makes the final decision."},
 		"policy_review_required":        {"A separate policy check still requires a reviewer."},
@@ -211,15 +170,6 @@ var explanationCopy = map[string]map[string][2]string{
 		"lower_monthly_debt":            {"We tested monthly debt payments of ₹%d.", "If your monthly debt payments fall to ₹%d, ask the lender to reassess."},
 	},
 	"ta": {
-		"bank_yes":                      {"இந்த விவரங்களுடன் மாதிரி வங்கி ஆம் என்று பதிலளித்தது."},
-		"bank_no":                       {"இந்த விண்ணப்பத்திற்கு மாதிரி வங்கி இல்லை என்று பதிலளித்தது.", "மாதிரி வங்கி அசல் விண்ணப்பத்திற்கு இல்லை என்று பதிலளித்தது."},
-		"bank_scope":                    {"வங்கி ஆம் அல்லது இல்லை என்று பதிலளிக்கிறது. கீழுள்ள ஒவ்வொரு மாற்றமும் அதே மாதிரி வங்கியில் தனியாகச் சோதிக்கப்பட்டது."},
-		"bank_no_flip":                  {"சோதித்த எல்லா மாற்றங்களுக்கும் மாதிரி வங்கி இல்லை என்று பதிலளித்தது."},
-		"bank_shorter_term":             {"கடன் காலத்தை மட்டும் %d மாதங்களாக மாற்றியபோது ஆம் என்ற பதில் கிடைத்தது.", "மற்ற விவரங்கள் மாறாமல் %d மாதக் காலத்திற்கு ஆம் என்ற பதில் கிடைத்தது."},
-		"bank_lower_amount":             {"கடன் தொகையை மட்டும் $%d ஆக மாற்றியபோது ஆம் என்ற பதில் கிடைத்தது.", "$%d கோரிய அதே விண்ணப்பத்திற்கு ஆம் என்ற பதில் கிடைத்தது."},
-		"bank_lower_dti":                {"கடன்-வருமான விகிதத்தை மட்டும் %.2f%% ஆக மாற்றியபோது ஆம் என்ற பதில் கிடைத்தது.", "%.2f%% கடன்-வருமான விகிதம் கொண்ட அதே விண்ணப்பத்திற்கு ஆம் என்ற பதில் கிடைத்தது."},
-		"bank_term_and_amount":          {"%d மாதக் காலமும் $%d கடன் தொகையும் உள்ள சோதனைக்கு ஆம் என்ற பதில் கிடைத்தது.", "%d மாதக் காலமும் $%d தொகையும் சேர்த்துச் சோதித்தபோது வங்கி ஆம் என்றது."},
-		"bank_term_and_dti":             {"%d மாதக் காலமும் %.2f%% கடன்-வருமான விகிதமும் உள்ள சோதனைக்கு ஆம் என்ற பதில் கிடைத்தது.", "%d மாதக் காலமும் %.2f%% கடன்-வருமான விகிதமும் சேர்த்துச் சோதித்தபோது வங்கி ஆம் என்றது."},
 		"declined":                      {"மாதிரி கணித்த இடர் அதன் வரம்பை மீறியதால் விண்ணப்பம் நிராகரிக்கப்பட்டது.", "மாதிரி விண்ணப்பத்தை நிராகரித்தது. இடர் மதிப்பை உயர்த்திய காரணங்கள் கீழே உள்ளன."},
 		"threshold_passed":              {"இந்தக் கணிப்பு மாதிரியின் இடர் வரம்புக்குள் வந்தது. இறுதி முடிவைக் கடன் வழங்குநர் எடுப்பார்."},
 		"policy_review_required":        {"தனி கடன் விதியின்படி அதிகாரியின் ஆய்வு தேவை."},

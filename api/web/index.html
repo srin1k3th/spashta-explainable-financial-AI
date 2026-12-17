@@ -31,8 +31,37 @@
         <button id="restore" type="button" data-copy="restore">Return to Meena’s case</button>
       </form>
     </details>
-    <section class="evidence" id="lendingclub-inputs" hidden>
-      <h2 data-copy="lendingInputs">Bank application inputs</h2>
+    <p id="status" role="status"></p>
+    <section id="explanation" class="evidence" hidden aria-live="polite">
+      <h2 id="explanation-title"></h2>
+      <p id="summary"></p>
+      <div id="bank-comparison" class="bank-comparison" hidden>
+        <div class="comparison-case">
+          <h3 data-copy="originalCase">Original application</h3>
+          <span class="decision-badge badge-no" data-copy="bankNo">No</span>
+          <dl id="original-values"></dl>
+        </div>
+        <div class="comparison-case comparison-tested">
+          <h3 data-copy="testedCase">Bank-confirmed alternative</h3>
+          <span class="decision-badge badge-yes" data-copy="bankYes">Yes</span>
+          <dl id="tested-values"></dl>
+        </div>
+      </div>
+      <p id="principal-note" hidden data-copy="principalNote">Principal per month is the loan amount divided by the term. Actual payments include interest and any fees.</p>
+      <ul id="reasons"></ul>
+      <div class="finding-section" id="still-no-section" hidden>
+        <h3 data-copy="stillNo">Changes that still got No</h3>
+        <ul id="still-no"></ul>
+      </div>
+      <div id="plan-section" class="finding-section" hidden>
+        <h3 id="plan-heading">What to do next</h3>
+        <ol id="plan"></ol>
+        <button id="bank-apply" type="button" data-copy="applyTested" hidden>Try these inputs</button>
+      </div>
+      <p id="source"></p>
+    </section>
+    <details class="evidence" id="lendingclub-inputs" hidden>
+      <summary data-copy="lendingInputs">Edit bank application</summary>
       <p data-copy="lendingNote">Send a test application to the separately running simulated bank. The bank responds with Yes or No.</p>
       <form id="lendingclub-application">
         <div class="inputs">
@@ -45,25 +74,15 @@
         <button id="lendingclub-assess" type="submit" data-copy="assess">Assess test application</button>
         <button id="lendingclub-reset" type="button" data-copy="reset">Reset example</button>
       </form>
-    </section>
-    <p id="status" role="status"></p>
-    <section id="bank-result" class="evidence" hidden aria-live="polite">
-      <h2 data-copy="bankResponse">Bank response</h2>
-      <p class="bank-answer" id="bank-answer"></p>
+    </details>
+    <details id="bank-result" class="evidence" hidden aria-live="polite">
+      <summary data-copy="bankDetails">Test details</summary>
+      <p id="bank-answer"></p>
       <p id="bank-surrogate"></p>
       <p id="bank-agreement"></p>
       <p id="bank-queries"></p>
-    </section>
-    <section id="explanation" class="evidence" hidden aria-live="polite">
-      <h2 id="explanation-title"></h2>
-      <p id="summary"></p>
-      <ul id="reasons"></ul>
-      <div id="plan-section" hidden>
-        <h2 data-copy="plan">Tested improvement plan</h2>
-        <ol id="plan"></ol>
-      </div>
-      <p id="source"></p>
-    </section>
+      <p id="bank-source"></p>
+    </details>
     <details class="evidence" id="decision-json" hidden>
       <summary data-copy="json">Decision JSON</summary>
       <pre id="decision-json-body"></pre>

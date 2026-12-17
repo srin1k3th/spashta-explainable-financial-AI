@@ -3,8 +3,11 @@ const translations = {
     syntheticMode: "Meena’s case", bankMode: "Simulated bank", lendingProfile: "LendingClub-trained simulator · Test application",
     bankResponse: "Bank response", bankYes: "Yes", bankNo: "No", bankLearned: "Spashta model predicted",
     bankAgreement: "Agreement on held-out test applications", bankQueries: "Live bank requests", bankOffline: "The simulated bank did not return a decision.",
-    bankExplanation: "What the bank returned in our tests",
-    lendingInputs: "Bank application inputs", fico: "FICO score", annualUSD: "Annual income (USD)",
+    bankExplanation: "What changed the bank’s answer", bankNoChange: "What the tests showed",
+    bankDetails: "Test details", originalCase: "Original application", testedCase: "Bank-confirmed alternative",
+    principalLabel: "Principal per month", principalNote: "Principal per month is the loan amount divided by the term. Actual payments include interest and any fees.",
+    stillNo: "Changes that still got No", bankNext: "What to do next", applyTested: "Try these inputs", modulesMonths: "months",
+    lendingInputs: "Edit bank application", fico: "FICO score", annualUSD: "Annual income (USD)",
     dti: "Debt-to-income ratio (%)", loanUSD: "Requested loan (USD)", reset: "Reset example", json: "Decision JSON",
     lendingNote: "Send a test application to the separately running simulated bank. The bank responds with Yes or No.",
     profile: "Meena · Synthetic applicant", title: "Loan decision review",
@@ -30,8 +33,11 @@ const translations = {
     syntheticMode: "மீனாவின் விண்ணப்பம்", bankMode: "மாதிரி வங்கி", lendingProfile: "LendingClub தரவில் பயிற்சி பெற்ற மாதிரி வங்கி",
     bankResponse: "வங்கியின் பதில்", bankYes: "ஆம்", bankNo: "இல்லை", bankLearned: "Spashta மாதிரியின் கணிப்பு",
     bankAgreement: "பயிற்சியில் பயன்படுத்தாத விண்ணப்பங்களில் பொருத்தம்", bankQueries: "வங்கிக்கு அனுப்பிய கோரிக்கைகள்", bankOffline: "மாதிரி வங்கியிடமிருந்து முடிவு கிடைக்கவில்லை.",
-    bankExplanation: "சோதனையில் வங்கி அளித்த பதில்கள்",
-    lendingInputs: "வங்கி விண்ணப்ப விவரங்கள்", fico: "FICO மதிப்பெண்", annualUSD: "ஆண்டு வருமானம் (USD)",
+    bankExplanation: "வங்கியின் பதிலை மாற்றியது எது?", bankNoChange: "சோதனை முடிவுகள்",
+    bankDetails: "சோதனை விவரங்கள்", originalCase: "அசல் விண்ணப்பம்", testedCase: "வங்கி ஆம் என்ற மாற்று",
+    principalLabel: "மாதத்திற்கு அசல் தொகை", principalNote: "இது கடன் தொகையைக் கால அளவால் வகுத்த மதிப்பு. உண்மையான தவணையில் வட்டியும் கட்டணங்களும் சேரும்.",
+    stillNo: "இல்லை என்ற பதில் கிடைத்த மாற்றங்கள்", bankNext: "அடுத்து என்ன செய்யலாம்", applyTested: "இந்த விவரங்களைச் சோதியுங்கள்", modulesMonths: "மாதங்கள்",
+    lendingInputs: "வங்கி விண்ணப்ப விவரங்களைத் திருத்து", fico: "FICO மதிப்பெண்", annualUSD: "ஆண்டு வருமானம் (USD)",
     dti: "கடன்-வருமான விகிதம் (%)", loanUSD: "கோரும் கடன் (USD)", reset: "மாதிரியை மீட்டமை", json: "முடிவின் JSON",
     lendingNote: "தனி மாதிரி வங்கிக்கு சோதனை விண்ணப்பம் அனுப்பப்படுகிறது. வங்கி ஆம் அல்லது இல்லை என்று பதிலளிக்கும்.",
     profile: "மீனா · மாதிரி விண்ணப்பதாரர்", title: "கடன் முடிவு மறுஆய்வு",
@@ -89,8 +95,11 @@ function render() {
   byId("assess").disabled = state.busy;
   byId("restore").disabled = state.busy;
   byId("explanation").hidden = !state.decision;
-  byId("explanation-title").textContent = lendingClub ? copy.bankExplanation : copy.explanation;
   const bank = state.decision?.assessment.bank;
+  byId("explanation-title").textContent = lendingClub
+    ? (bank?.findings.minimal_yes_scenarios.length ? copy.bankExplanation : copy.bankNoChange)
+    : copy.explanation;
+  const explanation = state.explanation ?? state.decision?.initial_explanations?.[state.language];
   byId("bank-result").hidden = !bank;
   if (bank) {
     byId("bank-answer").textContent = bank.bank_reply === "yes" ? copy.bankYes : copy.bankNo;
@@ -98,11 +107,16 @@ function render() {
     byId("bank-agreement").textContent = `${copy.bankAgreement} ${bank.holdout_matches}/${bank.holdout_queries}`;
     byId("bank-queries").textContent = `${copy.bankQueries} ${bank.live_bank_requests}`;
   }
-  byId("summary").textContent = state.explanation?.summary ?? (state.explaining ? copy.explaining : "");
-  renderList("reasons", state.explanation?.reasons ?? []);
-  renderList("plan", state.explanation?.improvement_plan ?? []);
-  byId("plan-section").hidden = !state.explanation?.improvement_plan.length;
-  byId("source").textContent = copy[state.explanation?.source] ?? "";
+  renderBankComparison(bank?.findings, copy);
+  byId("summary").textContent = explanation?.summary ?? (state.explaining ? copy.explaining : "");
+  renderList("reasons", explanation?.reasons ?? []);
+  renderList("still-no", explanation?.still_no ?? []);
+  byId("still-no-section").hidden = !explanation?.still_no?.length;
+  renderList("plan", explanation?.improvement_plan ?? []);
+  byId("plan-heading").textContent = lendingClub ? copy.bankNext : copy.plan;
+  byId("plan-section").hidden = !explanation?.improvement_plan.length;
+  byId("bank-source").textContent = lendingClub ? (copy[state.explanation?.source] ?? "") : "";
+  byId("source").textContent = lendingClub ? "" : (copy[state.explanation?.source] ?? "");
   byId("reviewer").hidden = !state.ticket;
   byId("request").disabled = state.busy || Boolean(state.ticket);
   byId("replay").disabled = state.busy;
@@ -123,6 +137,37 @@ function render() {
     addDetail(list, copy.payments, result.matched_payment_ids.join(", ") || "—");
     addDetail(list, copy.version, result.model_version);
     addDetail(list, copy.hash, state.ticket.audit_hash);
+  }
+}
+
+function renderBankComparison(findings, copy) {
+  const best = findings?.minimal_yes_scenarios?.[0];
+  byId("bank-comparison").hidden = !best;
+  byId("bank-apply").hidden = !best;
+  byId("principal-note").hidden = !findings?.monthly_principal_only;
+  if (!best) return;
+
+  const original = findings.original_application;
+  const before = byId("original-values");
+  const after = byId("tested-values");
+  before.replaceChildren();
+  after.replaceChildren();
+  const locale = state.language === "ta" ? "ta-IN" : "en-US";
+  const usd = new Intl.NumberFormat(locale, {style: "currency", currency: "USD", maximumFractionDigits: 2});
+  const format = (key, value) => {
+    if (key === "loan_amount_usd") return usd.format(value);
+    if (key === "dti_percent") return `${value}%`;
+    return `${value} ${copy.modulesMonths}`;
+  };
+  for (const [key, label] of [["term_months", copy.tenure], ["loan_amount_usd", copy.loanUSD], ["dti_percent", copy.dti]]) {
+    if (best[key] === undefined) continue;
+    addDetail(before, label, format(key, original[key]));
+    addDetail(after, label, format(key, best[key]));
+  }
+  const principal = findings.monthly_principal_only;
+  if (principal) {
+    addDetail(before, copy.principalLabel, usd.format(principal.before_cents / 100));
+    addDetail(after, copy.principalLabel, usd.format(principal.after_cents / 100));
   }
 }
 
@@ -212,5 +257,15 @@ function submitAssessment(event) {
 byId("application").addEventListener("submit", submitAssessment);
 byId("lendingclub-application").addEventListener("submit", submitAssessment);
 byId("lendingclub-reset").addEventListener("click", () => assess(true));
+byId("bank-apply").addEventListener("click", () => {
+  const evidence = state.decision.assessment.bank.findings;
+  const scenario = evidence.minimal_yes_scenarios[0];
+  const form = byId("lendingclub-application");
+  for (const [key, value] of Object.entries(evidence.original_application)) {
+    form.elements.namedItem(key).value = scenario[key] ?? value;
+  }
+  byId("lendingclub-inputs").open = true;
+  byId("lendingclub-assess").focus();
+});
 byId("restore").addEventListener("click", () => assess(true));
 assess(true);

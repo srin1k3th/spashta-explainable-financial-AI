@@ -1,0 +1,14 @@
+numpy
+scipy
+scikit-learn
+fastapi
+uvicorn
+httpx
+pytest
+lightgbm
+skl2onnx
+onnxruntime
+xgboost
+onnxmltools
+shap==0.51.0
+lime==0.2.0.1

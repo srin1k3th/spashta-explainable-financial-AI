@@ -23,6 +23,7 @@ from loans.data.api import OUT
 from loans.data.checks import persona
 from record.chain import RecordChain, canonical_json, loans_entry
 
+from app.application_input import SourceApplication
 from app.console import ConsoleCase, prepare, router
 
 app = FastAPI(title="Spashta Loan Review")
@@ -229,9 +230,27 @@ def review(request: Application):
     return run_review(a)
 
 
+@app.post("/api/console/editor-template")
+def editor_template(request: ConsoleCase):
+    a = SourceApplication.model_validate(prepare(request))
+    return {
+        "record": a.model_dump(mode="json"),
+        "schema": SourceApplication.model_json_schema(),
+    }
+
+
+@app.post("/api/console/application")
+def score_application(request: SourceApplication):
+    a = request.model_dump(mode="json")
+    return inspected_review(a)
+
+
 @app.post("/api/console/review")
 def console_review(request: ConsoleCase):
-    a = prepare(request)
+    return inspected_review(prepare(request))
+
+
+def inspected_review(a):
     result = run_review(a)
     result["model_inputs"] = to_model_row(a)
     result["source_records"] = a

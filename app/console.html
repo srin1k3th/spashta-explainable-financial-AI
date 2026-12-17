@@ -153,6 +153,37 @@
         gap: 12px;
       }
     }
+    #editor details {
+      margin: 8px 0;
+      padding: 7px 10px;
+      border: 1px solid #d5dfd8;
+      border-radius: 4px;
+    }
+    #editor summary {
+      cursor: pointer;
+      font-weight: 650;
+    }
+    #editor label {
+      display: grid;
+      grid-template-columns: minmax(105px, 1fr) minmax(90px, 1fr);
+      gap: 8px;
+      align-items: center;
+      margin: 7px 0;
+      font-weight: 450;
+    }
+    #editor input,
+    #editor select {
+      width: 100%;
+      min-width: 0;
+      font: inherit;
+      padding: 5px;
+      border: 1px solid #abbcaf;
+      border-radius: 4px;
+    }
+    #editor button {
+      font-size: 12px;
+      margin: 3px;
+    }
   </style>
   <header>
     <strong>Spashta</strong><a href="/applicant">Applicant preview</a
@@ -163,7 +194,7 @@
     <div id="layout">
       <section>
         <h2>Request</h2>
-        <label for="op">Operation</label
+        <label for="op">What do you want to test?</label
         ><select id="op"></select>
         <p id="hint"></p>
         <div class="row" id="presets">
@@ -171,8 +202,12 @@
           ><select id="preset"></select>
         </div>
         <p><code id="endpoint"></code></p>
-        <label for="body">Request JSON</label
-        ><textarea id="body" spellcheck="false"></textarea>
+        <div id="editor"></div>
+        <details id="raw">
+          <summary>Request JSON</summary>
+          <label for="body" hidden>Request JSON</label
+          ><textarea id="body" spellcheck="false"></textarea>
+        </details>
         <div class="row">
           <button id="run">Run request</button
           ><button id="reset">Reset input</button
@@ -182,7 +217,7 @@
       <section>
         <h2>Response</h2>
         <p id="status" role="status">
-          Run an operation to inspect its response.
+          Edit the application and run it to see the result.
         </p>
         <div class="row" id="views" hidden>
           <label for="view">Inspect</label
@@ -197,6 +232,7 @@
       <ol id="history"></ol>
     </section>
   </main>
+  <script src="/console/editor.js"></script>
   <script>
     const $ = (id) => document.getElementById(id),
       pretty = (x) => (typeof x === "string" ? x : JSON.stringify(x, null, 2));
@@ -260,6 +296,14 @@
       busy = false,
       active,
       shown;
+    add(
+      "application",
+      "Score a loan application",
+      "POST",
+      "/api/console/application",
+      "Edit the application, credit report and statement below. The model recalculates repayment burden, utilisation and other derived inputs when you score it.",
+      () => ({}),
+    );
     add(
       "review",
       "Bank X · live review",
@@ -359,7 +403,9 @@
     }
     actions.forEach((a) => option($("op"), a.id, a.label));
     Object.keys(cases).forEach((k) => option($("preset"), k, k));
-    function reset() {
+    let version = 0;
+    async function reset() {
+      const generation = ++version;
       active = actions.find((a) => a.id === $("op").value);
       $("hint").textContent = active.hint;
       $("endpoint").textContent =
@@ -367,9 +413,62 @@
         " " +
         active.path +
         (active.id === "replay" ? "{digest}" : "");
-      $("presets").style.display = active.id === "review" ? "flex" : "none";
+      $("presets").style.display = ["review", "application"].includes(active.id)
+        ? "flex"
+        : "none";
       $("body").disabled = !active.body;
       $("body").value = active.body ? pretty(active.body()) : "";
+      const form = ["application", "credit", "bank", "surrogate"].includes(
+        active.id,
+      );
+      $("editor").replaceChildren();
+      $("raw").open = !form;
+      $("body").readOnly = form;
+      $("run").textContent =
+        active.id === "application" ? "Score application" : "Run request";
+      $("run").disabled = false;
+      $("suite").disabled = false;
+      if (!form) return;
+      let data, schema;
+      if (active.id === "application") {
+        $("suite").disabled = $("run").disabled = true;
+        $("body").value = "";
+        $("editor").textContent = "Loading application…";
+        try {
+          const res = await fetch("/api/console/editor-template", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: pretty(cases[$("preset").value]),
+          });
+          if (!res.ok) throw Error("Unable to load application");
+          const template = await res.json();
+          if (generation !== version) return;
+          data = template.record;
+          schema = template.schema;
+        } catch (e) {
+          if (generation === version) {
+            $("editor").textContent = e.message;
+            $("suite").disabled = false;
+          }
+          return;
+        }
+      } else {
+        data = structuredClone(active.body());
+        schema = {
+          properties: Object.fromEntries(
+            Object.keys(data).map((k) => [
+              k,
+              { type: k === "dti_percent" ? "number" : "integer" },
+            ]),
+          ),
+        };
+      }
+      const sync = () => {
+        $("body").value = pretty(data);
+      };
+      recordEditor($("editor"), schema, data, sync);
+      sync();
+      $("suite").disabled = $("run").disabled = false;
     }
     $("op").onchange = $("preset").onchange = $("reset").onclick = reset;
     function state(on) {
@@ -521,7 +620,10 @@
         const begin = performance.now();
         $("status").textContent = "Checking " + name + "…";
         try {
-          const r = await request(actions[0], body),
+          const r = await request(
+              actions.find((a) => a.id === "review"),
+              body,
+            ),
             d = r.data.decision;
           record(r);
           if (r.status !== 200) {

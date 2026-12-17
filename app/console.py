@@ -179,3 +179,10 @@ def service(action: str, payload: dict):
         status_code=result.status_code,
         media_type=result.headers.get("content-type", "text/plain").split(";")[0],
     )
+
+
+@router.get("/console/editor.js")
+def editor_script():
+    return FileResponse(
+        Path(__file__).with_name("editor.js"), media_type="text/javascript"
+    )

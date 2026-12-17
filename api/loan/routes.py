@@ -197,18 +197,7 @@ def install(require, require_auditor):
     async def packet_pdf(case_id: str, request: Request):
         demo, owner = require(request, "applicant")
         draft = packet(demo.get_case(case_id, owner))
-        item = draft["entry"]
-        data = await asyncio.to_thread(wf.packet_pdf, [
-            "Synthetic case | In-app grievance desk",
-            f"Application {draft['ref']} | Revision {draft['revision']}",
-            f"Entry: {item['field']}",
-            f"Reported value: {item['reported']} | Statement evidence suggests: {item['correction']}",
-            f"Evidence: {item['source']} ({item['evidence_ref']})",
-            "On the recorded model this correction " + ("would change" if item["changes_recommendation"]
-                                                        else "would leave in place") + " the recommendation.",
-            f"Recorded model: {draft['model']}",
-            "Draft for review. It is not submitted to an external bureau.",
-        ])
+        data = await asyncio.to_thread(wf.packet_pdf, draft)
         return Response(data, media_type="application/pdf",
                         headers={"Content-Disposition": f'attachment; filename="{draft["ref"]}-correction.pdf"'})
 

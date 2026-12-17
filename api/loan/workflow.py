@@ -184,25 +184,70 @@ def evidence_findings(inputs, fixture):
             for field, reported, corrected, source, ref in EVIDENCE.get(fixture, ()) if inputs.get(field) == reported]
 
 
-def packet_pdf(lines):
-    """Export a plain, single-page synthetic correction draft."""
+def packet_pdf(draft):
+    """Render the recorded evidence and model recheck as a customer-facing letter."""
     from io import BytesIO
+    from xml.sax.saxutils import escape
+
+    from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
-    from reportlab.pdfgen.canvas import Canvas
-    from textwrap import wrap
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+    entry = draft["entry"]
+    fields = {
+        "max_dpd_12m": ("Late payments in the past year", "The bank statement shows a matching payment made on time."),
+        "enquiries_6m": ("Recent credit checks", "Two credit checks have the same date and lender reference."),
+    }
+    label, evidence = fields.get(entry["field"], (entry["field"].replace("_", " ").capitalize(), entry["source"]))
+    recorded, correction = entry["reported"], entry["correction"]
+    if entry["field"] == "max_dpd_12m":
+        recorded, correction = ("Paid on time" if days == 0 else f"{days:g} days late"
+                                for days in (recorded, correction))
+    ink = colors.HexColor("#14282a")
+    green = colors.HexColor("#21664f")
+    muted = colors.HexColor("#53676a")
+    styles = {
+        "brand": ParagraphStyle("Brand", fontName="Helvetica-Bold", fontSize=11, leading=15, textColor=green),
+        "title": ParagraphStyle("Title", fontName="Times-Bold", fontSize=33, leading=37, textColor=ink),
+        "section": ParagraphStyle("Section", fontName="Helvetica-Bold", fontSize=13, leading=17, textColor=ink),
+        "body": ParagraphStyle("Body", fontSize=11, leading=16, textColor=ink),
+        "meta": ParagraphStyle("Meta", fontSize=9, leading=14, textColor=muted),
+    }
+
+    def line(value, style="body"):
+        return Paragraph(escape(str(value)), styles[style])
 
     out = BytesIO()
-    page = Canvas(out, pagesize=A4)
-    page.setTitle("Spashta correction draft")
-    page.setFont("Helvetica-Bold", 20)
-    page.drawString(48, 775, "Spashta | Correction draft")
-    page.setFont("Helvetica", 11)
-    y = 746
-    for line in lines:
-        for part in wrap(line, 88):
-            page.drawString(48, y, part)
-            y -= 18
-    page.save()
+    doc = SimpleDocTemplate(out, pagesize=A4, leftMargin=48, rightMargin=48, topMargin=52, bottomMargin=48,
+                            title="Spashta correction letter", author="Spashta")
+    comparison = Table([
+        [line("Credit record", "meta"), line("What the evidence suggests", "meta")],
+        [line(recorded, "section"), line(correction, "section")],
+    ], colWidths=[doc.width / 2 - 6] * 2)
+    comparison.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#e8f1e9")),
+        ("LINEBEFORE", (1, 0), (1, -1), 1, colors.white),
+        ("LEFTPADDING", (0, 0), (-1, -1), 14),
+        ("TOPPADDING", (0, 0), (-1, 0), 10),
+        ("BOTTOMPADDING", (0, -1), (-1, -1), 11),
+    ]))
+    result = ("The automated check passed with the suggested correction." if entry["below_cutoff"] else
+              "The automated check still flagged the application for review with the suggested correction.")
+    doc.build([
+        line("SPASHTA  /  DRAFT FOR BANK REVIEW", "brand"), Spacer(1, 13),
+        line("Credit record correction", "title"), Spacer(1, 10),
+        line(f"Application {draft['ref']}  ·  Revision {draft['revision']}", "meta"), Spacer(1, 25),
+        line(label, "section"), Spacer(1, 8), comparison, Spacer(1, 13),
+        line(evidence), line(f"Evidence reference {entry['evidence_ref']}", "meta"), Spacer(1, 22),
+        line("What the recheck found", "section"), Spacer(1, 5), line(result),
+        line("The bank makes the final decision."), Spacer(1, 22),
+        line("Next step", "section"), Spacer(1, 5),
+        line("Use the dispute conversation in your application to ask the bank to review the record."),
+        Spacer(1, 27),
+        line("Demo case · This draft is for in-app review.", "meta"),
+        line(f"Recorded model ID {draft['model']}", "meta"),
+    ])
     return out.getvalue()
 
 

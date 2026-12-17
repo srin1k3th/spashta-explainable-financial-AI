@@ -262,3 +262,6 @@ td .tag { white-space:normal; }
   .review-totals, .customer-record-values { grid-template-columns:1fr; }
   .review-totals .term-pair + .term-pair { border-inline-start:0; border-top:1px solid var(--line); }
 }
+.customer-reason-title { font-weight:700; }
+.customer-reasons { display:grid; gap:.65rem; }
+.customer-repayment-reason { display:grid; gap:.35rem; margin-block:.25rem; }

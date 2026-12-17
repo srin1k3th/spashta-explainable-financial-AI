@@ -87,17 +87,21 @@ body[data-role=banker] .top{position:sticky;top:0;z-index:3;padding-inline:max(2
 body[data-role=banker] main{max-width:1700px;padding-inline:max(2vw,16px)}
 body[data-role=banker] h2,body[data-role=banker] h3{font-family:Georgia,serif}
 body[data-role=banker] .intro h1{font-size:clamp(2rem,4vw,3.25rem)}
-.console-shell{display:grid;grid-template-columns:minmax(195px,225px) minmax(0,1fr);gap:1.2rem;align-items:start}
-.console-nav{position:sticky;top:84px;max-height:calc(100dvh - 100px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:.65rem;padding:.85rem}
-.console-nav .eyebrow,.nav-footer{margin:.5rem}
-.console-nav a{display:flex;align-items:center;gap:.65rem;padding:.62rem .5rem;color:var(--ink);text-decoration:none;border-radius:.4rem;line-height:1.3}
-.console-nav a:hover,.console-nav a[aria-current=page]{color:var(--accent);background:var(--soft)}
+.console-shell{display:grid;gap:.75rem}
+.console-nav{
+  display:flex;align-items:center;gap:.25rem;overflow-x:auto;padding:0 .45rem;
+  background:var(--panel);border:1px solid var(--line);border-radius:.55rem;
+}
+.console-nav a{
+  display:flex;flex:none;align-items:center;min-height:44px;padding:.45rem .5rem;
+  border-block-end:2px solid transparent;color:var(--muted);font-size:.85rem;text-decoration:none;white-space:nowrap;
+}
+.console-nav a:hover,.console-nav a[aria-current=page]{color:var(--ink);border-block-end-color:currentColor}
 .console-nav a[aria-current=page]{font-weight:700}
-.nav-mark{width:1.15rem;text-align:center;color:var(--accent);font-size:1.1rem}
-.nav-footer{font-size:.77rem;border-top:1px solid var(--line);padding-top:.65rem}
+.console-nav a:focus-visible{outline-offset:-3px}
 .console-content,.console-content .workspace-grid{min-width:0}
-.console-content>.workspace-grid{grid-template-columns:minmax(180px,.72fr) minmax(0,2fr)}
-.console-twocol,.model-grid{display:grid;gap:1rem;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+.console-content>.workspace-grid{grid-template-columns:minmax(230px,280px) minmax(0,1fr);gap:.85rem}
+.console-twocol,.model-grid{display:grid;align-items:start;gap:.85rem;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
 .model-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .console-content>.stack>.stats{grid-template-columns:repeat(auto-fit,minmax(135px,1fr));margin-top:0}
 .console-content>.stack>.stats .stat{padding:.8rem 1rem;background:var(--panel);border:1px solid var(--line);border-radius:.65rem}
@@ -105,16 +109,17 @@ body[data-role=banker] .intro h1{font-size:clamp(2rem,4vw,3.25rem)}
 button.table-link{background:transparent;border:0;padding:.18rem;color:var(--accent);text-align:left;text-decoration:underline;text-underline-offset:.15rem}
 .status-approved{color:var(--accent);background:var(--soft)}
 .status-rejected{color:var(--negative);background:#faeded}
-@media(max-width:1100px){.console-content>.workspace-grid{grid-template-columns:1fr}}
-@media(max-width:860px){.console-shell{grid-template-columns:1fr}.console-nav{position:static;display:flex;align-items:center;gap:.3rem;overflow:auto;white-space:nowrap}.console-nav .eyebrow,.nav-footer{display:none}.console-nav a{flex:none}.console-content>.stack>.stats{grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}}
+@media(max-width:900px){.console-content>.workspace-grid{grid-template-columns:1fr}}
+@media(max-width:860px){.console-content>.stack>.stats{grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}}
 @media(max-width:620px){.top{height:auto;min-height:64px;padding-block:.5rem;gap:.5rem;flex-wrap:wrap}.role-nav{order:5;width:100%}.console-twocol,.model-grid{grid-template-columns:1fr}}
-body[data-role=banker].signed-in .intro{justify-content:end;margin-bottom:1rem}
-body[data-role=banker].signed-in .intro>div:first-child{display:none}
-.console-heading{margin:0 0 .2rem}
-.console-heading h1{font-size:clamp(2rem,3.5vw,3.25rem)}
-body[data-role=banker].signed-in main{padding-top:1.25rem}
-body[data-role=banker].signed-in .intro{margin-bottom:.65rem}
-.console-heading{margin-bottom:0}
+body[data-role=banker].signed-in main{padding-top:.65rem;padding-bottom:2rem}
+body[data-role=banker].signed-in main > .intro{display:none}
+.console-content{gap:.85rem}
+.console-heading,.console-title{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem .8rem}
+.console-heading{justify-content:space-between}
+.console-heading h1{margin:0;font-size:clamp(1.7rem,2.8vw,2.6rem)}
+.console-heading #toolbar .actions{gap:.35rem}
+.console-heading #toolbar button{padding:.4rem .6rem;font-size:.85rem}
 
 body[data-role=applicant].signed-in main{max-width:900px;padding-top:2rem}
 body[data-role=applicant].signed-in .role-nav{display:none}
@@ -194,7 +199,7 @@ td .tag { white-space:normal; }
 .case-pending { border-inline-start:3px solid var(--status-attention); }
 
 .banker-queue .stats { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; }
-.banker-queue .stat { padding:.55rem .55rem .65rem; background:var(--soft); border:1px solid var(--line); border-radius:.4rem; }
+.banker-queue .stat { padding:.45rem .55rem; background:var(--bg); border:1px solid var(--line); border-radius:.4rem; }
 .banker-queue-item { display:flex; flex-wrap:wrap; align-items:center; gap:.42rem; justify-content:space-between; }
 .banker-queue-item .mono { min-width:0; }
 .banker-queue-list { max-height:19rem; overflow:auto; }
@@ -205,10 +210,6 @@ td .tag { white-space:normal; }
 .monitor-grid .panel > h2 { margin-bottom:.8rem; }
 .monitor-grid .stats .stat { overflow-wrap:anywhere; }
 
-@media(max-width:860px) {
-  .console-nav { max-width:100%; }
-  .console-nav a { overflow-wrap:normal; }
-}
 @media(max-width:620px) {
   .top { column-gap:.6rem; }
   #role-name { display:none; }
@@ -277,43 +278,43 @@ td .tag { white-space:normal; }
 .customer-repayment-reason { display:grid; gap:.35rem; margin-block:.25rem; }
 
 /* Banker workflow */
-body[data-role=banker] .console-nav a[aria-current=page] { box-shadow:inset 3px 0 var(--accent); }
+body[data-role=banker] .tag { color:var(--ink); background:var(--bg); }
+.console-content .stat strong { color:var(--ink); }
+.console-content .panel { padding:.85rem 1rem; }
+.console-content .stack { gap:.8rem; }
 .console-content table thead { background:var(--bg); color:var(--ink); }
 .console-content th { font-weight:700; }
 .console-content table td, .console-content table th { padding-inline:.6rem; }
-.console-content tbody tr:hover { background:var(--soft); }
-.console-content .table-link[aria-pressed=true] { color:var(--accent); background:var(--soft); }
+.console-content .table-link[aria-pressed=true] { font-weight:800; }
 
 .review-shortcuts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.75rem; }
 button.review-shortcut {
   display:flex; align-items:center; justify-content:space-between; gap:.6rem;
-  text-align:start; padding:.85rem 1rem; border-inline-start:4px solid var(--line);
+  text-align:start; padding:.6rem .8rem;
 }
-button.review-shortcut.has-items { background:var(--status-attention-bg); color:var(--status-attention); border-inline-start-color:currentColor; }
 button.review-shortcut:hover { border-color:currentColor; }
 .review-shortcut strong { font-size:1.4rem; font-variant-numeric:tabular-nums; }
 .banker-queue-item { flex-direction:column; align-items:flex-start; gap:.45rem; }
-.banker-queue-item[aria-pressed=true] { border-inline-start:4px solid var(--accent); }
+.banker-queue-item[aria-pressed=true] { border-color:var(--muted); background:var(--bg); }
 .banker-queue-reference { min-width:0; color:var(--muted); font-size:.8rem; display:grid; gap:.15rem; }
 .banker-queue-reference .mono { color:var(--ink); font-size:.87rem; }
 .banker-case-title { gap:.4rem .75rem; align-items:baseline; }
 .banker-case-title h2 { margin:0; overflow-wrap:anywhere; }
 .banker-revision { font-size:.86rem; margin:.35rem 0 0; }
 .banker-decision-note { margin:.55rem 0 0; padding-inline-start:.65rem; border-inline-start:2px solid var(--line); }
-.banker-case-review > .stats { margin:.7rem 0 1rem; }
+.banker-case-review > .stats { margin:.45rem 0 .7rem; }
 .banker-case-review > .stats .stat { border-top:0; }
 .banker-case-review .stat span, .banker-fraud .stat span { font-size:.83rem; }
 .banker-case-review .stat strong { overflow-wrap:anywhere; }
 
 .banker-score-summary, .banker-evidence, .banker-payment-status {
-  border:1px solid var(--line); border-inline-start:4px solid var(--score-border,var(--status-info));
-  border-radius:.55rem; padding:.8rem .9rem; margin:.8rem 0; background:var(--score-background,var(--soft));
+  border:1px solid var(--line); border-radius:.45rem;
+  padding:.65rem .75rem; margin:.6rem 0; background:var(--panel);
 }
-.score-attention, .banker-evidence { --score-border:var(--status-attention); --score-background:var(--status-attention-bg); }
 .banker-score-header h3, .banker-evidence h3 { margin:0; }
 .banker-score-summary .stats { margin:.65rem 0 0; gap:.6rem .85rem; }
 .banker-score-summary .stat { border-top-color:#0002; }
-.banker-score-summary .stat:first-child strong { font-size:1.45rem; color:var(--score-border,var(--status-info)); }
+.banker-score-summary .stat:first-child strong { font-size:1.35rem; }
 .banker-supported { border-top:1px solid #0002; padding-top:.55rem; margin-top:.6rem; }
 .banker-supported ul { display:flex; flex-wrap:wrap; list-style:none; padding:0; gap:.35rem; margin:.35rem 0 0; }
 .banker-supported li { background:var(--panel); border:1px solid var(--line); padding:.14rem .55rem; border-radius:.35rem; }
@@ -323,10 +324,7 @@ button.review-shortcut:hover { border-color:currentColor; }
 .banker-diagnostics details { margin:0; }
 .banker-case-review .decision-actions, .banker-fraud .decision-actions { gap:.65rem; background:var(--bg); }
 .banker-case-review .decision-actions h3, .banker-fraud .decision-actions h3 { margin:0; }
-button.action-approve { border-color:var(--status-good); color:var(--status-good); }
-button.action-reject { border-color:var(--status-bad); color:var(--status-bad); }
-button.action-approve:hover { background:var(--status-good-bg); }
-button.action-reject:hover { background:var(--status-bad-bg); }
+.console-content .workbench-tools { margin-top:.65rem; }
 
 @media(max-width:620px) {
   .review-shortcuts { grid-template-columns:1fr; gap:.5rem; }
@@ -334,7 +332,7 @@ button.action-reject:hover { background:var(--status-bad-bg); }
   .banker-queue-item { flex-direction:row; align-items:center; }
   .banker-score-summary .stats, .banker-case-review > .stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
-@media(min-width:1101px) and (min-height:760px) {
+@media(min-width:901px) and (min-height:760px) {
   .banker-queue { position:sticky; top:84px; max-height:calc(100dvh - 100px); overflow:auto; }
   .banker-queue-list { max-height:min(19rem,27vh); }
 }

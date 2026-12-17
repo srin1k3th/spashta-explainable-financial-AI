@@ -308,14 +308,11 @@ function banker() {
     const input = label.querySelector("textarea");
     input.required = false;
     decision.push(details("Add decision note", label, Boolean(input.value)),
-      wrap("div", "actions", ...[["Approve", "approved"], ["Reject", "rejected"]].map(([label, decision]) => {
-        const control = button(label, async () => {
+      wrap("div", "actions", ...[["Approve", "approved"], ["Reject", "rejected"]].map(([label, decision]) =>
+        button(label, async () => {
           await api(`banker/${c.id}/decision`, { decision, revision: c.revision, note: input.value });
           noteDrafts.delete(c.id + "/decision");
-        }, true);
-        control.classList.add(decision === "approved" ? "action-approve" : "action-reject");
-        return control;
-      })));
+        }, true))));
   }
   const actions = [];
   if (c?.dispute?.outcome === "open") {

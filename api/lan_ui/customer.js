@@ -137,9 +137,34 @@ function customerStatus(c) {
 }
 
 const customerReasonLabels = {
-  max_dpd_12m: "Late payments in the past year",
+  max_dpd_12m: "Late payments listed on your credit record",
   enquiries_6m: "Recent credit checks",
+  loan_tenure_months: "How long you asked to repay the loan",
+  card_utilisation_pct: "How much of your credit card limit you use",
+  income_proof: "How you showed your income",
+  work_tenure_months: "How long you’ve been in your current work",
+  income_regularity: "How regularly you receive income",
+  months_with_lender: "How long you’ve been with this lender",
 };
+
+function repaymentReason(c) {
+  const sameAmount = (c.result.scenarios || []).filter(option => option.amount === c.inputs.loan_amount);
+  const passing = sameAmount.find(option => option.below_cutoff);
+  const requested = t("You asked to pay back {amount} over {months} months.")
+    .replace("{amount}", inr(c.inputs.loan_amount))
+    .replace("{months}", count(c.inputs.loan_tenure_months));
+  let tested = "";
+  if (passing) {
+    tested = t("At the same loan amount, the automated check passed with {months} months to repay. The bank would still need to decide.")
+      .replace("{months}", count(passing.months));
+  } else if (sameAmount.length) {
+    const formatter = new Intl.ListFormat(language === "ta" ? "ta-IN" : "en-IN");
+    const periods = formatter.format(sameAmount.map(option => count(option.months)));
+    tested = t("At the same loan amount, the check still flagged the application at {periods} months.")
+      .replace("{periods}", periods);
+  }
+  return wrap("div", "customer-repayment-reason", el("p", requested), ...(tested ? [el("p", tested)] : []));
+}
 
 function customerRecordCheck(finding) {
   const latePayment = finding.field === "max_dpd_12m";
@@ -154,21 +179,29 @@ function customerRecordCheck(finding) {
     wrap("dl", "customer-record-values",
       termPair("Credit record", latePayment ? paymentValue(finding.reported) : count(finding.reported)),
       termPair("What the evidence suggests", latePayment ? paymentValue(finding.correction) : count(finding.correction))),
-    el("p", t(finding.changes_recommendation ? "Using the suggested correction changed the result of our check." :
-      "Using the suggested correction gave the same result in our check.")),
+    el("p", t(finding.below_cutoff ?
+      "After correcting this entry in the test, the application passed the automated check. The bank would still need to decide." :
+      "After correcting this entry in the test, the automated check still flagged the application for review.")),
     el("p", t("Record reference") + " · " + finding.evidence_ref, "muted"));
 }
 
 function customerExplanation(c, readOnly) {
   const findings = (c.result.findings || []).filter(finding => finding?.field);
   const reasons = c.result.reasons.filter(reason => reason.direction === "higher");
-  // A record comparison already explains the related reason.
-  const otherReasons = reasons.filter(reason => !findings.some(finding => finding.field === reason.field));
   const parts = [];
-  if (c.decision === "rejected" && otherReasons.length) {
-    parts.push(el("p", t("These details may have played a part in the decision.")),
-      wrap("ul", "customer-reasons", ...otherReasons.map(reason =>
-        el("li", t(customerReasonLabels[reason.field] || labels[reason.field] || "Application details")))));
+  if (c.decision === "rejected") {
+    const flagged = c.result.recommendation === "Review advised";
+    parts.push(el("p", t(flagged ?
+      "The automated check flagged this application for review. The bank made the final decision." :
+      "The application passed the automated check. The bank made the final decision.")));
+    if (flagged && reasons.length) {
+      parts.push(el("p", t("What raised the estimated risk of missed payments"), "customer-reason-title"),
+        wrap("ul", "customer-reasons", ...reasons.map(reason => wrap("li", "",
+          el("strong", t(customerReasonLabels[reason.field] || labels[reason.field] || "Application details")),
+          ...(reason.field === "loan_tenure_months" ? [repaymentReason(c)] : [])))));
+    } else if (flagged) {
+      parts.push(el("p", t("The automated check didn’t identify a specific detail to show here.")));
+    }
   }
   if (findings.length) {
     parts.push(...findings.map(customerRecordCheck));
@@ -178,9 +211,6 @@ function customerExplanation(c, readOnly) {
       pdf.download = "";
       parts.push(pdf);
     }
-  }
-  if (c.decision === "rejected" && !parts.length) {
-    parts.push(el("p", t("There’s no single reason to show here. You can still ask the bank to review the decision.")));
   }
   return parts.length ? wrap("section", "customer-explanation",
     el("h4", t(c.decision === "rejected" ? "Why was my loan declined?" : "Check your records")), ...parts) : null;
@@ -217,7 +247,7 @@ function applicationCard(c, openSections, readOnly = false) {
     customerSection("apply", true);
   }, true));
   if (c.result && !readOnly) {
-    supporting.push(button(t("See what changing the loan could do"), () => whatIf(c), true));
+    supporting.push(button(t("Test a different amount or repayment time"), () => whatIf(c), true));
   }
   const terms = onlineDetails(c, false, readOnly);
   return wrap("article", "customer-case stack case-" + tone,

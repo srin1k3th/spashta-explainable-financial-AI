@@ -401,3 +401,11 @@ body[data-role=applicant].signed-in .intro #toolbar button { min-height:48px; }
 .dispute-message p { margin:.2rem 0 0; }
 .dispute-event { font-weight:700; }
 .dispute-composer { border-top:1px solid var(--line); padding-top:.7rem; margin-top:.75rem; }
+
+body[data-role=applicant] > .top { display:none; }
+.customer-header-controls { display:flex; align-items:center; gap:.45rem; }
+.customer-header-controls button { white-space:nowrap; }
+@media(max-width:460px) {
+  body[data-role=applicant].signed-in .intro { grid-template-columns:minmax(0,1fr); }
+  .customer-header-controls { justify-content:flex-end; }
+}

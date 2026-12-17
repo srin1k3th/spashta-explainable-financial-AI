@@ -429,6 +429,12 @@ function translatePage() {
 }
 
 document.body.dataset.role = role;
+if (role === "applicant") {
+  const toolbar = $("toolbar");
+  const controls = wrap("div", "customer-header-controls", $("language"));
+  toolbar.before(controls);
+  controls.append(toolbar);
+}
 translatePage();
 $("language").onclick = () => {
   language = language === "ta" ? "en" : "ta";

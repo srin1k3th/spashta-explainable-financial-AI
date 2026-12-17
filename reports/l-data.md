@@ -41,3 +41,10 @@ Run `python -m pytest tests/l-data -q -s -p no:cacheprovider` with plugin autolo
 
 ## 12:17 IST · Task 2 Build Brief
 Train one 12-unit MLP using 40k observed rows. Check ONNX parity, calibration at 55%, SHA-256, test AUC and approval, and H3 margins with counted leave-one-out. Use the contract Meena values and an illustrative high-FOIR Farida. No tuning. Estimate 10–15 minutes.
+## Task 2 Build Report
+
+All 3 H3 tests passed in 5.89 seconds. M1 denied Meena at **+0.681 log-odds** and approved her at **−0.421** after correcting only the stale DPD. It was the top leave-one-out driver at 1.063. L-core also marked it confirmed. Farida was denied at **+0.506**. L-core greyed her FOIR reason and confirmed amount and tenure, so the broader “all reasons confirmed” story remains unmet. I made no adjustments.
+
+`loans/data/train.py` fit the 12-unit MLP in 40 iterations and exported ONNX in 8.13 seconds. Calibration approval was 55%, test approval 54.62%, test AUC 0.7727 and threshold −3.008882. SHA-256 matched and maximum probability error was `1.004e-7`. `checks.check()` took 1.01 seconds for 10,000 test, 5,000 reference, 3 persona and 212 unique deletion rows. All three L-core decisions validated.
+
+Run `python -m loans.data.train` once after generation, then `python -m loans.data.checks`. Commit `47f7e8e` — `H3 [L-data] freeze Bank X pipeline, personas and measured gate before fitting`. The model and data stay local in `loans/data/out/`. Next is R.

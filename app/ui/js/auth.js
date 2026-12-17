@@ -3,7 +3,8 @@
 import { state, t, api, esc, icon, whoami } from "./core.js";
 
 export async function login(el, { app, note, onDone }) {
-  const bank = app === "bank";
+  const bank = app !== "customer";  // bank console and monitor use the card layout
+  const mon = app === "monitor";
   let step = "password", challenge = null, userId = "", password = "", err = "", demo = null;
   try { demo = await api("/api/auth/demo", undefined, "GET", app); } catch { /* demo helper off */ }
 
@@ -27,7 +28,7 @@ export async function login(el, { app, note, onDone }) {
       </form>`;
     const helper = demo ? `<details class="card soft small"><summary>${esc(t("auth.demo.title"))}</summary>
         <p class="muted">${esc(t("auth.demo.body"))} <b class="mono">${esc(demo.password)}</b></p>
-        <div class="stack">${(bank ? demo.staff : demo.customers).map((u) => `<button type="button" class="action" data-fill="${esc(u.user_id)}">
+        <div class="stack">${(mon ? demo.monitors : bank ? demo.staff : demo.customers).map((u) => `<button type="button" class="action" data-fill="${esc(u.user_id)}">
           <span class="disc">${esc(u.name[0])}</span><span class="grow"><span class="t">${esc(u.name)}</span><br><span class="s mono">${esc(u.user_id)}${u.role ? " · " + esc(u.role) : ""}</span></span></button>`).join("")}</div>
       </details>` : "";
     const inner = `
@@ -37,7 +38,8 @@ export async function login(el, { app, note, onDone }) {
       <div class="note small">${icon("shield")} ${esc(t("auth.warn"))}</div>
       ${step === "password" ? helper : ""}`;
     el.innerHTML = bank
-      ? `<div class="loginwrap"><div class="card login"><h1>${icon("bank")} ${esc(t("auth.bank.title"))}</h1><p class="muted">${esc(t("auth.bank.sub"))}</p>${inner}</div></div>`
+      ? `<div class="loginwrap"><div class="card login"><h1>${icon(mon ? "eye" : "bank")} ${esc(mon ? "Monitor screen" : t("auth.bank.title"))}</h1>
+          <p class="muted">${esc(mon ? "The audience screen for the live demo. Read-only; it has its own sign-in." : t("auth.bank.sub"))}</p>${inner}</div></div>`
       : `<div class="phone-wrap"><div class="phone"><div class="ph-head"><span class="disc sm">S</span><h1 class="grow">${esc(t("auth.customer.title"))}</h1></div>
          <div class="ph-body"><p class="muted">${esc(t("auth.customer.sub"))}</p>${inner}</div></div></div>`;
     bind();

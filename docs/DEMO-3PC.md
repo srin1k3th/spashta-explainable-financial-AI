@@ -6,7 +6,7 @@ One server, three screens, all live. Everything is synthetic.
 |---|---|---|---|
 | Applicant | `http://<server-ip>:8780/applicant` | a customer from "Demo accounts" (e.g. `A40055`) | the customer app |
 | Banker | `http://<server-ip>:8780/banker` | `OFF-101` officer, `ANL-201` analyst or `AUD-301` auditor | the bank console |
-| Monitor | `http://<server-ip>:8780/monitor` | `MON-401` (read-only) | both sides live, training, explanation metrics |
+| Monitor | `http://<server-ip>:8780/monitor` | `MON-401` (read-only, its own sign-in) | both sides live, training, explanation metrics |
 
 Password for every demo account: `Spashta@2026`. The one-time code shows on screen (simulated; no SMS).
 
@@ -22,10 +22,20 @@ Find its address with `ipconfig` (IPv4 on the Wi-Fi adapter). The first time, Wi
 whether Python may accept connections on private networks: allow it. All three PCs must be on the same network.
 Needs the `websockets` package (installed with uvicorn's standard extras; `pip install websockets`).
 
+## WebSocket routes (one per screen, each with its own sign-in)
+
+| Route | Session | Receives |
+|---|---|---|
+| `/ws/applicant?since=N` | customer app (`sp_c`) | events about the customer's own record only |
+| `/ws/banker?since=N` | bank console (`sp_b`): officer, analyst, auditor | all case events, training progress |
+| `/ws/monitor?since=N` | monitor (`sp_m`): `MON-401` only | everything: case events, training, explanation metrics, connected screens |
+
+`since=-1` starts from now; a number replays the missed stored events after it. The monitor account
+cannot sign in to the bank console, and bank staff cannot open the monitor route.
+
 ## What happens live
 
-- Each screen holds one WebSocket (`/ws`) authenticated by its sign-in cookie. Customers only receive
-  events about their own record; staff and the monitor receive all case events, training and metrics.
+- Each screen holds one WebSocket on its own route, authenticated by its own sign-in cookie.
 - Drop the network or restart the server: screens show "Reconnecting…", come back with backoff, and replay
   every event they missed (by sequence number). A reloaded monitor gets the current training state at once.
 - Banker PC, Models page (analyst or auditor): "Train a candidate now". A separate process retrains M1's exact

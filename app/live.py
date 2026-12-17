@@ -153,7 +153,7 @@ def cancel(request: Request):
 
 @router.get("/api/live/state")
 def live_state(request: Request):
-    p = S.staff(request, VIEWERS)
+    p = S.session(request, "monitor") if S.app_of(request) == "monitor" else S.staff(request)
     last = store.last_seq()
     return dict(training=job.state, metrics=metrics_summary(), presence=hub.presence(), last_seq=last,
                 recent=store.events_since(max(0, last - 40), 40), me=dict(user_id=p["user_id"], role=p["role"]))

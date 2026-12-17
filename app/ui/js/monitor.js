@@ -101,13 +101,12 @@ export async function monitor(el) {
       <div class="card" id="mtrain"></div>
       <div class="card"><h3>${icon("chart")} Explanation cost and checks</h3><div id="mmetrics"></div></div></div></div>`;
   const head = () => {
-    const s = live.status, r = presence.by_role || {};
-    const staff = (r.officer || 0) + (r.analyst || 0) + (r.auditor || 0);
+    const s = live.status, ch = presence.by_channel || {};
     document.getElementById("mhead").innerHTML = `
       <span class="chip ${s === "live" ? "navy" : "warn"}">${s === "live" ? "● Live" : s === "polling" ? "Polling" : "Reconnecting…"}</span>
-      <span class="chip outline">${icon("user")} ${r.applicant || 0} applicant</span>
-      <span class="chip outline">${icon("bank")} ${staff} banker</span>
-      <span class="chip outline">${icon("eye")} ${r.monitor || 0} monitor</span>`;
+      <span class="chip outline">${icon("user")} ${ch.applicant || 0} applicant</span>
+      <span class="chip outline">${icon("bank")} ${ch.banker || 0} banker</span>
+      <span class="chip outline">${icon("eye")} ${ch.monitor || 0} monitor</span>`;
   };
   const lane = (k) => {
     document.getElementById("lane-" + k).innerHTML = feed[k].length ? feed[k].map((e) => `<li class="reason"><span class="grow">${describe(e)}</span><span class="muted mono">${ago(e.ts)}</span></li>`).join("")

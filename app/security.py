@@ -24,8 +24,8 @@ from app import store
 
 DEMO = os.getenv("SPASHTA_DEMO", "1") == "1"
 DEMO_PASSWORD = os.getenv("SPASHTA_DEMO_PASSWORD", "Spashta@2026")  # synthetic accounts only
-COOKIE = {"customer": "sp_c", "bank": "sp_b"}
-IDLE = {"customer": 10 * 60, "bank": 15 * 60}
+COOKIE = {"customer": "sp_c", "bank": "sp_b", "monitor": "sp_m"}  # three apps, three sessions
+IDLE = {"customer": 10 * 60, "bank": 15 * 60, "monitor": 60 * 60}  # the audience screen sits untouched
 ABSOLUTE = 12 * 3600
 OTP_TTL, OTP_TRIES = 180, 3
 LOCK_AFTER, LOCK_FOR = 5, 15 * 60
@@ -35,7 +35,9 @@ STAFF = {  # synthetic staff accounts
     "OFF-101": dict(name="Officer Kavitha R.", role="officer"),
     "ANL-201": dict(name="Analyst Arun S.", role="analyst"),
     "AUD-301": dict(name="Auditor Farida M.", role="auditor"),
-    "MON-401": dict(name="Demo monitor screen", role="monitor"),  # read-only live feed for the audience screen
+}
+MONITORS = {  # the audience screen signs in to its own app, separate from the bank console
+    "MON-401": dict(name="Demo monitor screen", role="monitor"),
 }
 
 _SALT = b"spashta-demo-salt"  # fixed so the demo is reproducible; per-account salt below
@@ -132,8 +134,8 @@ def locked_until(app: str, user: str) -> float:
 # ------------------------------------------------------------------ accounts
 def account(app: str, user: str) -> dict | None:
     """Customers are the synthetic applicants; staff are the fixed synthetic staff accounts."""
-    if app == "bank":
-        s = STAFF.get(user)
+    if app in ("bank", "monitor"):
+        s = (STAFF if app == "bank" else MONITORS).get(user)
         return dict(user_id=user, role=s["role"], name=s["name"]) if s else None
     from app.server import get_applicant
     from app.views import display_name
@@ -293,6 +295,8 @@ def staff(request: Request, roles=("officer", "analyst", "auditor")) -> dict:
 def anyone(request: Request) -> dict:
     """Customer app callers get their customer session, bank console callers their staff session."""
     app = app_of(request)
+    if app == "monitor":
+        return session(request, "monitor")
     return customer(request) if app == "customer" else staff(request)
 
 

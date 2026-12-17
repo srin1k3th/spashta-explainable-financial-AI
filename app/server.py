@@ -93,7 +93,7 @@ class CodeReq(BaseModel):
 
 def _app(a: str) -> str:
     if a not in S.COOKIE:
-        raise HTTPException(400, "app must be customer or bank")
+        raise HTTPException(400, "app must be customer, bank or monitor")
     return a
 
 
@@ -131,7 +131,8 @@ def auth_demo():
     picks = [r["applicant_id"] for r in idx if r["denied"] and r["record_flags"]][:3] + \
             [r["applicant_id"] for r in idx if not r["denied"]][:2]
     return dict(password=S.DEMO_PASSWORD, customers=[dict(user_id=a, name=display_name(get_applicant(a))) for a in picks],
-                staff=[dict(user_id=k, **v) for k, v in S.STAFF.items()])
+                staff=[dict(user_id=k, **v) for k, v in S.STAFF.items()],
+                monitors=[dict(user_id=k, **v) for k, v in S.MONITORS.items()])
 
 
 # ======================================================================== helpers

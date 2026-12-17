@@ -33,7 +33,7 @@ onLive((m) => { if (m.kind === "status") { const d = document.getElementById("li
 
 function topbar(area) {
   if (state.embed) return "";
-  const me = area === "b" || area === "monitor" ? state.me.bank : area === "c" ? state.me.customer : null;
+  const me = area === "b" ? state.me.bank : area === "monitor" ? state.me.monitor : area === "c" ? state.me.customer : null;
   return `<header class="top"><div class="in">
     <a class="brand" href="#/"><span class="disc">S</span><span class="name">${esc(t("app.name"))}</span></a>
     <nav>
@@ -69,7 +69,7 @@ async function route() {
   if (cleanup) { try { cleanup(); } catch { /* ignore */ } cleanup = null; }
   const { parts, params } = parse();
   const area = parts[0] || "";
-  const appName = area === "b" || area === "monitor" ? "bank" : area === "c" ? "customer" : null;
+  const appName = area === "b" ? "bank" : area === "monitor" ? "monitor" : area === "c" ? "customer" : null;
   if (appName && !state.me[appName]) await whoami(appName);
   document.body.classList.toggle("embed", state.embed);
   app.innerHTML = topbar(area) + `<div id="view"></div>`;
@@ -108,7 +108,7 @@ async function route() {
     else if (s === "programs") r = B.programsFor(view, { aid: parts[2] });
     else if (s === "security") r = B.security(view);
   } else if (area === "monitor") {
-    const me = await gate(view, "bank");
+    const me = await gate(view, "monitor");
     if (!me) return;
     r = monitor(view);
   } else if (area === "stage") {
@@ -129,9 +129,9 @@ function rebindTop() {
   }));
   const so = app.querySelector("#signout");
   if (so) so.addEventListener("click", async () => {
-    const bank = location.hash.startsWith("#/b");
-    await signOut(bank ? "bank" : "customer");
-    const target = bank ? "#/b" : "#/c";
+    const which = location.hash.startsWith("#/monitor") ? "monitor" : location.hash.startsWith("#/b") ? "bank" : "customer";
+    await signOut(which);
+    const target = { monitor: "#/monitor", bank: "#/b", customer: "#/c" }[which];
     if (location.hash === target) route(); else location.hash = target;
   });
 }

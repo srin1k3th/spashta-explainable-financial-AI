@@ -5,11 +5,12 @@ export const state = {
   role: localStorage.getItem("sp.role") || "officer",
   embed: new URLSearchParams(location.search).has("embed") || location.hash.includes("embed=1"),
   copy: { en: {}, ta: {} },
-  me: { customer: null, bank: null }, // signed-in session per app (from /api/auth/me)
+  me: { customer: null, bank: null, monitor: null }, // signed-in session per app (from /api/auth/me)
 };
 
 // Which app this page is: the bank console under #/b, otherwise the customer app.
-export const currentApp = () => (location.hash.startsWith("#/b") || location.hash.startsWith("#/monitor") ? "bank" : "customer");
+export const currentApp = () => (location.hash.startsWith("#/monitor") ? "monitor" : location.hash.startsWith("#/b") ? "bank" : "customer");
+const WS_ROUTE = { customer: "/ws/applicant", bank: "/ws/banker", monitor: "/ws/monitor" };
 
 // ---------------------------------------------------------------- copy (EN / TA)
 export async function loadCopy() {
@@ -139,7 +140,7 @@ function connectLive() {
   if (evApp !== app) { evSeq = null; evApp = app; }
   if (wsFails >= 4 && !polling) { polling = true; setStatus("polling"); pollEvents(); return; }
   const proto = location.protocol === "https:" ? "wss" : "ws";
-  const sock = new WebSocket(`${proto}://${location.host}/ws?app=${app}&since=${evSeq === null ? -1 : evSeq}`);
+  const sock = new WebSocket(`${proto}://${location.host}${WS_ROUTE[app]}?since=${evSeq === null ? -1 : evSeq}`);
   ws = sock;
   setStatus(live.reconnects ? "reconnecting" : "connecting");
   sock.onmessage = (m) => {

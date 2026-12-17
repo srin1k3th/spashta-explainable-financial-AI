@@ -4,8 +4,15 @@
     banker PC     ->  /banker     (bank console, sp_b cookie)   hears every case event, training, metrics
     monitor PC    ->  /monitor    (bank console as MON-401)     hears the same, read-only, for the audience
 
+Routes, one per screen, each with its own sign-in (cookie):
+    /ws/applicant?since=N   customer app session (sp_c)   own-record events only
+    /ws/banker?since=N      bank console session (sp_b)   case events + training progress
+    /ws/monitor?since=N     monitor session (sp_m, MON-401 only)   everything: case events, training,
+                            explanation metrics, which screens are connected
+    /ws?app=customer|bank|monitor  the same three, by parameter (kept for older pages)
+
 Protocol (JSON text frames):
-    client connects   /ws?app=customer|bank&since=<last seq seen, or -1 for "from now">
+    client connects   with since=<last seq seen, or -1 for "from now">
     server -> hello   {type, last_seq, me, snapshot: {training, metrics, presence}}
     server -> event   {type, seq, ts, kind, body}         stored events, in order, replayed first from since+1
     server -> live    {type, kind, body}                  transient (training step, presence); never replayed,
@@ -37,7 +44,10 @@ from app import security as S
 from app import store
 
 router = APIRouter()
-STAFF_ROLES = {"officer", "analyst", "auditor", "monitor"}
+STAFF_ROLES = {"officer", "analyst", "auditor"}
+CHANNEL = {"customer": "applicant", "bank": "banker", "monitor": "monitor"}
+BANKER_LIVE = {"training"}               # transient kinds the banker channel gets
+MONITOR_ONLY_EVENTS = {"explain_metric"}  # stored kinds only the monitor channel gets
 REPLAY_MAX = 2000
 QUEUE_MAX = 500
 PING_EVERY = 15.0
@@ -48,9 +58,17 @@ def scope(p: dict, ev: dict) -> dict | None:
     if p["role"] == "applicant":
         aid = ev["body"].get("applicant_id")
         return ev if aid == p["user_id"] else None
-    if p["role"] in STAFF_ROLES:
+    if p["role"] == "monitor":
         return ev
+    if p["role"] in STAFF_ROLES:
+        return None if ev["kind"] in MONITOR_ONLY_EVENTS else ev
     return None
+
+
+def wants_live(p: dict, kind: str) -> bool:
+    if p["role"] == "monitor":
+        return True
+    return p["role"] in STAFF_ROLES and kind in BANKER_LIVE
 
 
 class Hub:
@@ -84,7 +102,7 @@ class Hub:
             if msg["type"] == "event":
                 if scope(p, msg) is None:
                     continue
-            elif p["role"] == "applicant":  # transient updates are staff and monitor only
+            elif not wants_live(p, msg["kind"]):
                 continue
             try:
                 q.put_nowait(msg)
@@ -93,13 +111,16 @@ class Hub:
 
     def presence(self) -> dict:
         c = Counter(p["role"] for p, _ in self.conns.values())
-        return dict(total=sum(c.values()), by_role=dict(c))
+        ch = Counter(CHANNEL[p["app"]] for p, _ in self.conns.values())
+        return dict(total=sum(c.values()), by_role=dict(c), by_channel=dict(ch))
 
     def snapshot(self, p: dict) -> dict:
-        if p["role"] == "applicant":
-            return {}
-        from app.live import metrics_summary
-        return dict(training=self.transient.get("training"), metrics=metrics_summary(), presence=self.presence())
+        if p["role"] == "monitor":
+            from app.live import metrics_summary
+            return dict(training=self.transient.get("training"), metrics=metrics_summary(), presence=self.presence())
+        if p["role"] in STAFF_ROLES:
+            return dict(training=self.transient.get("training"))
+        return {}
 
 
 hub = Hub()
@@ -112,9 +133,27 @@ def _origin_ok(ws: WebSocket) -> bool:
     return urlparse(origin).netloc == ws.headers.get("host")
 
 
+@router.websocket("/ws/applicant")
+async def ws_applicant(ws: WebSocket):
+    await _serve(ws, "customer")
+
+
+@router.websocket("/ws/banker")
+async def ws_banker(ws: WebSocket):
+    await _serve(ws, "bank")
+
+
+@router.websocket("/ws/monitor")
+async def ws_monitor(ws: WebSocket):
+    await _serve(ws, "monitor")
+
+
 @router.websocket("/ws")
 async def ws_endpoint(ws: WebSocket):
-    app_name = ws.query_params.get("app", "customer")
+    await _serve(ws, ws.query_params.get("app", "customer"))
+
+
+async def _serve(ws: WebSocket, app_name: str):
     if app_name not in S.COOKIE or not _origin_ok(ws):
         await ws.close(code=4403)
         return
@@ -135,8 +174,8 @@ async def ws_endpoint(ws: WebSocket):
         except ValueError:
             since = -1
         last = await asyncio.to_thread(store.last_seq)
-        await ws.send_text(json.dumps(dict(type="hello", last_seq=last, me=dict(user_id=p["user_id"], role=p["role"],
-                                                                                    name=p["name"]),
+        await ws.send_text(json.dumps(dict(type="hello", last_seq=last, channel=CHANNEL[app_name],
+                                           me=dict(user_id=p["user_id"], role=p["role"], name=p["name"]),
                                            snapshot=hub.snapshot(p))))
         sent = since if since >= 0 else last
         if since >= 0:  # replay what was missed, scoped

@@ -401,7 +401,7 @@ function bankerQueue(c) {
     ["dispute", "Disputes and document requests"], ["accepted", "Offer accepted"], ["withdrawn", "Consent withdrawn"],
   ].map(([value, label]) => option(value, label)));
   filter.value = bankerFilter;
-  const list = el("div");
+  const list = el("div", undefined, "banker-queue-list");
   const repaint = () => {
     bankerFilter = filter.value;
     bankerSearch = search.value;
@@ -414,10 +414,14 @@ function bankerQueue(c) {
       return (!bankerFilter || matched) && `${item.reference} ${item.id}`.toLowerCase().includes(query);
     });
     list.replaceChildren(...result.map(item => {
-      const control = button(item.reference + " · " + (item.online?.acceptance ? "Offer accepted" :
-        item.dispute?.outcome === "open" ? "Dispute open" : statusNames[item.decision || item.status]),
-      () => { selected = item.id; banker(); }, true);
-      control.classList.add("queue-item");
+      const queueStatus = item.online?.acceptance ? "accepted" :
+        item.dispute?.outcome === "open" ? "open" : item.decision || item.status;
+      const badge = tag(queueStatus);
+      if (item.online?.acceptance) badge.textContent = "Offer accepted";
+      if (item.dispute?.outcome === "open") badge.textContent = "Dispute open";
+      const control = button("", () => openCase(item), true);
+      control.append(el("span", item.reference, "mono"), badge);
+      control.classList.add("queue-item", "banker-queue-item");
       control.setAttribute("aria-pressed", item.id === c?.id);
       return control;
     }), ...(!result.length ? [el("p", "No matching applications.", "muted")] : []));
@@ -425,13 +429,15 @@ function bankerQueue(c) {
   search.oninput = repaint;
   filter.onchange = repaint;
   repaint();
-  return panel("Application queue", stats([
+  const panelNode = panel("Application queue", stats([
     ["Applications", count(state.cases.length)],
     ["Awaiting decision", count(state.cases.filter(item => !item.decision).length)],
     ["Open grievances", count(state.cases.filter(item => ["open", "documents_requested"].includes(item.dispute?.outcome)).length)],
     ["Offers accepted", count(state.cases.filter(item => item.online?.acceptance).length)],
   ]), wrap("div", "stack", wrap("label", "", "Search applications", search),
     wrap("label", "", "Filter queue", filter), list));
+  panelNode.classList.add("banker-queue");
+  return panelNode;
 }
 
 async function editBankCase(c) {

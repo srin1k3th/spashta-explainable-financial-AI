@@ -69,8 +69,11 @@ function stateTag(item) {
   return tagNode;
 }
 
+let focusCaseOnOpen = false;
+
 function openCase(item) {
   selected = item.id;
+  focusCaseOnOpen = true;
   if (location.hash === "#workbench") banker();
   else setSection("workbench");
 }
@@ -222,6 +225,15 @@ function renderConsole(workbench, selectedCase) {
   if (activeScreen !== id) {
     activeScreen = id;
     window.scrollTo({ top: 0 });
+  }
+  if (id === "workbench" && focusCaseOnOpen) {
+    focusCaseOnOpen = false;
+    const heading = workbench.querySelector(":scope > .stack > .panel h2");
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+      if (window.matchMedia("(max-width:1100px)").matches) heading.scrollIntoView({ block: "start" });
+    }
   }
 }
 

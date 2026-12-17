@@ -47,3 +47,9 @@ The three-session Chrome check reproduced a ₹9,50,000 request over 12 months a
 ## Correction-letter download
 
 The PDF download now appears as an outlined action inside the applicable credit record comparison. The same document endpoint serves the file. Chrome verified the layout at 320, 390 and 900 CSS pixels, the Tamil label and a keyboard download of a valid PDF. Implementation commit `8db76ea`.
+
+## Banker review priorities
+
+The console keeps its sidebar and workbench layout. The overview links to decision-ready applications, open grievances and held or reviewed payments. The workbench shows the recorded bank decision separately from the model signal. It presents default estimate, cutoff and repayment burden before the decision controls and calls out record discrepancies, including whether the tested correction changed the recommendation. Supported drivers and detailed SHAP/LIME views use the existing explanations. The fraud and grievance queues show action status, prioritize open items and keep resolved outcomes visible.
+
+All 27 Python tests passed. The three-session Chrome check covered queue navigation, review evidence and diagnostics, rejection, a customer dispute and banker payment blocking with customer-side synchronization. A desktop scroll check and 320, 390 and 1024 pixel checks passed. Implementation commit `c9f23ed`.

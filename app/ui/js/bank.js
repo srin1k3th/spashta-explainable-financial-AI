@@ -5,6 +5,7 @@ import { state, t, api, inr, pct, num, esc, icon, on, toast, loading, errorBox, 
 const NAV = [
   ["", "Overview", "home"], ["work", "Decision workbench", "search"], ["apps", "Online applications", "file"],
   ["consults", "Program consults", "wallet"],
+  ["risk", "Default risk", "alert"],
   ["tickets", "Grievance queue", "list"],
   ["record", "Record", "link"], ["report", "Report card", "chart"], ["fraud", "Fraud queue", "shield"],
   ["models", "Models", "layers"], ["audit", "Bias and proxy audit", "scale"],
@@ -113,7 +114,7 @@ function renderDecision(full, view, appView) {
   const head = `<div class="card"><div class="row spread wrap">
       <div class="row"><span class="disc ${d.outcome === "denied" ? "red" : ""}">${esc(full.name[0])}</span><div><h2>${esc(full.name)} <span class="mono muted">${d.applicant_id}</span></h2>
       <div class="small muted">${esc(state.copy.en["occupation." + a.occupation] || a.occupation)} · income ${inr(a.monthly_income)} · asks ${inr(a.loan_amount)} over ${a.loan_tenure_months} months</div></div></div>
-      <div class="row">${outcomeChip(d.outcome)}${seg}<a class="btn sm ghost" href="#/b/programs/${d.applicant_id}">${icon("wallet")} Programs</a><button class="btn sm ghost" id="rerun" title="Run the engine again on the live model">${icon("refresh")} Re-run live</button></div></div></div>`;
+      <div class="row">${outcomeChip(d.outcome)}${seg}<a class="btn sm ghost" href="#/b/programs/${d.applicant_id}">${icon("wallet")} Programs</a><a class="btn sm ghost" href="#/b/risk/${d.applicant_id}">${icon("alert")} Default risk</a><button class="btn sm ghost" id="rerun" title="Run the engine again on the live model">${icon("refresh")} Re-run live</button></div></div></div>`;
   if (view === "applicant") {
     return head + `<div class="two"><div class="card"><h3>Exactly what the customer sees</h3><p class="small muted">Ranges and shares rounded to 10%. No score, no threshold, no sensitive fields.</p>
       ${appView.reasons.map((r) => `<div class="reason ${r.status}" style="margin-top:.6rem"><span class="num">${r.rank}</span><div class="grow">${esc(reasonText(r))}<div class="small muted">about ${Math.round(r.share_rounded * 100)}% · ${r.status === "confirmed" ? "Confirmed driver" : "Not well explained"}</div></div></div>`).join("")}
@@ -645,4 +646,92 @@ export async function consults(el, { cid }) {
   };
   render();
   return onEvents((ev) => { if (ev.kind === "consult") { if (!selected) selected = ev.body.id; render(); } });
+}
+
+// ================================================================= B12 default risk, explained
+const BAND = { low: ["Low", ""], watch: ["Watch", "outline"], high: ["High", "warn"] };
+const riskVal = (f, v) => v == null ? "–" : typeof v !== "number" ? v
+  : ["foir_after_loan", "income_regularity"].includes(f) ? pct(v) : Number.isInteger(v) ? v.toLocaleString("en-IN") : num(v, 2);
+const bandChip = (b) => `<span class="chip ${BAND[b][1]}">${BAND[b][0]}</span>`;
+
+export async function risk(el, { aid }) {
+  let tab = "high", offset = 0;
+  const overview = async () => {
+    const o = await api("/api/risk/overview");
+    const q = o.quality, m = o.method;
+    const max = Math.max(...q.deciles.map((d) => Math.max(d.predicted, d.actual)));
+    const bar = (v, cls) => `<span class="bar ${cls}" style="display:inline-block;height:.55rem;width:${(v / max) * 100}%"></span>`;
+    M().innerHTML = `<div class="row spread"><div><h1>Default risk</h1>
+        <p class="muted">M1's predicted chance that a borrower defaults, explained against low-risk repayers and checked against what actually happened in the held-out test data.</p></div>
+        <span class="chip warn">Synthetic data</span></div>
+      <div class="note small">${icon("shield")} For supporting borrowers early (reminders, tenure, counselling). Nothing here approves, declines or calls in a loan on its own. Age, occupation, city tier and region are never a reason.</div>
+      <div class="two">
+        <div class="card"><h3>Does the model rank risk well?</h3>
+          <p class="small muted">${q.n.toLocaleString()} held-out borrowers with known outcomes · ${pct(q.default_rate, 1)} defaulted</p>
+          <table class="t small"><tr><th>Measure</th><th>Value</th><th>Reads as</th></tr>
+            <tr><td>AUC</td><td class="mono">${num(q.auc, 3)}</td><td>chance a defaulter is ranked above a repayer</td></tr>
+            <tr><td>Brier score</td><td class="mono">${num(q.brier, 4)}</td><td>average squared error of the probability (lower is better)</td></tr></table>
+          <h3 style="margin-top:.8rem">Bands</h3>
+          <table class="t small"><tr><th>Band</th><th>Rule</th><th>Borrowers</th><th>Predicted</th><th>Actually defaulted</th></tr>
+            ${["low", "watch", "high"].map((b) => `<tr><td>${bandChip(b)}</td><td>${esc(m.bands[b])}</td><td>${q.bands[b].n.toLocaleString()}</td>
+              <td>${pct(q.bands[b].predicted, 1)}</td><td><b>${pct(q.bands[b].actual, 1)}</b> <span class="muted">(${q.bands[b].defaults})</span></td></tr>`).join("")}</table></div>
+        <div class="card"><h3>Calibration by decile</h3><p class="small muted">Predicted (navy) vs actual default rate (grey), lowest-risk tenth first.</p>
+          <table class="t small">${q.deciles.map((d) => `<tr><td>${d.decile}</td><td style="width:60%">${bar(d.predicted, "")}<br>${bar(d.actual, "muted")}</td>
+            <td class="mono">${pct(d.predicted, 1)} / ${pct(d.actual, 1)}</td></tr>`).join("")}</table></div></div>
+      <div class="card"><div class="row spread wrap"><h3>Are the explanations reliable?</h3><button class="btn sm ghost" id="val">${icon("refresh")} Run the check</button></div>
+        <div id="valout" class="small">${o.validation ? valText(o.validation) : `<span class="muted">On a fixed sample of 60 Watch/High borrowers: is the top reason confirmed by the swap test, and is it the same against a second draw of low-risk repayers? Takes about 5 seconds.</span>`}</div></div>
+      <div class="card"><div class="row spread wrap"><h3>Borrowers by risk</h3><div class="seg" id="bt">${["high", "watch", "low"].map((b) => `<button class="${b === tab ? "on" : ""}" data-b="${b}">${BAND[b][0]}</button>`).join("")}</div></div>
+        <div id="book">${loading()}</div></div>
+      <details class="card soft small"><summary>Method</summary><p>Model ${esc(m.model)} <span class="mono">${esc(m.version_hash.slice(0, 12))}</span>.
+        Why: exact group Shapley of the log-odds against ${esc(m.reference.name)} (${m.reference.n_medoids} weighted medoids of ${m.reference.pool_size}), then exact Owen values inside the top group.
+        Test: swap one group for the low-risk repayers' values; it is a confirmed driver if the log-odds drop by at least ${esc(m.tau)}. Never reasons: ${m.never_reasons.join(", ")}.</p></details>`;
+    on(M(), "#val", "click", async (e, b) => { b.disabled = true; document.getElementById("valout").innerHTML = loading();
+      try { document.getElementById("valout").innerHTML = valText(await api("/api/risk/validate")); } catch (x) { toast(x.message); } b.disabled = false; });
+    on(M(), "#bt [data-b]", "click", (e, b) => { tab = b.dataset.b; offset = 0; M().querySelectorAll("#bt button").forEach((x) => x.classList.toggle("on", x === b)); loadBook(); });
+    loadBook();
+  };
+  const valText = (v) => `On ${v.n} Watch/High borrowers: top reason confirmed by the swap test in <b>${pct(v.top_confirmed)}</b>;
+    same top reason against a second reference draw in <b>${pct(v.top_stable)}</b>. ${Math.round(v.rows_p50).toLocaleString()} model rows and ${Math.round(v.ms_p50)} ms per explanation (p50; p95 ${Math.round(v.ms_p95)} ms).`;
+  const loadBook = async () => {
+    const box = document.getElementById("book");
+    try {
+      const r = await api(`/api/risk/book?band=${tab}&limit=20&offset=${offset}`);
+      box.innerHTML = `<table class="t small"><tr><th>Borrower</th><th>Predicted default</th><th>Band</th></tr>
+        ${r.items.map((i) => `<tr class="click" data-aid="${i.applicant_id}"><td>${esc(i.name)} <span class="mono muted">${i.applicant_id}</span></td><td class="mono">${pct(i.pd, 1)}</td><td>${bandChip(i.band)}</td></tr>`).join("")}</table>
+        <div class="row spread small"><span class="muted">${offset + 1}–${Math.min(offset + 20, r.total)} of ${r.total.toLocaleString()}</span>
+          <span>${offset > 0 ? `<button class="btn sm ghost" data-pg="-20">Previous</button>` : ""}${offset + 20 < r.total ? `<button class="btn sm ghost" data-pg="20">Next</button>` : ""}</span></div>`;
+      on(box, "[data-aid]", "click", (e, r) => { location.hash = `#/b/risk/${r.dataset.aid}`; });
+      on(box, "[data-pg]", "click", (e, b) => { offset += Number(b.dataset.pg); loadBook(); });
+    } catch (e) { box.innerHTML = errorBox(e); }
+  };
+  const one = async () => {
+    const r = await api(`/api/risk/${aid}`);
+    const confirmed = r.groups.filter((g) => !g.hidden && g.confirmed);
+    M().innerHTML = `<div class="row spread wrap"><div><a class="small" href="#/b/risk">${icon("back")} Default risk</a>
+        <h1>${esc(r.name)} <span class="mono muted">${esc(aid)}</span></h1></div>
+        <div class="row"><a class="btn sm ghost" href="#/b/work/${aid}">Loan decision</a><a class="btn sm ghost" href="#/b/programs/${aid}">Programs</a></div></div>
+      ${r.record_flags ? `<div class="note-red small">${icon("alert")} The credit record has ${r.record_flags} suspected error(s). The risk below may be overstated: check the loan decision's record check before acting.</div>` : ""}
+      <div class="two">
+        <div class="card"><p class="small muted">Predicted chance of default</p><p style="font-size:2rem;margin:.2rem 0"><b>${pct(r.pd, 1)}</b> ${bandChip(r.band)}</p>
+          <p class="small">Low-risk repayers average <b>${pct(r.reference_pd, 1)}</b>. The gap is ${num(r.score_logodds - r.reference_logodds, 2)} in log-odds, split below.</p></div>
+        <div class="card"><h3>What the officer can offer</h3>
+          ${r.actions.length ? `<ul class="small">${r.actions.map((a) => `<li>${esc(a.text)} <span class="muted">(${esc(FEAT(a.feature))})</span></li>`).join("")}</ul>` : `<p class="small muted">No actionable driver. The risk comes from history or facts the borrower can't change now.</p>`}
+          <p class="small muted">Support only: a reminder, a tenure talk, counselling. Any change to the loan goes through normal review.</p></div></div>
+      ${r.review_flag ? `<div class="note-red small">${icon("scale")} Auditor flag: the sensitive profile group is a confirmed driver of this borrower's risk. Review for proxy effects; it is never shown as a reason.</div>` : ""}
+      <div class="card"><h3>Why this risk: against low-risk repayers</h3>
+        <table class="t small"><tr><th>Group</th><th>Adds (log-odds)</th><th>Share</th><th>Swap test: risk if this group matched low-risk repayers</th><th>Test</th></tr>
+          ${r.groups.map((g) => g.hidden ? `<tr><td>${esc(GROUP(g.group))}</td><td colspan="4" class="muted">Sensitive: never a reason. Auditors see the value.</td></tr>`
+            : `<tr><td>${esc(GROUP(g.group))}${g.sensitive ? ` <span class="chip outline">sensitive</span>` : ""}</td><td class="mono">${g.value >= 0 ? "+" : ""}${num(g.value, 2)}</td><td>${g.value > 0 ? pct(g.share) : ""}</td>
+              <td>${pct(g.pd_after, 1)} ${bandChip(g.band_after)}</td><td>${g.confirmed ? `<span class="chip navy">${icon("check")} confirmed</span>` : g.value > 0 ? `<span class="chip">minor</span>` : ""}</td></tr>`).join("")}</table>
+        <p class="small muted">Confirmed: swapping the group lowers the log-odds by at least ${num(r.tau, 2)} (10% of the positive contributions). ${confirmed.length} of ${r.groups.length} groups confirmed. ${r.rows.toLocaleString()} model rows, ${r.ms} ms.</p></div>
+      ${r.top_group ? `<div class="card"><h3>Inside ${esc(GROUP(r.top_group))}</h3><table class="t small"><tr><th>Field</th><th>Borrower's value</th><th>Adds (log-odds)</th><th>Share of total</th></tr>
+        ${r.features.map((f) => `<tr><td>${esc(FEAT(f.feature))}</td><td class="mono">${esc(riskVal(f.feature, r.model_inputs[f.feature]))}</td>
+          <td class="mono">${f.value >= 0 ? "+" : ""}${num(f.value, 2)}</td><td>${f.value > 0 ? pct(f.share) : ""}</td></tr>`).join("")}</table></div>` : ""}`;
+  };
+  const render = async () => {
+    el.innerHTML = shell("risk", loading());
+    bindShell(el, render);
+    try { await (aid ? one() : overview()); } catch (e) { M().innerHTML = errorBox(e); }
+  };
+  render();
 }

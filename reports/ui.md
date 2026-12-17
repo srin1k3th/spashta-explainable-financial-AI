@@ -58,3 +58,15 @@ Implementation commits: 14bcaf4, d663550, 33c6f85. Separate P20 review cleared t
 - Fraud xai is not connected to sign-in yet (its endpoints only require a session). Tamil copy is a draft that needs native review.
 
 **Commits:** 2711c76, 4040046, f5cdb19, d9e6fec
+
+## Build Report: default risk, explained (bank console, H9, 17 Dec)
+
+**Built (tests/ui: 31 passed)**
+- `app/risk.py` + "Default risk" in the bank console (`#/b/risk`, `#/b/risk/<id>`, link from the workbench). Staff only; customers get 401.
+- Model check on the held-out test split (10,000 labelled synthetic borrowers, 7.8% defaulted): AUC 0.773, Brier 0.0612, calibration by decile (top decile 33.6% predicted vs 33.7% actual).
+- Bands tied to the cut-off (4.7%): Low < cut-off 3.0% actual (5,462), Watch to 3x 7.2% (3,338), High ≥ 14.1% 31.2% (1,200). k = 3 picked after viewing k = 2/3/4; all were rising (disclosed in the code).
+- Why: exact group Shapley vs low-risk repayers (lowest-risk quarter of the refpool, 20 medoids, seed 7), Owen values in the top group; swap test per group (confirmed if log-odds drop ≥ 10% of Σφ⁺), with band after the swap. Validation on 60 Watch/High borrowers (seed 42): top reason confirmed 100%, same top reason with a second reference draw (seed 8) 98.3%; ~2,500 rows, 27 ms p50 / 97 ms p95.
+- Officer actions only from non-sensitive drivers: top group fields with ≥ 5% share, plus the strongest single-field swap in other confirmed groups. Support only (reminder, tenure, counselling).
+- Profile group and occupation: hidden from officers and analysts; auditors see the value and a review flag if it is a confirmed driver. Suspected record errors are shown as "risk may be overstated".
+
+**Not done:** no time-based (post-disbursal) behaviour data exists, so this scores the application-time record, not repayment months.

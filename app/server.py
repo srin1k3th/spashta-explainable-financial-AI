@@ -29,6 +29,7 @@ from app import store
 from app.apply import applications_for
 from app.apply import router as apply_router
 from app.programs import router as programs_router
+from app.risk import router as risk_router
 from app import compare as C
 from app import loan_demo as L
 from app.views import ROLES, customer_data, display_name, view_loan
@@ -48,6 +49,7 @@ app.mount("/copy", StaticFiles(directory=COPY), name="copy")
 app.middleware("http")(S.middleware)
 app.include_router(apply_router)
 app.include_router(programs_router)
+app.include_router(risk_router)
 
 
 @app.api_route("/", methods=["GET", "HEAD"])

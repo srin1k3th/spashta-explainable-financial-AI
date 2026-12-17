@@ -95,6 +95,7 @@ async function route() {
     else if (s === "fraud") r = B.fraud(view);
     else if (s === "apps") r = B.applications(view);
     else if (s === "consults") r = B.consults(view, { cid: parts[2] });
+    else if (s === "risk") r = B.risk(view, { aid: parts[2] });
     else if (s === "programs") r = B.programsFor(view, { aid: parts[2] });
     else if (s === "security") r = B.security(view);
   } else if (area === "stage") {

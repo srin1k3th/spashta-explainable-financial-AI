@@ -86,13 +86,14 @@ func EmbeddedSurrogate() (Surrogate, error) {
 }
 
 type BankTrace struct {
-	BaselineReply  string      `json:"bank_reply"`
-	LearnedReply   string      `json:"surrogate_prediction"`
-	TrainRows      int         `json:"surrogate_training_queries"`
-	HoldoutRows    int         `json:"holdout_queries"`
-	HoldoutMatches int         `json:"holdout_matches"`
-	Requests       int         `json:"live_bank_requests"`
-	Probes         []BankProbe `json:"probes"`
+	BaselineReply  string       `json:"bank_reply"`
+	LearnedReply   string       `json:"surrogate_prediction"`
+	TrainRows      int          `json:"surrogate_training_queries"`
+	HoldoutRows    int          `json:"holdout_queries"`
+	HoldoutMatches int          `json:"holdout_matches"`
+	Requests       int          `json:"live_bank_requests"`
+	Probes         []BankProbe  `json:"probes"`
+	Findings       BankFindings `json:"findings"`
 }
 
 type BankProbe struct {
@@ -182,6 +183,7 @@ func (m Surrogate) Assess(ctx context.Context, input LendingClubApplicant, query
 			HoldoutRows: m.HoldoutRows, HoldoutMatches: m.HoldoutMatches, Requests: 1, Probes: []BankProbe{}},
 	}
 	if reply == "yes" {
+		a.Bank.Findings = bankFindings(input, *a.Bank)
 		return a, nil
 	}
 	variants := candidates(input)
@@ -218,5 +220,6 @@ func (m Surrogate) Assess(ctx context.Context, input LendingClubApplicant, query
 		a.Bank.Requests++
 		a.Rows++
 	}
+	a.Bank.Findings = bankFindings(input, *a.Bank)
 	return a, nil
 }

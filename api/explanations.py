@@ -23,7 +23,7 @@ def lime_training():
     return generate()[0][:40000:8,EDITABLE].astype(float)
 
 
-def explain(predict,row,references,weights,sensitive,limits,probability):
+def explain(predict,row,references,weights,sensitive,limits,probability,progress=lambda stage, **metrics: None):
     sample=row[EDITABLE]
     def restore(batch):
         full=np.empty((len(batch),len(FIELDS)))
@@ -48,6 +48,7 @@ def explain(predict,row,references,weights,sensitive,limits,probability):
     def term(i,coefficient):
         return dict(field=NAMES[i],sensitive=EDITABLE[i] in sensitive,pp=100*float(coefficient))
 
+    progress("Running KernelSHAP")
     start=perf_counter()
     background=DenseData(references[:,EDITABLE],NAMES,None,weights.copy())
     kernel=shap.KernelExplainer(shap_scores,background)
@@ -60,7 +61,9 @@ def explain(predict,row,references,weights,sensitive,limits,probability):
             np.random.set_state(state)
     contributions=sorted((term(i,value) for i,value in enumerate(phi)),key=lambda t:-abs(t["pp"]))
     shap_result=dict(terms=contributions,baseline=float(kernel.expected_value),rows=counts["shap"],
+                     background_rows=len(references),coalitions=int(getattr(kernel,"nsamplesAdded",0)),
                      elapsed_ms=1000*(perf_counter()-start))
+    progress("Running LIME", shap=shap_result)
     start=perf_counter()
     lime=LimeTabularExplainer(lime_training(),feature_names=NAMES,class_names=["repayment","default"],
                               categorical_features=[EDITABLE.index(i) for i in (5,7,17,18)],
@@ -68,8 +71,9 @@ def explain(predict,row,references,weights,sensitive,limits,probability):
     fit=lime.explain_instance(sample,lime_scores,labels=(1,),num_features=len(sample),num_samples=2000)
     terms=[dict(**term(i,v),condition=condition) for (i,v),(condition,_) in
            zip(fit.local_exp[1],fit.as_list(label=1),strict=True)]
+    terms.sort(key=lambda term:-abs(term["pp"]))
     approximation=float(fit.local_pred[0])
     lime_result=dict(terms=terms,r2=float(fit.score),approximation=approximation,
-                     error_pp=100*(approximation-probability),rows=counts["lime"],
+                     error_pp=100*(approximation-probability),rows=counts["lime"],perturbations=counts["lime"],
                      elapsed_ms=1000*(perf_counter()-start))
     return shap_result,lime_result

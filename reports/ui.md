@@ -45,3 +45,16 @@ On the seeded synthetic test split, model AUC was 0.7727 and approval was 54.62%
 The integrated Python test suite passed 66 tests. Go race tests and vet passed. Chrome exercised both decisions, Tamil, the dispute download, loan-term changes and audit replay. The local officer view is intended for a trusted demo machine.
 
 Implementation commits: 14bcaf4, d663550, 33c6f85. Separate P20 review cleared the core integration at 33c6f85.
+
+## Build Report: security, online application, programs for you (H8–H9, 17 Dec)
+
+**Built successfully (tests/ui: 28 passed, 16 s)**
+- Two-factor sign-in (`app/security.py`): ID + password (PBKDF2) then a 6-digit code (180 s, 3 tries, single use); lockout after 5 failures in 15 min; separate customer and bank sessions (`sp_c`, `sp_b`); idle sign-out (10 / 15 min); roles come from the session; customers can read only their own records; access log; CSRF header; security headers; ONNX model hash checked before every decision.
+- Online personal-loan application (`app/apply.py`): prefilled from the record, sensitive fields locked, live quote with all-in APR, versioned consents that can be withdrawn, signing and acceptance by code, live decision, KFS on approval, bank list of applications. Tested end to end in the browser (SPA-261217-0001 approved).
+- Programs for you (`app/programs.py`): 6 synthetic programs (RD, FD, credit-builder card, personal, gold, consolidation). Eligibility rules; fit is additive (weight × strength / maximum), and a program needs one of its core signals; deletion test per signal; guard: no new loan when EMIs take ≥ 50% of income. Sensitive fields are never read (test: changing age, occupation, city tier, region or gender gives the same output). On 400 applicants, 1,035 of 1,059 suggested programs have at least one confirmed signal.
+- Consults: the customer asks an officer → `/api/consults` queue → the officer sees exact signals, talking points with the customer's numbers, what must be disclosed, a do-not-pitch flag, and records an outcome (officer only). Customer sees ranges and plain reasons only.
+
+**Not done**
+- Fraud xai is not connected to sign-in yet (its endpoints only require a session). Tamil copy is a draft that needs native review.
+
+**Commits:** 2711c76, 4040046, f5cdb19, d9e6fec

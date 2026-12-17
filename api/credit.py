@@ -7,12 +7,12 @@ from math import comb
 from pathlib import Path
 
 import numpy as np
-import onnxruntime as ort
 from fastapi import APIRouter, HTTPException, Request
 from scipy.special import logit
-from api.explanations import explain
+from api.explanations import COUNT_FIELDS, DERIVED, EDITABLE, explain
 from data.credit import FIELDS, generate, ratio
 from engine.record.store import append, connect
+from fixtures.onnx_model import session
 
 ROOT=Path(__file__).resolve().parents[1]
 GROUPS={"Credit history":range(5),"Income and work":range(5,9),"Statement":range(9,13),"Loan request":range(13,16),"Profile":range(16,19)}
@@ -23,17 +23,18 @@ EXCLUDED={5,16,17,18}
 @lru_cache
 def model():
     path=ROOT/"fixtures/credit-stack.onnx"
-    opts=ort.SessionOptions()
-    opts.intra_op_num_threads=1
-    sess=ort.InferenceSession(str(path),opts,providers=["CPUExecutionProvider"])
-    def predict(rows):
-        return sess.run(None,{sess.get_inputs()[0].name:np.asarray(rows,dtype=np.float32)})[1][:,1]
     manifest=json.loads((ROOT/"eval/stack.json").read_text())
-    version=hashlib.sha256(path.read_bytes()).hexdigest()
+    return prepare_model(path.read_bytes(),manifest)
+
+
+def prepare_model(blob, manifest, data=None):
+    version=hashlib.sha256(blob).hexdigest()
     if version != manifest["sha256"]:
         raise RuntimeError("Credit model and calibration report do not match")
+    predict=session(blob)
     cutoff=manifest["models"]["stack"]["threshold"]
-    data,_,_=generate()
+    if data is None:
+        data,_,_=generate()
     pool=data[55000:]
     scores=predict(pool)
     indices=np.flatnonzero(scores<cutoff)
@@ -56,13 +57,14 @@ def model():
     return predict,cutoff,matrix[centers],weights,data[40000],version
 
 
-def compute(row):
-    predict,cutoff,ref,weights,_,version=model()
+def compute(row, active=None):
+    predict,cutoff,ref,weights,_,version=active if active is not None else model()
     values=np.broadcast_to(ref,(32,*ref.shape)).copy()
     for mask in range(32):
         for j,columns in enumerate(GROUPS.values()):
             if mask & (1<<j):
                 values[mask][:,columns]=row[list(columns)]
+    values[:,:,DERIVED]=ratio(values[:,:,6],values[:,:,2],values[:,:,13],values[:,:,14])
     scores=logit(np.clip(predict(values.reshape(-1,19)),1e-7,1-1e-7)).reshape(32,20)@weights
     effects=[sum((scores[m|1<<g]-scores[m])/(5*comb(4,m.bit_count())) for m in range(32) if not m&(1<<g)) for g in range(5)]
     sensitivity=[]
@@ -82,25 +84,45 @@ def compute(row):
                 burden=float(row[15]),groups=dict(zip(GROUPS,map(float,effects))),drivers=drivers,rows=641+len(trials))
 
 
+def form_data(sample):
+    return dict(fields=[dict(key=FIELDS[i],min=LIMITS[i][0],max=LIMITS[i][1],integer=i in COUNT_FIELDS)
+                        for i in EDITABLE],example={FIELDS[i]:float(sample[i]) for i in EDITABLE})
+
+
+def application_row(body):
+    if set(body)!={FIELDS[i] for i in EDITABLE}:
+        raise HTTPException(422,"Supply every input from the form")
+    row=np.array([body.get(k,0) for k in FIELDS],dtype=float)
+    for i,(low,high) in enumerate(LIMITS):
+        if not low<=row[i]<=high or (i in COUNT_FIELDS and not row[i].is_integer()):
+            raise HTTPException(422,"Invalid "+FIELDS[i])
+    row[DERIVED]=ratio(row[6],row[2],row[13],row[14])
+    return row
+
+
+def score_application(row, active=None, progress=lambda stage, **metrics: None):
+    active=active if active is not None else model()
+    progress("Scoring ensemble and grouped evidence")
+    result=compute(row,active)
+    predict,_,ref,weights,_,_=active
+    result["shap"],result["lime"]=explain(predict,row,ref,weights,EXCLUDED,LIMITS,result["probability"],progress)
+    result["rows"]+=result["shap"]["rows"]+result["lime"]["rows"]
+    shap_top=[term["field"] for term in result["shap"]["terms"][:5]]
+    lime_top=[term["field"] for term in result["lime"]["terms"][:5]]
+    result["agreement"]=dict(k=5,shap=shap_top,lime=lime_top,
+                             shared=[field for field in shap_top if field in lime_top])
+    return result
+
+
 def router(path):
     api=APIRouter()
     @api.get("/api/credit")
     def form():
-        sample=model()[4]
-        return dict(fields=[dict(key=k,min=LIMITS[i][0],max=LIMITS[i][1]) for i,k in enumerate(FIELDS) if i!=15],example={k:float(sample[i]) for i,k in enumerate(FIELDS) if i!=15})
+        return form_data(model()[4])
+
     @api.post("/api/credit/score")
     def score(body:dict[str,float],request:Request):
-        if set(body)!=set(FIELDS)-{FIELDS[15]}:
-            raise HTTPException(422,"Supply every input from the form")
-        row=np.array([body.get(k,0) for k in FIELDS])
-        for i,(low,high) in enumerate(LIMITS):
-            if not low<=row[i]<=high or (i in {0,1,2,4,5,7,8,10,12,14,16,17,18} and not row[i].is_integer()):
-                raise HTTPException(422,"Invalid "+FIELDS[i])
-        row[15]=ratio(row[6],row[2],row[13],row[14])
-        result=compute(row)
-        predict,_,ref,weights,_,_=model()
-        result["shap"],result["lime"]=explain(predict,row,ref,weights,EXCLUDED,LIMITS,result["probability"])
-        result["rows"]+=result["shap"]["rows"]+result["lime"]["rows"]
+        result=score_application(application_row(body))
         with closing(connect(path)) as db,db:
             db.execute("BEGIN IMMEDIATE")
             result["receipt"]=append(db,request.state.sid,"synthetic applicant","credit_score",{"record":body,**result})

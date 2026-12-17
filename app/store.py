@@ -182,14 +182,38 @@ def rechecks_left(decision_id: str, limit: int) -> int:
 
 
 # ------------------------------------------------------------------ events (stage view)
-def emit(kind: str, body: dict):
+_listeners: list = []  # called with each stored event (the WebSocket hub); any thread
+
+
+def emit(kind: str, body: dict) -> int:
+    ts = time.time()
     with _lock:
-        db().execute("INSERT INTO events (ts, kind, body) VALUES (?,?,?)", (time.time(), kind, json.dumps(body)))
+        seq = db().execute("INSERT INTO events (ts, kind, body) VALUES (?,?,?)", (ts, kind, json.dumps(body))).lastrowid
         db().commit()
+    ev = dict(seq=seq, ts=ts, kind=kind, body=body)
+    for fn in list(_listeners):
+        try:
+            fn(ev)
+        except Exception:  # a listener must never break the write path
+            pass
+    return seq
 
 
-def events_since(seq: int) -> list[dict]:
+def last_seq() -> int:
     with _lock:
-        rows = db().execute("SELECT seq, ts, kind, body FROM events WHERE seq>? ORDER BY seq LIMIT 100",
-                            (seq,)).fetchall()
+        return db().execute("SELECT COALESCE(MAX(seq), 0) FROM events").fetchone()[0]
+
+
+def events_of(kinds: tuple, limit: int = 500) -> list[dict]:
+    q = ",".join("?" * len(kinds))
+    with _lock:
+        rows = db().execute(f"SELECT seq, ts, kind, body FROM events WHERE kind IN ({q}) ORDER BY seq DESC LIMIT ?",
+                            (*kinds, limit)).fetchall()
+    return [dict(seq=s, ts=t, kind=k, body=json.loads(b)) for s, t, k, b in reversed(rows)]
+
+
+def events_since(seq: int, limit: int = 100) -> list[dict]:
+    with _lock:
+        rows = db().execute("SELECT seq, ts, kind, body FROM events WHERE seq>? ORDER BY seq LIMIT ?",
+                            (seq, limit)).fetchall()
     return [dict(seq=s, ts=t, kind=k, body=json.loads(b)) for s, t, k, b in rows]

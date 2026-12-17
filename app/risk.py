@@ -250,7 +250,12 @@ def for_applicant(aid: str, request: Request, role: str | None = None):
     from app.views import display_name
     a = get_applicant(aid)
     x = encode([to_model_row(a)])[0]
-    e = view(explain_row(x, f"risk-{aid}-{time.time_ns()}"), S.view_role(p, role))
+    raw = explain_row(x, f"risk-{aid}-{time.time_ns()}")
+    from app.live import record
+    top = next((g for g in raw["groups"] if g["group"] == raw["top_group"]), None)
+    record("default_risk", raw["ms"], raw["rows"], band=raw["band"], reasons=1 if top else 0,
+           confirmed=1 if top and top["confirmed"] else 0)
+    e = view(raw, S.view_role(p, role))
     e.update(applicant_id=aid, name=display_name(a), method=method(),
              record_flags=len(list(L.discrepancies(a))), model_inputs=to_model_row(a) if p["role"] == "auditor" else
              {k: v for k, v in to_model_row(a).items() if k not in SENSITIVE_FEATURES})

@@ -8,8 +8,11 @@
 //   #/b  #/b/work[/:aid|new]  #/b/tickets[/:tid]  #/b/apps  #/b/record  #/b/report  #/b/models  #/b/audit
 //   #/b/fraud  #/b/security (auditor)          Both apps need sign-in (js/auth.js); roles come from the server.
 //   #/stage[/:aid]          customer app and bank console side by side, live
+//   #/monitor               three-PC demo audience screen (bank sign-in, e.g. MON-401); /applicant, /banker
+//                           and /monitor on the server redirect each PC to its screen
 // Append ?embed=1 to hide the top bar (used inside the stage view's frames).
-import { state, t, loadCopy, setLang, icon, esc, api, whoami, signOut, ago } from "./core.js";
+import { state, t, loadCopy, setLang, icon, esc, api, whoami, signOut, ago, live, onLive } from "./core.js";
+import { monitor } from "./monitor.js";
 import { login } from "./auth.js";
 import * as C from "./customer.js";
 import * as B from "./bank.js";
@@ -24,17 +27,23 @@ function parse() {
   return { parts: path.split("/").filter(Boolean), params };
 }
 
+const liveDot = () => live.status === "live" ? `<span style="color:#1b7f3b">●</span> Live`
+  : live.status === "polling" ? `<span style="color:#b26b00">●</span> Polling` : live.status === "off" ? "" : `<span style="color:#b26b00">●</span> Reconnecting…`;
+onLive((m) => { if (m.kind === "status") { const d = document.getElementById("livedot"); if (d) d.innerHTML = liveDot(); } });
+
 function topbar(area) {
   if (state.embed) return "";
-  const me = area === "b" ? state.me.bank : area === "c" ? state.me.customer : null;
+  const me = area === "b" || area === "monitor" ? state.me.bank : area === "c" ? state.me.customer : null;
   return `<header class="top"><div class="in">
     <a class="brand" href="#/"><span class="disc">S</span><span class="name">${esc(t("app.name"))}</span></a>
     <nav>
       <a href="#/c" class="${area === "c" ? "on" : ""}">${icon("user")} <span class="lbl">${esc(t("nav.customer"))}</span></a>
       <a href="#/b" class="${area === "b" ? "on" : ""}">${icon("bank")} <span class="lbl">${esc(t("nav.bank"))}</span></a>
       <a href="#/stage" class="${area === "stage" ? "on" : ""}">${icon("split")} <span class="lbl">${esc(t("nav.stage"))}</span></a>
+      <a href="#/monitor" class="${area === "monitor" ? "on" : ""}">${icon("eye")} <span class="lbl">Monitor</span></a>
     </nav>
     <span class="grow"></span>
+    ${me ? `<span class="small" id="livedot" title="Live connection to the bank">${liveDot()}</span>` : ""}
     ${me ? `<span class="who small"><span class="t">${esc(me.name)}</span>${me.last_sign_in ? ` · ${esc(t("auth.last", { when: ago(me.last_sign_in) }))}` : ""}</span>
       <button class="btn sm ghost" id="signout">${esc(t("auth.signout"))}</button>` : ""}
     <span class="chip warn">${esc(t("chip.synthetic"))}</span>
@@ -60,7 +69,7 @@ async function route() {
   if (cleanup) { try { cleanup(); } catch { /* ignore */ } cleanup = null; }
   const { parts, params } = parse();
   const area = parts[0] || "";
-  const appName = area === "b" ? "bank" : area === "c" ? "customer" : null;
+  const appName = area === "b" || area === "monitor" ? "bank" : area === "c" ? "customer" : null;
   if (appName && !state.me[appName]) await whoami(appName);
   document.body.classList.toggle("embed", state.embed);
   app.innerHTML = topbar(area) + `<div id="view"></div>`;
@@ -98,6 +107,10 @@ async function route() {
     else if (s === "risk") r = B.risk(view, { aid: parts[2] });
     else if (s === "programs") r = B.programsFor(view, { aid: parts[2] });
     else if (s === "security") r = B.security(view);
+  } else if (area === "monitor") {
+    const me = await gate(view, "bank");
+    if (!me) return;
+    r = monitor(view);
   } else if (area === "stage") {
     r = stage(view);
   } else {

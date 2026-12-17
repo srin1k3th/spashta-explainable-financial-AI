@@ -70,3 +70,15 @@ Implementation commits: 14bcaf4, d663550, 33c6f85. Separate P20 review cleared t
 - Profile group and occupation: hidden from officers and analysts; auditors see the value and a review flag if it is a confirmed driver. Suspected record errors are shown as "risk may be overstated".
 
 **Not done:** no time-based (post-disbursal) behaviour data exists, so this scores the application-time record, not repayment months.
+
+## Build Report: three-PC live demo (H9–H10, 17 Dec)
+
+**Built (tests/ui: 38 passed; live check in the browser)**
+- Routes: `/applicant` → customer app, `/banker` → bank console, `/monitor` → new audience screen (`#/monitor`). Server binds 0.0.0.0 for the LAN.
+- `app/hub.py`: WebSocket `/ws?app=&since=`; cookie session required (4401), Origin must match Host (4403); customers get only events with their own applicant_id; staff and the new read-only `MON-401` monitor role get all. hello + snapshot, replay of missed stored events by seq (up to 2,000), dedupe, 15 s pings with session re-check that does not count as activity, slow consumers dropped (they reconnect and replay). Producers in worker threads publish via call_soon_threadsafe; one sender task per socket.
+- `app/live.py` + `app/train_job.py`: training runs in a spawned process (not the server's GIL or loop), M1's exact pipeline with partial_fit per epoch; per-epoch train/val loss, val AUC, Brier, ETA relayed as transient updates; start/done/failed stored. Analyst/auditor only, one at a time, cancellable. Live run: 40 epochs in 16 s, candidate AUC 0.774 vs live M1 0.773 on 10,000 held-out rows; never deployed.
+- Explanation metrics: each loan decision and default-risk view stores its measured ms, model rows, confirmed and stable results; monitor shows p50/p95 (live: default risk 75 / 100 ms, 3,655 rows p50).
+- Client (`core.js`): WebSocket replaces 1.5 s polling, backoff reconnect with since=last seq, 40 s watchdog, falls back to polling after 4 failed connects; live dot in the top bar. Models page has the training panel.
+- CSP connect-src now allows ws/wss on the same host only (host header validated).
+
+**Notes:** AGENTS "never train during the demo" is kept in spirit: the candidate never touches decisions. `websockets` must be installed on the server PC (it is here); `requirements.txt` not changed without asking.

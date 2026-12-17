@@ -29,12 +29,13 @@ IDLE = {"customer": 10 * 60, "bank": 15 * 60}
 ABSOLUTE = 12 * 3600
 OTP_TTL, OTP_TRIES = 180, 3
 LOCK_AFTER, LOCK_FOR = 5, 15 * 60
-LEVEL = {"applicant": 0, "officer": 1, "analyst": 1, "auditor": 2}
+LEVEL = {"applicant": 0, "monitor": 0, "officer": 1, "analyst": 1, "auditor": 2}
 
 STAFF = {  # synthetic staff accounts
     "OFF-101": dict(name="Officer Kavitha R.", role="officer"),
     "ANL-201": dict(name="Analyst Arun S.", role="analyst"),
     "AUD-301": dict(name="Auditor Farida M.", role="auditor"),
+    "MON-401": dict(name="Demo monitor screen", role="monitor"),  # read-only live feed for the audience screen
 }
 
 _SALT = b"spashta-demo-salt"  # fixed so the demo is reproducible; per-account salt below
@@ -233,7 +234,8 @@ def app_of(request: Request) -> str:
     return a
 
 
-def session(request: Request, app: str | None = None, required: bool = True) -> dict | None:
+def session(request: Request, app: str | None = None, required: bool = True, touch: bool = True) -> dict | None:
+    """The signed-in principal. touch=False checks validity without counting as activity (live-feed heartbeats)."""
     app = app or app_of(request)
     token = request.cookies.get(COOKIE[app])
     if token:
@@ -242,8 +244,9 @@ def session(request: Request, app: str | None = None, required: bool = True) -> 
             r = db().execute("SELECT app,user_id,role,name,created,last_seen,ended FROM sessions WHERE token_hash=?",
                              (_h(token),)).fetchone()
             if r and r[0] == app and not r[6] and now - r[5] <= IDLE[app] and now - r[4] <= ABSOLUTE:
-                db().execute("UPDATE sessions SET last_seen=? WHERE token_hash=?", (now, _h(token)))
-                db().commit()
+                if touch:
+                    db().execute("UPDATE sessions SET last_seen=? WHERE token_hash=?", (now, _h(token)))
+                    db().commit()
                 return dict(app=app, user_id=r[1], role=r[2], name=r[3], signed_in=r[4], idle_seconds=IDLE[app])
             if r and not r[6]:
                 db().execute("UPDATE sessions SET ended=? WHERE token_hash=?", (now, _h(token)))
@@ -308,6 +311,9 @@ def owns_decision(p: dict, result: dict):
 
 
 # ------------------------------------------------------------------ headers and CSRF
+import re as _re
+
+_HOST_OK = _re.compile(r"^[A-Za-z0-9.\-]+(:[0-9]{1,5})?$|^\[[0-9A-Fa-f:]+\](:[0-9]{1,5})?$").match
 HEADERS = {
     "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
                                "script-src 'self'; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; "
@@ -329,6 +335,10 @@ async def middleware(request: Request, call_next):
     response = await call_next(request)
     for k, v in HEADERS.items():
         response.headers.setdefault(k, v)
+    host = request.headers.get("host", "")
+    if host and _HOST_OK(host):  # the live feed (WebSocket) on this same host only
+        response.headers["Content-Security-Policy"] = HEADERS["Content-Security-Policy"].replace(
+            "connect-src 'self'", f"connect-src 'self' ws://{host} wss://{host}")
     if path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
     else:  # pages, scripts, styles, copy: re-check with the server (ETag) so a new build is never stale

@@ -20,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -30,6 +30,9 @@ from app.apply import applications_for
 from app.apply import router as apply_router
 from app.programs import router as programs_router
 from app.risk import router as risk_router
+from app.hub import router as hub_router
+from app.live import record_decision
+from app.live import router as live_router
 from app import compare as C
 from app import loan_demo as L
 from app.views import ROLES, customer_data, display_name, view_loan
@@ -50,11 +53,29 @@ app.middleware("http")(S.middleware)
 app.include_router(apply_router)
 app.include_router(programs_router)
 app.include_router(risk_router)
+app.include_router(hub_router)
+app.include_router(live_router)
 
 
 @app.api_route("/", methods=["GET", "HEAD"])
 def index():
     return FileResponse(UI / "index.html")
+
+
+# Three-screen demo: one short address per PC (same UI; the hash route picks the screen)
+@app.get("/applicant")
+def applicant_pc():
+    return RedirectResponse("/#/c")
+
+
+@app.get("/banker")
+def banker_pc():
+    return RedirectResponse("/#/b")
+
+
+@app.get("/monitor")
+def monitor_pc():
+    return RedirectResponse("/#/monitor")
 
 
 # ======================================================================== sign-in (app/security.py)
@@ -137,8 +158,9 @@ def run_loan(applicant: dict, kind: str = "loan") -> dict:
     """Live engine run; stores the full result and returns it. Refuses if the model file was changed."""
     if not S.model_integrity()["ok"]:
         raise HTTPException(503, "Bank model does not match its manifest; decisions paused")
-    result = L.inspected_review(deepcopy(applicant))
+    result = L.inspected_review(deepcopy(applicant))  # runs in a worker thread (sync endpoint), not the event loop
     d = result["decision"]
+    record_decision(d)
     store.save_decision(d["decision_id"], d["applicant_id"], kind, result, applicant)
     store.emit("decision", dict(decision_id=d["decision_id"], applicant_id=d["applicant_id"], kind=kind,
                                 outcome=d["outcome"]))

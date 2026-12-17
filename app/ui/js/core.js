@@ -9,7 +9,7 @@ export const state = {
 };
 
 // Which app this page is: the bank console under #/b, otherwise the customer app.
-export const currentApp = () => (location.hash.startsWith("#/b") ? "bank" : "customer");
+export const currentApp = () => (location.hash.startsWith("#/b") || location.hash.startsWith("#/monitor") ? "bank" : "customer");
 
 // ---------------------------------------------------------------- copy (EN / TA)
 export async function loadCopy() {
@@ -116,37 +116,99 @@ export function toast(msg) {
 export const loading = (msg) => `<div class="loading"><span class="spin"></span>${esc(msg || t("common.loading"))}</div>`;
 export const errorBox = (e) => `<div class="note-red"><b>${esc(t("common.error"))}</b><div class="small muted">${esc(e && e.message)}</div></div>`;
 
-// Poll /api/events and call fn for each new event (used by stage view, queues, status timelines).
-let evSeq = null;
+// ---------------------------------------------------------------- live event feed (app/hub.py)
+// One WebSocket per page, scoped by the server to who is signed in. On a drop it reconnects with
+// backoff and passes the last seq it saw, so the hub replays what was missed. Transient updates
+// (training progress, presence) and the hello snapshot go to onLive subscribers.
+// If WebSockets keep failing (a proxy that blocks them), it falls back to polling /api/events.
+let evSeq = null;            // last stored event seq this page has seen (null: not connected yet)
+let evApp = null;            // which app's session the feed belongs to
 const evSubs = new Set();
+const liveSubs = new Set();
+export const live = { status: "off", snapshot: null, me: null, reconnects: 0, lastMessage: 0 };
 export function onEvents(fn) { evSubs.add(fn); return () => evSubs.delete(fn); }
+export function onLive(fn) { liveSubs.add(fn); return () => liveSubs.delete(fn); }
+const fire = (set, x) => set.forEach((f) => { try { f(x); } catch (err) { console.error(err); } });
+const setStatus = (s) => { if (live.status !== s) { live.status = s; fire(liveSubs, { kind: "status", body: s }); } };
+
+let ws = null, wsFails = 0, retryTimer = null, watchdog = null, polling = false;
+function connectLive() {
+  clearTimeout(retryTimer);
+  const app = currentApp();
+  if (!state.me[app]) { setStatus("off"); retryTimer = setTimeout(connectLive, 1500); return; }
+  if (evApp !== app) { evSeq = null; evApp = app; }
+  if (wsFails >= 4 && !polling) { polling = true; setStatus("polling"); pollEvents(); return; }
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  const sock = new WebSocket(`${proto}://${location.host}/ws?app=${app}&since=${evSeq === null ? -1 : evSeq}`);
+  ws = sock;
+  setStatus(live.reconnects ? "reconnecting" : "connecting");
+  sock.onmessage = (m) => {
+    live.lastMessage = Date.now();
+    const msg = JSON.parse(m.data);
+    if (msg.type === "hello") {
+      wsFails = 0; live.me = msg.me; live.snapshot = msg.snapshot;
+      if (evSeq === null) evSeq = msg.last_seq;
+      setStatus("live"); fire(liveSubs, { kind: "snapshot", body: msg.snapshot });
+    } else if (msg.type === "event") {
+      if (evSeq !== null && msg.seq <= evSeq) return;
+      evSeq = msg.seq; fire(evSubs, msg);
+    } else if (msg.type === "live") {
+      if (live.snapshot) live.snapshot[msg.kind] = msg.body;
+      fire(liveSubs, msg);
+    } else if (msg.type === "bye") {
+      state.me[app] = null;
+      window.dispatchEvent(new CustomEvent("sp-signed-out", { detail: app }));
+    }
+  };
+  sock.onclose = (e) => {
+    if (ws !== sock) return;
+    ws = null;
+    if (e.code === 4401) { setStatus("off"); state.me[app] = null; retryTimer = setTimeout(connectLive, 1500); return; }
+    if (live.status !== "live") wsFails++;
+    live.reconnects++;
+    setStatus("reconnecting");
+    const wait = Math.min(10000, 500 * 2 ** Math.min(5, live.reconnects - 1)) * (0.75 + Math.random() * 0.5);
+    retryTimer = setTimeout(connectLive, wait);
+  };
+}
+// Server pings every 15 s; if nothing arrives for 40 s the connection is dead even if the socket hasn't said so.
+watchdog = setInterval(() => { if (ws && live.status === "live" && Date.now() - live.lastMessage > 40000) ws.close(); }, 5000);
+// Signing in, signing out or switching between the customer app and the bank console changes the feed.
+export function restartLive() {
+  live.reconnects = 0;
+  if (ws) { const s = ws; ws = null; try { s.close(); } catch { /* closed */ } }
+  if (!polling) connectLive();
+}
 async function pollEvents() {
   if (!state.me[currentApp()]) { setTimeout(pollEvents, 1500); return; }
   try {
     if (evSeq === null) {
       const all = await api("/api/events?since=0");
       evSeq = all.length ? all[all.length - 1].seq : 0;
-      // fast-forward: fetch until caught up
       let more = all.length === 100;
       while (more) { const n = await api(`/api/events?since=${evSeq}`); if (n.length) evSeq = n[n.length - 1].seq; more = n.length === 100; }
     } else {
       const evs = await api(`/api/events?since=${evSeq}`);
-      for (const e of evs) { evSeq = e.seq; evSubs.forEach((f) => { try { f(e); } catch (err) { console.error(err); } }); }
+      for (const e of evs) { evSeq = e.seq; fire(evSubs, e); }
     }
   } catch { /* server restarting */ }
   setTimeout(pollEvents, 1500);
 }
-pollEvents();
+connectLive();
 
 // ---------------------------------------------------------------- session and idle sign-out
 export async function whoami(app) {
+  const before = state.me[app] && state.me[app].user_id;
   try { state.me[app] = await api("/api/auth/me", undefined, "GET", app); }
   catch { state.me[app] = null; }
+  const after = state.me[app] && state.me[app].user_id;
+  if (before !== after || (after && app === currentApp() && (evApp !== app || live.status === "off"))) restartLive();
   return state.me[app];
 }
 export async function signOut(app) {
   try { await api("/api/auth/logout", {}, "POST", app); } catch { /* already out */ }
   state.me[app] = null;
+  restartLive();
 }
 // Client-side idle timer mirrors the server's: warn one minute before, then sign out.
 let lastActive = Date.now();

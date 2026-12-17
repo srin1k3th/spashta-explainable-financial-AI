@@ -1,6 +1,7 @@
 // Bank console: B1 overview, B2 decision workbench, B3 grievance queue, B4 models, B5 report card,
 // B6 bias and proxy audit, B7 fraud queue, B8 record. Staff-facing, English. Spec: docs/APP-SPEC.md §2.
-import { state, t, api, inr, pct, num, esc, icon, on, toast, loading, errorBox, onEvents, ago, reasonText } from "./core.js";
+import { state, t, api, inr, pct, num, esc, icon, on, toast, loading, errorBox, onEvents, onLive, live, ago, reasonText } from "./core.js";
+import { bindTraining } from "./monitor.js";
 
 const NAV = [
   ["", "Overview", "home"], ["work", "Decision workbench", "search"], ["apps", "Online applications", "file"],
@@ -399,20 +400,28 @@ export async function report(el) {
 
 // ================================================================= B4 models
 export async function models(el) {
+  let offTrain = null;
   const render = async () => {
+    if (offTrain) { offTrain(); offTrain = null; }
     el.innerHTML = shell("models", loading());
     bindShell(el, render);
     try {
       const ms = await api("/api/models");
       const cs = await api("/api/compare/summary");
       M().innerHTML = `<h1>Models</h1><p class="muted">Spashta reaches every model only through a counted socket: rows in, scores out. Internals stay closed.</p>
+        <div class="card" id="btrain"></div>
         <div class="three">${ms.map((m) => `<div class="card"><div class="row"><span class="disc">${icon(m.flow === "loans" ? "file" : m.flow === "offers" ? "tag" : "shield")}</span><div><h3>${esc(m.id)} · ${esc(m.label)}</h3><span class="small muted">${esc(m.flow)} · ${esc(m.adapter)}</span></div></div>
           <dl class="kv small" style="margin-top:.6rem">${m.sha256 ? `<dt>sha256</dt><dd class="mono">${esc(m.sha256.slice(0, 16))}…</dd>` : ""}${m.threshold_logodds != null ? `<dt>Cut-off (log-odds)</dt><dd>${num(m.threshold_logodds, 3)}</dd>` : ""}
           ${m.approval_rate != null ? `<dt>Approval rate (calibration)</dt><dd>${pct(m.approval_rate)}</dd>` : ""}${m.n_train ? `<dt>Training rows</dt><dd>${m.n_train.toLocaleString()}</dd>` : ""}${m.inputs ? `<dt>Inputs</dt><dd>${m.inputs}</dd>` : ""}
           ${m.connected === false ? `<dt>Status</dt><dd>not connected</dd>` : ""}</dl>${m.note ? `<p class="small muted">${esc(m.note)}</p>` : ""}</div>`).join("")}</div>${modelCompare(cs.challenger)}`;
+      let tr = (live.snapshot && live.snapshot.training) || null;
+      if (!tr) { try { tr = (await api("/api/live/state")).training; } catch { /* officer: no access needed to view */ } }
+      const draw = bindTraining(document.getElementById("btrain"), () => tr, ["analyst", "auditor"].includes(state.role));
+      offTrain = onLive((m) => { if (m.kind === "training" || (m.kind === "snapshot" && m.body.training)) { tr = m.kind === "training" ? m.body : m.body.training; draw(); } });
     } catch (e) { M().innerHTML = errorBox(e); }
   };
   render();
+  return () => { if (offTrain) offTrain(); };
 }
 
 // ================================================================= B6 bias and proxy audit

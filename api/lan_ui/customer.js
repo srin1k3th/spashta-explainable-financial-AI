@@ -23,6 +23,16 @@ function plainProof() {
   return input;
 }
 
+async function loadApplicantProfile(fixture, existing) {
+  const currentForm = form;
+  if (fixture !== draftFixture) {
+    const definition = await api("applicant/form?fixture=" + fixture);
+    if (form !== currentForm) return;
+    formDefinition = definition;
+  }
+  fillForm(existing?.inputs || formDefinition.example, existing, fixture);
+}
+
 function initApplicant() {
   customerNav = wrap("nav", "customer-nav");
   customerNav.setAttribute("aria-label", t("Customer menu"));
@@ -57,10 +67,14 @@ function initApplicant() {
   const incomeFields = wrap("fieldset", "customer-form-section",
     wrap("legend", "", editorLabel("Your income")),
     wrap("div", "fields customer-fields", basicLabels.get("monthly_income"), basicLabels.get("income_proof")));
-  const other = details(t("Other application details"), wrap("div", "stack", profile, extras, reset));
+  const other = details(t("Other application details"), wrap("div", "stack", extras, reset));
   other.querySelector("summary").dataset.label = "Other application details";
-  form = wrap("form", "stack customer-form", loanFields, incomeFields,
+  form = wrap("form", "stack customer-form",
+    wrap("dl", "customer-applicant-name-row", termPair("Applicant", "")), loanFields, incomeFields,
     wrap("div", "customer-extra", other, productOptions()), wrap("div", "actions customer-submit", send));
+  form.id = "customer-loan-form";
+  form.querySelector(".customer-applicant-name-row dt").dataset.label = "Applicant";
+  form.querySelector(".customer-applicant-name-row dd").className = "customer-applicant-name";
   form.addEventListener("input", event => {
     if (["loan_amount", "loan_tenure_months"].includes(event.target.name)) refreshQuote();
   });
@@ -72,6 +86,7 @@ function initApplicant() {
   applications = panel(t("My applications"));
   customerHelp = panel(t("Help & payments"));
   workspace.replaceChildren(wrap("div", "customer-shell stack", customerNav, editor, applications, customerHelp));
+  $("profile-selector").replaceChildren(profile);
   customerPage = "apply";
   fillForm(formDefinition.example);
   form.onsubmit = event => {
@@ -80,7 +95,7 @@ function initApplicant() {
   };
 }
 
-function fillForm(values, existing, fixture = "meena") {
+function fillForm(values, existing, fixture = draftFixture) {
   draftFixture = existing?.online?.fixture || fixture;
   form.dataset.case = existing?.id || "";
   form.dataset.revision = existing?.revision || "";
@@ -97,7 +112,10 @@ function fillForm(values, existing, fixture = "meena") {
 
 function translateEditor() {
   if (!form) return;
+  renderApplicantIdentity();
   const update = Boolean(form.dataset.case);
+  form.querySelector(".customer-applicant-name").textContent = applicantName(draftFixture);
+  $("profile-selector").querySelector("[data-label]").textContent = t("Demo profile");
   form.querySelector("button[type=submit]").textContent = t(update ? "Review my changes" : "Review my application");
   editor.querySelector("h2").textContent = t(update ? "Update your application" : "Apply for a loan");
   editor.querySelector("p").textContent = t("Enter the amount you need and see what you could pay each month.");
@@ -106,7 +124,8 @@ function translateEditor() {
 }
 
 function updateSubmit() {
-  if (form) form.querySelector("button[type=submit]").disabled = !state?.model_ready;
+  if (form) form.querySelector("button[type=submit]").disabled =
+    !state?.model_ready || form.elements.fixture.dataset.loading === "true";
 }
 
 function customerSection(page, moveFocus = false) {
@@ -244,8 +263,8 @@ function applicationCard(c, openSections, readOnly = false) {
     review.classList.add("customer-review-action");
     supporting.push(review);
   }
-  if (canUpdate && !readOnly) supporting.push(button(t("Change my application"), () => {
-    fillForm(c.inputs, c);
+  if (canUpdate && !readOnly) supporting.push(button(t("Change my application"), async () => {
+    await loadApplicantProfile(c.online?.fixture || "meena", c);
     customerSection("apply", true);
   }, true));
   if (c.result && !readOnly) {
@@ -254,7 +273,8 @@ function applicationCard(c, openSections, readOnly = false) {
   const terms = onlineDetails(c, false, readOnly);
   return wrap("article", "customer-case stack case-" + tone,
     el("h3", t(title), "customer-status " + tone),
-    el("p", t(next), "muted"), el("p", c.reference, "mono muted"),
+    el("p", t(next), "muted"), wrap("div", "meta customer-case-profile",
+      el("strong", applicantName(c.online?.fixture) || t("Synthetic applicant")), el("span", c.reference, "mono muted")),
     ...(c.decision_note ? [el("p", c.decision_note, "note")] : []),
     ...disputeDetails(c.dispute),
     ...(c.decision === "approved" ? terms.slice(2) : []),

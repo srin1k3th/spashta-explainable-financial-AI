@@ -3,7 +3,7 @@
 const role = location.pathname.slice(1);
 const titles = {
   monitor: ["AI Control Centre", "Model operations"],
-  applicant: ["Your loan", "Customer app"],
+  applicant: ["Applicant profile", "Customer app"],
   banker: ["Loan review", "Banker console"],
 };
 let language = role === "applicant" && localStorage.getItem("spashta-language") === "ta" ? "ta" : "en";
@@ -100,6 +100,7 @@ function showSignIn() {
   form = null;
   formDefinition = null;
   selected = null;
+  if (role === "applicant") renderApplicantIdentity();
   for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
   workspace.hidden = true;
   $("toolbar").hidden = true;
@@ -113,7 +114,8 @@ async function connect() {
     const initial = await api(role + "/state");
     authenticated = true;
     if (role === "applicant" && !formDefinition) {
-      formDefinition = await api("applicant/form");
+      draftFixture = initial.cases.find(item => applicantName(item.online?.fixture))?.online.fixture || "meena";
+      formDefinition = await api("applicant/form?fixture=" + draftFixture);
     }
     $("sign-in").hidden = true;
     document.body.classList.add("signed-in");
@@ -357,14 +359,17 @@ function banker() {
       loanDialog("Program fit", ...result.items.map(program => programCard(program, [], true)));
     }, true));
   }
+  const name = applicantName(c?.online?.fixture);
   const diagnostics = c?.result ? details("SHAP and LIME diagnostics", wrap("div", "stack", ...explanations(c.result)),
     openSections.has(diagnosticsKey)) : null;
   if (diagnostics) diagnostics.dataset.reviewKey = diagnosticsKey;
   renderConsole(wrap("div", "workspace-grid", bankerQueue(c),
     wrap("div", "stack", ...(c ? [
       wrap("section", "panel banker-case-review",
-        wrap("div", "split banker-case-title", el("h2", "Application " + c.reference), bankerCaseBadge(c)),
-        wrap("div", "meta banker-revision muted", el("span", `Revision ${c.revision} · ${c.stage}`),
+        wrap("div", "split banker-case-title",
+          el("h2", name || "Application " + c.reference), bankerCaseBadge(c)),
+        wrap("div", "meta banker-revision muted", ...(name ? [el("span", c.reference, "mono")] : []),
+          el("span", `Revision ${c.revision} · ${c.stage}`),
           ...(c.decision && (c.online?.acceptance || ["open", "documents_requested"].includes(c.dispute?.outcome)) ?
             [wrap("span", "meta", "Bank decision", tag(c.decision))] : [])),
         ...(c.decision_note ? [el("p", c.decision_note, "banker-decision-note note")] : []),
@@ -383,12 +388,23 @@ function banker() {
     ] : [panel("Review workspace", el("p", "Open an application to inspect its score and take action.", "muted"))]))), c);
 }
 
+function renderApplicantIdentity() {
+  const name = authenticated ? applicantName(draftFixture) : "";
+  $("title").textContent = name || t("Applicant profile");
+  document.title = $("title").textContent + " · Spashta";
+  const avatar = $("profile-avatar");
+  avatar.textContent = name.slice(0, 1);
+  avatar.hidden = !name;
+  $("profile-selector").hidden = !name;
+}
+
 function translatePage() {
   document.documentElement.lang = language;
   document.title = t(titles[role][0]) + " · Spashta";
   $("role-name").textContent = t(titles[role][1]);
   $("role-context").textContent = role === "applicant" ? t("Synthetic applicant") : "Spashta LAN demo";
   $("title").textContent = t(titles[role][0]);
+  if (role === "applicant") renderApplicantIdentity();
   $("sign-in-title").textContent = t("Sign in");
   if (!$("sign-in").hidden) signInForm(role, connect, $("login-content"));
   const switcher = $("language");

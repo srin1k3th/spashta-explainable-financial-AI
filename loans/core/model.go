@@ -104,13 +104,16 @@ type Reason struct {
 }
 
 type Option struct {
-	Code    string `json:"code"`
-	Target  int    `json:"target_rupees,omitempty"`
-	RiskBPS int    `json:"simulated_risk_bps"`
-	Outcome string `json:"conditional_outcome"`
+	Code             string   `json:"code"`
+	Target           int      `json:"target_rupees,omitempty"`
+	TargetUSD        int      `json:"target_usd,omitempty"`
+	TargetDTIPercent *float64 `json:"target_dti_percent,omitempty"`
+	RiskBPS          int      `json:"simulated_risk_bps"`
+	Outcome          string   `json:"conditional_outcome"`
 }
 
 type Assessment struct {
+	Source   string        `json:"model_source,omitempty"`
 	Review   review.Result `json:"review"`
 	Decision string        `json:"decision"`
 	Reasons  []Reason      `json:"tested_reasons"`

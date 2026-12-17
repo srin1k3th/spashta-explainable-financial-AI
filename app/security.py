@@ -331,6 +331,8 @@ async def middleware(request: Request, call_next):
         response.headers.setdefault(k, v)
     if path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
+    else:  # pages, scripts, styles, copy: re-check with the server (ETag) so a new build is never stale
+        response.headers.setdefault("Cache-Control", "no-cache")
     return response
 
 

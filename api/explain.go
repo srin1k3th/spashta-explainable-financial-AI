@@ -130,7 +130,7 @@ func (n *narrator) choose(ctx context.Context, a credit.Assessment, lang string)
 func explain(ctx context.Context, n *narrator, a credit.Assessment, lang string) narrative {
 	output := narrative{Source: "template", Reasons: []string{}, Plan: []string{}}
 	reasonStyle, planStyle := 0, 0
-	if n != nil && (a.Decision == "declined" || a.Decision == "bank_no") {
+	if n != nil && (a.Decision == "declined" || a.Bank != nil) {
 		if chosen, err := n.choose(ctx, a, lang); err == nil {
 			output.Source = "llm"
 			reasonStyle, planStyle = *chosen.ReasonStyle, *chosen.PlanStyle

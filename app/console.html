@@ -198,6 +198,77 @@
         13px ui-monospace,
         monospace;
     }
+    #flowInputs,
+    #flowOutputs,
+    .answers {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 14px;
+    }
+    #flowInputs {
+      align-items: stretch;
+      margin-bottom: 14px;
+    }
+    #training {
+      margin: 0;
+    }
+    #flowForm {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px 12px;
+    }
+    #flowForm label {
+      font-size: 14px;
+    }
+    #flowForm input,
+    #flowForm select {
+      display: block;
+      width: 100%;
+      font: inherit;
+      margin-top: 4px;
+      padding: 7px;
+      border: 1px solid #acbcb3;
+      border-radius: 4px;
+    }
+    #flowForm button {
+      align-self: end;
+      background: #165744;
+      color: white;
+    }
+    #flowResult {
+      margin-bottom: 16px;
+    }
+    .answers {
+      margin: 12px 0;
+    }
+    .answers div {
+      padding: 10px 14px;
+      background: #eef4f0;
+    }
+    .answers strong {
+      display: block;
+      font-size: 23px;
+    }
+    #decisionJson {
+      max-height: 310px;
+    }
+    #training pre {
+      max-height: 145px;
+    }
+    #extraTools > summary {
+      cursor: pointer;
+      font-weight: 600;
+      margin: 18px 0;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 780px) {
+      #flowInputs,
+      #flowOutputs {
+        grid-template-columns: 1fr;
+      }
+    }
   </style>
   <header>
     <strong>Spashta</strong><a href="/applicant">Applicant preview</a
@@ -205,72 +276,145 @@
   </header>
   <main>
     <h1>Loan test console</h1>
-    <section id="training">
-      <h2>Train Spashta on a simulated bank</h2>
-      <p>
-        Choose a black box. Spashta sends it test applications, learns from its
-        yes/no replies, then checks its predictions on unseen applications.
-        Restarting the Go API restores the bundled model.
-      </p>
-      <div class="row">
-        <label for="bankProfile">Simulated bank</label
-        ><select id="bankProfile" disabled>
-          <option value="standard">Standard LendingClub policy</option>
-          <option value="conservative">Stricter LendingClub policy</option>
-          <option value="scorecard">Rule-based credit scorecard</option>
-        </select>
-        <button id="retrain" disabled>Retrain selected model</button
-        ><button id="testTrained" disabled>
-          Test an application on this bank
-        </button>
-      </div>
-      <p id="trainStatus" role="status">Connecting to training service…</p>
-      <pre id="terminal" aria-label="Live model training log">
-Waiting for training status…</pre
-      >
-    </section>
-    <div id="layout">
-      <section>
-        <h2>Request</h2>
-        <label for="area">Test area</label
-        ><select id="area"></select>
-        <label for="op">Action</label
-        ><select id="op"></select>
-        <p id="hint"></p>
-        <div class="row" id="presets">
-          <label for="preset">Test case</label
-          ><select id="preset"></select>
-        </div>
-        <p><code id="endpoint"></code></p>
-        <div id="editor"></div>
-        <details id="raw">
-          <summary>Request JSON</summary>
-          <label for="body" hidden>Request JSON</label
-          ><textarea id="body" spellcheck="false"></textarea>
-        </details>
+    <div id="flowInputs">
+      <section id="training">
+        <h2>Train Spashta on a simulated bank</h2>
+        <p>
+          Choose a black box. Spashta sends it test applications, learns from
+          its yes/no replies, then checks its predictions on unseen
+          applications. Restarting the Go API restores the bundled model.
+        </p>
         <div class="row">
-          <button id="run">Run request</button
-          ><button id="reset">Reset input</button
-          ><button id="suite">Run loan checks</button>
+          <label for="bankProfile">Simulated bank</label
+          ><select id="bankProfile" disabled>
+            <option value="standard">Standard LendingClub policy</option>
+            <option value="conservative">Stricter LendingClub policy</option>
+            <option value="scorecard">Rule-based credit scorecard</option>
+          </select>
+          <button id="retrain" disabled>Retrain selected model</button>
         </div>
+        <p id="trainStatus" role="status">Connecting to training service…</p>
+        <pre id="terminal" aria-label="Live model training log">
+Waiting for training status…</pre
+        >
       </section>
       <section>
-        <h2>Response</h2>
-        <p id="status" role="status">
-          Edit the application and run it to see the result.
+        <h2>Loan application</h2>
+        <form id="flowForm">
+          <label
+            >FICO score<input
+              required
+              type="number"
+              name="fico_score"
+              min="660"
+              max="850"
+              value="700"
+          /></label>
+          <label
+            >Annual income (USD)<input
+              required
+              type="number"
+              name="annual_income_usd"
+              min="10000"
+              max="500000"
+              value="58000"
+          /></label>
+          <label
+            >Debt-to-income (%)<input
+              required
+              type="number"
+              name="dti_percent"
+              min="0"
+              max="60"
+              step="any"
+              value="18.25"
+          /></label>
+          <label
+            >Loan amount (USD)<input
+              required
+              type="number"
+              name="loan_amount_usd"
+              min="1000"
+              max="40000"
+              value="15000"
+          /></label>
+          <label
+            >Term (months)<select name="term_months">
+              <option>36</option>
+              <option selected>60</option>
+            </select></label
+          >
+          <button id="scoreFlow" disabled>Score and explain</button>
+        </form>
+        <p id="flowStatus" role="status">
+          Choose a bank or score with the active model.
         </p>
-        <div class="row" id="views" hidden>
-          <label for="view">Inspect</label
-          ><select id="view"></select
-          ><button id="save">Download JSON</button>
-        </div>
-        <pre id="output">—</pre>
       </section>
     </div>
-    <section class="history">
-      <h2>Run history</h2>
-      <ol id="history"></ol>
+    <section id="flowResult" hidden>
+      <h2>Application result</h2>
+      <small id="flowVersion"></small>
+      <div class="answers">
+        <div>Bank reply<strong id="actual"></strong></div>
+        <div>Spashta prediction<strong id="predicted"></strong></div>
+      </div>
+      <div id="flowOutputs">
+        <div>
+          <h3>Explanation and next steps</h3>
+          <p id="flowSource"></p>
+          <div id="flowNarrative"></div>
+        </div>
+        <div>
+          <h3>Decision JSON</h3>
+          <pre id="decisionJson"></pre>
+        </div>
+      </div>
     </section>
+    <details id="extraTools">
+      <summary>Additional backend tests and request history</summary>
+      <div id="layout">
+        <section>
+          <h2>Request</h2>
+          <label for="area">Test area</label
+          ><select id="area"></select>
+          <label for="op">Action</label
+          ><select id="op"></select>
+          <p id="hint"></p>
+          <div class="row" id="presets">
+            <label for="preset">Test case</label
+            ><select id="preset"></select>
+          </div>
+          <p><code id="endpoint"></code></p>
+          <div id="editor"></div>
+          <details id="raw">
+            <summary>Request JSON</summary>
+            <label for="body" hidden>Request JSON</label
+            ><textarea id="body" spellcheck="false"></textarea>
+          </details>
+          <div class="row">
+            <button id="run">Run request</button
+            ><button id="reset">Reset input</button
+            ><button id="suite">Run loan checks</button>
+          </div>
+        </section>
+        <section>
+          <h2>Response</h2>
+          <p id="status" role="status">
+            Edit the application and run it to see the result.
+          </p>
+          <div class="row" id="views" hidden>
+            <label for="view">Inspect</label
+            ><select id="view"></select
+            ><button id="save">Download JSON</button>
+          </div>
+          <pre id="output">—</pre>
+        </section>
+      </div>
+      <section class="history">
+        <h2>Run history</h2>
+        <ol id="history"></ol>
+      </section>
+    </details>
   </main>
   <script src="/console/editor.js"></script>
   <script>
@@ -479,14 +623,6 @@ Waiting for training status…</pre
       fillActions();
       reset();
     };
-    $("testTrained").onclick = () => {
-      $("area").value = "Simulated bank and explanation";
-      fillActions();
-      $("op").value = "surrogate";
-      reset();
-      $("layout").scrollIntoView({ behavior: "smooth" });
-    };
-
     Object.keys(cases).forEach((k) => option($("preset"), k, k));
     let version = 0;
     async function reset() {
@@ -560,7 +696,7 @@ Waiting for training status…</pre
       busy = on;
       for (const k of ["run", "suite", "area", "op", "reset", "preset"])
         $(k).disabled = on;
-      $("testTrained").disabled = busy || !trainingReady;
+      updateScoreButton();
     }
     async function request(a, body) {
       let path = a.path;
@@ -776,6 +912,109 @@ Waiting for training status…</pre
       });
       state(false);
     };
+    let activeVersion = "",
+      flowSequence = 0,
+      scoring = false;
+    function updateScoreButton() {
+      $("scoreFlow").disabled = !trainingReady || scoring;
+    }
+    function clearFlow(message) {
+      flowSequence++;
+      scoring = false;
+      $("flowResult").hidden = true;
+      $("flowStatus").textContent = message;
+      updateScoreButton();
+    }
+    function renderNarrative(n) {
+      $("flowNarrative").replaceChildren();
+      $("flowSource").textContent =
+        n.source === "llm"
+          ? "Local LLM · wording selected from tested results"
+          : "Template · wording based on tested results";
+      const summary = document.createElement("p");
+      summary.textContent = n.summary;
+      $("flowNarrative").append(summary);
+      for (const [title, lines] of [
+        ["Evidence", n.reasons],
+        ["Improvement plan", n.improvement_plan],
+        ["Changes that still returned No", n.still_no],
+      ]) {
+        if (!lines?.length) continue;
+        const h = document.createElement("strong"),
+          list = document.createElement("ul");
+        h.textContent = title;
+        for (const line of lines) {
+          const li = document.createElement("li");
+          li.textContent = line;
+          list.append(li);
+        }
+        $("flowNarrative").append(h, list);
+      }
+    }
+    $("flowForm").oninput = () =>
+      clearFlow(
+        "Inputs changed. Score the application to see the updated result.",
+      );
+    $("flowForm").onsubmit = async (event) => {
+      event.preventDefault();
+      if (!trainingReady || scoring) return;
+      const sequence = ++flowSequence,
+        version = activeVersion;
+      const input = Object.fromEntries(
+        [...new FormData(event.currentTarget)].map(([k, v]) => [k, Number(v)]),
+      );
+      scoring = true;
+      updateScoreButton();
+      $("flowResult").hidden = true;
+      $("flowStatus").textContent =
+        "Querying the bank and comparing the trained model…";
+      let scored = false;
+      try {
+        const response = await trainingRequest("surrogate", input);
+        if (sequence !== flowSequence) return;
+        const assessment = response.assessment,
+          trace = assessment.bank;
+        if (trace.surrogate_version !== version)
+          throw Error(
+            "The active model changed. Score again using the new model.",
+          );
+        $("flowVersion").textContent =
+          "Simulated bank · " +
+          trace.bank_profile +
+          " · Model " +
+          trace.surrogate_version;
+        $("actual").textContent = trace.bank_reply.toUpperCase();
+        $("predicted").textContent = trace.surrogate_prediction.toUpperCase();
+        $("decisionJson").textContent = pretty({
+          application: response.lendingclub_inputs,
+          assessment,
+        });
+        $("flowNarrative").replaceChildren();
+        $("flowSource").textContent = "Requesting the explanation…";
+        $("flowResult").hidden = false;
+        scored = true;
+        $("flowStatus").textContent =
+          "Decision received. Preparing the explanation…";
+        const narrative = await trainingRequest("explain", {
+          token: response.explanation_token,
+          language: "en",
+        });
+        if (sequence !== flowSequence) return;
+        renderNarrative(narrative);
+        $("flowStatus").textContent = "Assessment complete.";
+      } catch (err) {
+        if (sequence !== flowSequence) return;
+        if (scored)
+          $("flowSource").textContent =
+            "Explanation unavailable. The bank reply and decision JSON are shown.";
+        $("flowStatus").textContent = err.message;
+      } finally {
+        if (sequence === flowSequence) {
+          scoring = false;
+          updateScoreButton();
+        }
+      }
+    };
     let trainingReady = false,
       trainTimer,
       trainingGeneration = 0;
@@ -796,8 +1035,26 @@ Waiting for training status…</pre
       $("bankProfile").value = running ? info.target : info.active;
       $("bankProfile").disabled = running;
       $("retrain").disabled = running;
+      if (
+        (activeVersion && activeVersion !== info.version) ||
+        (running && trainingReady)
+      )
+        clearFlow(
+          "The bank model changed. Score the application when training is complete.",
+        );
+      if (
+        !running &&
+        (!trainingReady || activeVersion !== info.version) &&
+        $("flowResult").hidden
+      ) {
+        $("flowStatus").textContent =
+          info.state === "failed"
+            ? "Training failed. You can score with the last active model."
+            : "Model ready. Edit the loan application and select Score and explain.";
+      }
+      activeVersion = info.version;
       trainingReady = !running;
-      $("testTrained").disabled = busy || !trainingReady;
+      updateScoreButton();
       $("trainStatus").textContent =
         (running
           ? "Training " + info.target
@@ -806,8 +1063,11 @@ Waiting for training status…</pre
             : "Ready") +
         " · Active model " +
         info.version;
-      $("terminal").textContent = info.lines.join("\n");
-      $("terminal").scrollTop = $("terminal").scrollHeight;
+      const lines = info.lines.join("\n");
+      if ($("terminal").textContent !== lines) {
+        $("terminal").textContent = lines;
+        $("terminal").scrollTop = $("terminal").scrollHeight;
+      }
     }
     async function refreshTraining(generation) {
       try {
@@ -824,7 +1084,7 @@ Waiting for training status…</pre
           "Training service unavailable. Start the Go API and simulated bank.";
         $("terminal").textContent = err.message;
         trainingReady = false;
-        $("testTrained").disabled = true;
+        updateScoreButton();
         $("bankProfile").disabled = $("retrain").disabled = true;
         trainTimer = setTimeout(() => refreshTraining(generation), 3000);
       }
@@ -833,8 +1093,11 @@ Waiting for training status…</pre
       clearTimeout(trainTimer);
       const generation = ++trainingGeneration;
       const profile = $("bankProfile").value;
+      clearFlow(
+        "Training the selected bank model. Your application inputs are preserved.",
+      );
       trainingReady = false;
-      $("testTrained").disabled = true;
+      updateScoreButton();
       $("bankProfile").disabled = $("retrain").disabled = true;
       try {
         const info = await trainingRequest("train", { profile });

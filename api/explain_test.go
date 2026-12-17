@@ -54,3 +54,15 @@ func TestExplanationUsesStructuredDecisionAndRejectsInventedText(t *testing.T) {
 		})
 	}
 }
+
+func TestApprovedBankApplicationUsesGroundedNarration(t *testing.T) {
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": `{"reason_style":1,"plan_style":0}`}}}})
+	}))
+	defer provider.Close()
+	facts := credit.Assessment{Decision: "bank_yes", Bank: &credit.BankTrace{BaselineReply: "yes", Findings: credit.BankFindings{Kind: "bank_yes"}}}
+	output := explain(context.Background(), newNarrator(provider.URL, "test"), facts, "en")
+	if output.Source != "llm" || output.Summary != bankCopy["en"]["bank_yes"][1] || len(output.Plan) != 0 {
+		t.Fatalf("unexpected explanation %+v", output)
+	}
+}

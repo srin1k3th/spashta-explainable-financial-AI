@@ -71,3 +71,9 @@ All 27 Python tests passed. Three Chrome sessions switched between demo profiles
 The primary applicant account accepts a configured email alias. The alias retains the existing account and its applications. A configured name appears on the profile and application, and the old applicant label was removed. A six-digit shared passcode is available as a LAN demo setting. Applicant sign-in still requires its simulated one-time code.
 
 All 28 Python tests passed. A three-session Chrome check on a database copy verified the new sign-ins, applicant OTP, saved applications and display name. Implementation commit `1b12480`.
+
+## Applicant form alignment
+
+The profile dropdown and Sign out share a row on desktop and mobile. The dropdown keeps its accessible name while the visible label is hidden. Loan cost details follow the form fields, and the offer checkbox aligns with its label and the gold-value field.
+
+Chrome checks covered five widths from 320 to 1440 pixels, the Tamil dropdown label, live quote updates, the cost breakdown position, invalid inputs and opening the gold-backed offer comparison. Implementation commit `fd6d971`.

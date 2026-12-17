@@ -26,7 +26,6 @@ function plainProof() {
 function initApplicant() {
   customerNav = wrap("nav", "customer-nav");
   customerNav.setAttribute("aria-label", t("Customer menu"));
-  const basics = wrap("div", "fields customer-fields");
   const extras = wrap("div", "fields");
   const basicLabels = new Map();
   for (const field of formDefinition.fields) {
@@ -51,11 +50,17 @@ function initApplicant() {
   const quote = el("section", undefined, "customer-quote");
   quote.id = "quote-live";
   quote.setAttribute("aria-live", "polite");
-  basics.append(basicLabels.get("loan_amount"), basicLabels.get("loan_tenure_months"), quote,
-    basicLabels.get("monthly_income"), basicLabels.get("income_proof"), purpose);
+  const loanFields = wrap("fieldset", "customer-form-section",
+    wrap("legend", "", editorLabel("Loan details")),
+    wrap("div", "fields customer-fields", basicLabels.get("loan_amount"), basicLabels.get("loan_tenure_months")),
+    quote, purpose);
+  const incomeFields = wrap("fieldset", "customer-form-section",
+    wrap("legend", "", editorLabel("Your income")),
+    wrap("div", "fields customer-fields", basicLabels.get("monthly_income"), basicLabels.get("income_proof")));
   const other = details(t("Other application details"), wrap("div", "stack", profile, extras, reset));
   other.querySelector("summary").dataset.label = "Other application details";
-  form = wrap("form", "stack", basics, other, productOptions(), wrap("div", "actions", send));
+  form = wrap("form", "stack customer-form", loanFields, incomeFields,
+    wrap("div", "customer-extra", other, productOptions()), wrap("div", "actions customer-submit", send));
   form.addEventListener("input", event => {
     if (["loan_amount", "loan_tenure_months"].includes(event.target.name)) refreshQuote();
   });
@@ -174,7 +179,7 @@ function applicationCard(c, openSections, readOnly = false) {
       }))));
   }
   const terms = onlineDetails(c, false, readOnly);
-  return wrap("article", "customer-case stack",
+  return wrap("article", "customer-case stack case-" + tone,
     el("h3", t(title), "customer-status " + tone),
     el("p", t(next), "muted"), el("p", c.reference, "mono muted"),
     ...(c.decision_note ? [el("p", c.decision_note, "note")] : []),

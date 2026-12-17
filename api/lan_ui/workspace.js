@@ -179,7 +179,13 @@ function stats(values) {
 }
 
 function tag(value) {
-  return el("span", t(statusNames[value] || value), "tag");
+  const stateTone = {
+    approved: "good", ready: "good", accepted: "good", rejected: "bad", failed: "bad", dismissed: "bad",
+    queued: "attention", running: "attention", documents_requested: "attention", open: "attention",
+    scoring: "info", scored: "info",
+  };
+  const tone = stateTone[value];
+  return el("span", t(statusNames[value] || value), "tag" + (tone ? " tone-" + tone : ""));
 }
 
 function table(headings, rows) {
@@ -272,7 +278,7 @@ function monitor() {
     `${c.id.slice(0, 8)} / r${c.revision} · ${c.stage}`, () => { selected = c.id; monitor(); }, true)) :
     [el("p", "Waiting for a synthetic loan application.", "muted")]));
   const selectedCase = ordered.find(c => c.id === selected) || ordered[0];
-  workspace.replaceChildren(wrap("div", "workspace-grid", wrap("div", "stack", peers, model, queue, paymentMonitor()),
+  workspace.replaceChildren(wrap("div", "workspace-grid monitor-grid", wrap("div", "stack", model, peers, queue, paymentMonitor()),
     wrap("div", "stack", ...(selectedCase ? [
       panel("Application " + selectedCase.id.slice(0, 8), el("p", `Revision ${selectedCase.revision} · ${selectedCase.stage}`)),
       ...(selectedCase.partial_shap ? [shapPanel(selectedCase.partial_shap, true)] : explanations(selectedCase.result)),
@@ -369,10 +375,15 @@ function banker() {
   renderConsole(wrap("div", "workspace-grid", bankerQueue(c),
     wrap("div", "stack", ...(c ? [
       panel("Application " + c.reference, wrap("p", "meta", tag(c.decision || c.status), `Revision ${c.revision} · ${c.stage}`),
-        ...decision, ...disputeDetails(c.dispute), ...actions, wrap("div", "actions", ...workbench),
-        details("Submitted inputs", table(["Field", "Value"], Object.entries(c.inputs).map(([key, value]) => [
-          labels[key], count(value),
-        ]))), ...onlineDetails(c, true), ...showFindings(c), ...history(c.history)),
+        el("p", inr(c.inputs.loan_amount) + " requested · " + c.inputs.loan_tenure_months +
+          " months · " + inr(c.inputs.monthly_income) + " monthly income", "muted"),
+        ...(decision.length ? [wrap("div", "decision-actions stack", ...decision)] : []),
+        ...disputeDetails(c.dispute),
+        ...(actions.length ? [wrap("div", "decision-actions stack", ...actions)] : []),
+        wrap("div", "actions workbench-tools", ...workbench)),
+      panel("Application details", details("Submitted inputs", table(["Field", "Value"], Object.entries(c.inputs).map(([key, value]) => [
+        labels[key], count(value),
+      ]))), ...onlineDetails(c, true), ...showFindings(c), ...history(c.history)),
       ...workbenchMetrics(c.result), ...explanations(c.result),
     ] : [panel("Review workspace", el("p", "Open an application to inspect its score and take action.", "muted"))]))), c);
 }

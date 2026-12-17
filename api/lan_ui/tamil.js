@@ -287,3 +287,8 @@ Object.assign(tamil, {
   "This version passed the model’s initial check.": "இந்த விவரங்கள் மாதிரியின் முதற்கட்டச் சோதனையில் தேர்ச்சி பெற்றன.",
   "The bank may still need to review these details.": "இந்த விவரங்களை வங்கி இன்னமும் பரிசீலிக்க வேண்டியிருக்கலாம்.",
 });
+
+Object.assign(tamil, {
+  "Loan details": "கடன் விவரங்கள்",
+  "Your income": "உங்கள் வருமானம்",
+});

@@ -170,6 +170,10 @@ def signed(client, inputs, req_id, case_id=None, revision=None):
 def login(client, role, code, account=None):
     identity = account or ("customer" if role == "applicant" else role)
     begin = client.post(f"/lan/{role}/login", json={"account": identity, "password": code})
+    if role in ("banker", "monitor"):
+        assert begin.status_code == 204, begin.text
+        assert f"spashta_{role}" in client.cookies
+        return
     assert begin.status_code == 200, begin.text
     result = begin.json()
     assert f"spashta_{role}" not in client.cookies

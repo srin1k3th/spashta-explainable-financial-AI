@@ -20,6 +20,9 @@ def test_sign_in_code_and_live_payment_review(tmp_path):
         assert person.post("/lan/applicant/login/verify", json=code).status_code == 204
         assert person.post("/lan/applicant/login/verify", json=code).status_code == 400
         login(other, "applicant", codes["second_customer"], "customer2")
+        assert banker.post("/lan/banker/login", json={"account": "banker", "password": "wrong"}).status_code == 401
+        assert banker.get("/lan/banker/state").status_code == 401
+        assert banker.post("/lan/banker/login/verify", json=code).status_code == 404
         login(banker, "banker", CODES["banker"])
 
         with banker.websocket_connect("/ws/banker") as ws:

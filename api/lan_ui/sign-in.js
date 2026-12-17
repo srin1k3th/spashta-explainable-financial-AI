@@ -11,7 +11,8 @@ function signInForm(roleName, onDone, host) {
       autocomplete: "username", maxLength: 64 });
     const password = el("input");
     Object.assign(password, { name: "password", type: "password", required: true, autocomplete: "current-password" });
-    const send = el("button", t("Continue"));
+    const passwordOnly = ["banker", "monitor"].includes(roleName);
+    const send = el("button", t(passwordOnly ? "Sign in" : "Continue"));
     const login = wrap("form", "stack", wrap("label", "", t(roleName === "applicant" ? "Customer ID" : "Staff ID"), account),
       wrap("label", "", t("Password"), password), send);
     body.replaceChildren(el("p", t("Sign in with your demo account."), "muted"), login);
@@ -20,7 +21,8 @@ function signInForm(roleName, onDone, host) {
       perform(async () => {
         const challenge = await api(roleName + "/login", { account: account.value, password: password.value });
         password.value = "";
-        showCode(challenge);
+        if (challenge) showCode(challenge);
+        else await onDone();
       }, send);
     };
   };

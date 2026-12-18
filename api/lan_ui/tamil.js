@@ -262,7 +262,7 @@ Object.assign(tamil, {
 
 Object.assign(tamil, {
   Continue: "தொடரவும்", "Customer ID": "வாடிக்கையாளர் அடையாளம்", "Staff ID": "அலுவலர் அடையாளம்",
-  Password: "கடவுச்சொல்", "Sign in with your demo account.": "மாதிரிக் கணக்கைப் பயன்படுத்தி உள்நுழையுங்கள்.",
+  Password: "கடவுச்சொல்", "Public demo": "பொது மாதிரி", "Sign in with your demo account.": "மாதிரிக் கணக்கைப் பயன்படுத்தி உள்நுழையுங்கள்.",
   "Verify and sign in": "குறியீட்டைச் சரிபார்த்து உள்நுழையுங்கள்", "Send a new code": "புதிய குறியீட்டை அனுப்புக",
   "Back to sign in": "உள்நுழைவுக்குத் திரும்புக", "Account ID or password is incorrect.": "கணக்கு அடையாளம் அல்லது கடவுச்சொல் தவறானது.",
   Payment: "பணம் செலுத்தல்", Payments: "பணம் செலுத்தல்கள்", Allowed: "அனுமதிக்கப்பட்டது", "Payment held": "பணம் செலுத்தல் நிறுத்தி வைக்கப்பட்டது",

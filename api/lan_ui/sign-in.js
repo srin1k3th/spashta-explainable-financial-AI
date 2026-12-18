@@ -2,6 +2,12 @@
 
 const accountsByRole = { applicant: "customer", banker: "banker", monitor: "monitor", auditor: "auditor" };
 
+let demoInfoRequest;
+function demoInfo() {
+  demoInfoRequest ??= fetch("/lan/demo").then(res => res.ok ? res.json() : { public: false }).catch(() => ({ public: false }));
+  return demoInfoRequest;
+}
+
 function signInForm(roleName, onDone, host) {
   const body = el("div", undefined, "stack");
   host.replaceChildren(body);
@@ -16,6 +22,13 @@ function signInForm(roleName, onDone, host) {
     const login = wrap("form", "stack", wrap("label", "", t(roleName === "applicant" ? "Email or customer ID" : "Staff ID"), account),
       wrap("label", "", t("Password"), password), send);
     body.replaceChildren(el("p", t("Sign in with your demo account."), "muted"), login);
+    demoInfo().then(info => {
+      if (!info.public || !login.isConnected) return;
+      if (!password.value) password.value = info.password;
+      body.insertBefore(wrap("div", "demo-sms", el("p", t("Public demo"), "muted"),
+        el("p", t("Staff ID") + " / " + t("Email or customer ID") + ": " + accountsByRole[roleName]),
+        el("p", t("Password") + ": " + info.password)), login);
+    });
     login.onsubmit = event => {
       event.preventDefault();
       perform(async () => {

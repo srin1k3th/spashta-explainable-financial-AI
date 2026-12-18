@@ -409,3 +409,9 @@ body[data-role=applicant] > .top { display:none; }
   body[data-role=applicant].signed-in .intro { grid-template-columns:minmax(0,1fr); }
   .customer-header-controls { justify-content:flex-end; }
 }
+.home-lede{max-width:62rem;margin-bottom:2rem}
+.home-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1.25rem;margin-bottom:1.5rem}
+.home-card{display:grid;align-content:start;gap:.35rem;color:inherit;text-decoration:none;transition:border-color .15s}
+.home-card:hover{border-color:var(--accent)}
+.home-login{margin-top:.5rem;font-size:.92rem}
+.home-note{margin-top:1.5rem;font-size:.9rem}

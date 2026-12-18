@@ -1,4 +1,7 @@
-"""Single-host, three-role Spashta demo for synthetic loan applications."""
+"""Single-host, three-role Spashta app for synthetic loan applications.
+
+The deploy build has no WebSockets: each screen polls GET /lan/{role}/state.
+"""
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
@@ -9,12 +12,12 @@ import logging
 import os
 from pathlib import Path
 import secrets
+import shutil
 import time
 from typing import Literal
 
-import anyio
-from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -30,6 +33,9 @@ ROLES = ("monitor", "applicant", "banker")
 AuthRole = auth.AuthRole
 ASSETS = Path(__file__).with_name("lan_ui")
 LOGGER = logging.getLogger(__name__)
+SEED = Path(__file__).resolve().parents[1] / "deploy" / "seed.sqlite"
+DEFAULT_DEMO_CODE = "246810"
+PRESENCE_SECONDS = 10
 
 
 class Note(BaseModel):
@@ -94,6 +100,7 @@ class Demo:
             self.codes = {role: codes[role].encode() for role in ROLES}
             if any(not 16 <= len(code) <= 256 for code in self.codes.values()) or len(set(self.codes.values())) != 3:
                 raise ValueError("Configure three distinct role passcodes of at least 16 bytes.")
+        self.public_demo = bool(codes.get("public_demo"))
         self.applicant_email = codes.get("applicant_email", "").strip().lower()
         self.applicant_name = codes.get("applicant_name", "").strip()
         self.legacy_applicant_code = codes.get("legacy_applicant", "").encode()
@@ -137,7 +144,7 @@ class Demo:
             self.cases[case["id"]] = case
         self.active = None
         self.training = {"state": "idle", "stages": [], "report": None}
-        self.sockets = {}
+        self.seen = {}
         self.fraud = fraud.Fraud(self.db, self.publish)
         self.jobs = set()
         self.scorer = ThreadPoolExecutor(max_workers=1, thread_name_prefix="spashta-score")
@@ -248,9 +255,13 @@ class Demo:
         return None
 
     def publish(self, owner=None, roles=ROLES):
-        for signal, (role, sid) in self.sockets.items():
-            if role in roles and (role != "applicant" or owner is None or owner == sid):
-                signal.set()
+        # Screens poll /lan/{role}/state, so there is nothing to push.
+        return None
+
+    def connections(self):
+        now = time.time()
+        live = [role for (role, _), at in self.seen.items() if now - at < PRESENCE_SECONDS]
+        return {target: live.count(target) for target in ROLES}
 
     def applicant_display_name(self, owner):
         if self.applicant_name and owner == auth.account_id(self.key, "applicant"):
@@ -272,9 +283,7 @@ class Demo:
         if role == "applicant":
             state["display_name"] = self.applicant_display_name(sid)
         if role == "monitor":
-            state.update(training=self.training, connections={
-                target: sum(role == target for role, _ in self.sockets.values()) for target in ROLES
-            })
+            state.update(training=self.training, connections=self.connections())
         else:
             state["consults"] = [self.consult_view(item, role) for item in reversed(list(self.consults.values()))
                                  if role == "banker" or item["owner"] == sid]
@@ -473,7 +482,7 @@ def create_app(path, codes):
         response.headers["X-Frame-Options"] = "SAMEORIGIN"
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; object-src 'none'; "
-            "base-uri 'none'; form-action 'self'; connect-src 'self' ws: wss:"
+            "base-uri 'none'; form-action 'self'; connect-src 'self'"
         )
         return response
 
@@ -486,7 +495,14 @@ def create_app(path, codes):
 
     @app.get("/")
     async def home():
-        return RedirectResponse("/applicant")
+        return FileResponse(ASSETS / "home.html")
+
+    @app.get("/lan/demo")
+    async def demo_info(request: Request):
+        demo = request.app.state.demo
+        shared = demo.codes.get("applicant") if demo.public_demo else None
+        return {"public": bool(shared), "password": shared.decode() if shared else None,
+                "accounts": {"applicant": "customer", "banker": "banker", "monitor": "monitor"}}
 
     @app.get("/monitor")
     @app.get("/applicant")
@@ -519,55 +535,8 @@ def create_app(path, codes):
     @app.get("/lan/{role}/state")
     async def state(role: Role, request: Request):
         demo, sid = require(request, role)
+        demo.seen[(role, sid)] = time.time()
         return demo.snapshot(role, sid)
-
-    @app.websocket("/ws/{role}")
-    async def events(role: Role, socket: WebSocket):
-        demo = socket.app.state.demo
-        session = demo.session(socket, role)
-        if not same_origin(socket) or session is None:
-            await socket.close(code=1008)
-            return
-        sid, expiry = session
-        await socket.accept()
-        signal = asyncio.Event()
-        demo.sockets[signal] = (role, sid)
-        demo.publish(roles=("monitor",))
-        signal.set()
-
-        async def send_states():
-            while True:
-                with anyio.move_on_after(15) as heartbeat:
-                    await signal.wait()
-                if not demo.session(socket, role):
-                    await socket.close(code=1008)
-                    return
-                if not heartbeat.cancelled_caught:
-                    signal.clear()
-                    await socket.send_json(demo.snapshot(role, sid))
-
-        async def wait_disconnect():
-            while (await socket.receive())["type"] != "websocket.disconnect":
-                pass
-
-        try:
-            with anyio.move_on_after(max(0, expiry - time.time())) as session_timeout:
-                async with anyio.create_task_group() as group:
-                    async def run_until_closed(action):
-                        try:
-                            await action()
-                        except (WebSocketDisconnect, OSError):
-                            pass
-                        finally:
-                            group.cancel_scope.cancel()
-
-                    group.start_soon(run_until_closed, send_states)
-                    group.start_soon(run_until_closed, wait_disconnect)
-            if session_timeout.cancelled_caught:
-                await socket.close(code=1008)
-        finally:
-            del demo.sockets[signal]
-            demo.publish(roles=("monitor",))
 
     @app.post("/lan/monitor/train", status_code=202)
     async def train(request: Request):
@@ -695,7 +664,15 @@ def configured_app():
     codes["legacy_applicant"] = os.environ.get("SPASHTA_LEGACY_APPLICANT_CODE", "")
     codes["second_customer"] = os.environ.get("SPASHTA_SECOND_CUSTOMER_CODE", "")
     codes["auditor"] = os.environ.get("SPASHTA_AUDITOR_CODE", "")
-    codes["shared_demo"] = os.environ.get("SPASHTA_SHARED_DEMO_CODE", "")
+    role_codes = any(codes[role] for role in ROLES)
+    codes["shared_demo"] = os.environ.get("SPASHTA_SHARED_DEMO_CODE", "" if role_codes else DEFAULT_DEMO_CODE)
+    # A public demo shows its shared passcode on the home and sign-in screens.
+    codes["public_demo"] = os.environ.get("SPASHTA_PUBLIC_DEMO", "1") == "1" and bool(codes["shared_demo"])
     codes["applicant_email"] = os.environ.get("SPASHTA_APPLICANT_EMAIL", "")
     codes["applicant_name"] = os.environ.get("SPASHTA_APPLICANT_NAME", "")
-    return create_app(os.environ.get("SPASHTA_DB", "fixtures/out/lan.sqlite"), codes)
+    path = Path(os.environ.get("SPASHTA_DB", "fixtures/out/lan.sqlite"))
+    if not path.exists() and SEED.exists() and os.environ.get("SPASHTA_SEED", "1") == "1":
+        # Start from the seeded demo: a trained model and sample applications, payments and consultations.
+        path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(SEED, path)
+    return create_app(path, codes)

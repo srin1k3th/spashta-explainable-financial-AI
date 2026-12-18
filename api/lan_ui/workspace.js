@@ -26,7 +26,7 @@ const percent = (n) => (n * 100).toFixed(2) + "%";
 const pp = (n) => (n > 0 ? "+" : "") + n.toFixed(2) + " pp";
 const duration = (ms) => ms >= 1000 ? (ms / 1000).toFixed(2) + " s" : ms.toFixed(1) + " ms";
 const count = (n) => n.toLocaleString("en-IN");
-let state, socket, formDefinition, selected, editor, form, applications, trainButton;
+let state, pollTimer, formDefinition, selected, editor, form, applications, trainButton;
 let retry = 500;
 let authenticated = false;
 let retryTimer;
@@ -91,11 +91,7 @@ async function api(path, body, method = body === undefined ? "GET" : "POST") {
 function showSignIn() {
   authenticated = false;
   clearTimeout(retryTimer);
-  if (socket) {
-    socket.onclose = null;
-    socket.close();
-    socket = null;
-  }
+  clearTimeout(pollTimer);
   state = null;
   form = null;
   formDefinition = null;
@@ -124,18 +120,40 @@ async function connect() {
     userToolbar();
     if (role !== "monitor") trackActivity();
     render(initial);
-    socket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/" + role);
-    socket.onmessage = ({ data }) => {
-      const next = JSON.parse(data);
-      retry = 500;
-      render(next);
-    };
-    socket.onclose = scheduleReconnect;
+    schedulePoll();
   } catch (error) {
     if (error.status === 401) showSignIn();
     else scheduleReconnect();
   }
 }
+
+// No WebSockets in this build: each screen asks the server for its current state every few seconds,
+// and sooner while a score or a training run is in progress.
+function busy() {
+  if (!state) return false;
+  return (state.cases || []).some(item => item.status === "queued" || item.status === "scoring")
+    || (state.training && state.training.state === "running");
+}
+
+function schedulePoll(delay) {
+  clearTimeout(pollTimer);
+  pollTimer = setTimeout(poll, delay ?? (busy() ? 1000 : document.hidden ? 10000 : 2500));
+}
+
+async function poll() {
+  if (!authenticated) return;
+  try {
+    render(await api(role + "/state"));
+    retry = 500;
+    schedulePoll();
+  } catch (error) {
+    if (error.status === 401) return;
+    schedulePoll(retry);
+    retry = Math.min(retry * 2, 8000);
+  }
+}
+
+document.addEventListener("visibilitychange", () => { if (!document.hidden && authenticated) schedulePoll(0); });
 
 function scheduleReconnect() {
   if (!authenticated && !$("sign-in").hidden) return;

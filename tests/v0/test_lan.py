@@ -1,7 +1,6 @@
-from contextlib import ExitStack
+import time
 
 from fastapi.testclient import TestClient
-from starlette.websockets import WebSocketDisconnect
 import pytest
 
 from api.lan import create_app
@@ -10,11 +9,14 @@ CODES = {role: f"{role}-test-demo-secret" for role in ("applicant", "banker", "m
 ORIGIN = {"Origin": "http://testserver"}
 
 
-def until(socket, predicate):
-    for _ in range(40):
-        snapshot = socket.receive_json()
+def until(client, role, predicate, timeout=300):
+    # The deploy build has no WebSockets; screens poll their state endpoint.
+    end = time.time() + timeout
+    while time.time() < end:
+        snapshot = client.get(f"/lan/{role}/state").json()
         if predicate(snapshot):
             return snapshot
+        time.sleep(0.2)
     pytest.fail("Expected state did not arrive")
 
 
@@ -23,29 +25,22 @@ def test_three_role_lan(tmp_path):
     app = create_app(path, {**CODES, "second_customer": "other-customer-demo-secret"})
     clients = {role: TestClient(app, headers=ORIGIN) for role in CODES}
     monitor, applicant, banker = (clients[r] for r in ("monitor", "applicant", "banker"))
-    with monitor, ExitStack() as sockets:
+    with monitor:
         for role, client in clients.items():
             client.portal = monitor.portal
             login(client, role, CODES[role])
         assert applicant.post("/lan/monitor/train").status_code == 401
         assert monitor.post("/lan/monitor/train", headers={"Origin": "http://example.org"}).status_code == 403
         assert banker.post("/lan/applicant/applications", json={"challenge_id": "a" * 32, "code": "123456", "request_id": "reject-me"}).status_code == 401
-        with pytest.raises(WebSocketDisconnect):
-            with applicant.websocket_connect("/ws/banker"):
-                pass
-        with pytest.raises(WebSocketDisconnect):
-            with banker.websocket_connect("/ws/banker", headers={"Origin": "http://example.org"}):
-                pass
-        live = {role: sockets.enter_context(monitor.websocket_connect(f"/ws/{role}",
-                headers={"Cookie": f"spashta_{role}={client.cookies.get(f'spashta_{role}')}" }))
-                for role, client in clients.items()}
-        for ws in live.values():
-            assert ws.receive_json()["type"] == "snapshot"
+        assert applicant.get("/lan/banker/state").status_code == 401
+        for role, client in clients.items():
+            assert client.get(f"/lan/{role}/state").json()["type"] == "snapshot"
+        assert monitor.get("/lan/monitor/state").json()["connections"] == {"monitor": 1, "applicant": 1, "banker": 1}
 
         assert not applicant.get("/lan/applicant/state").json()["model_ready"]
         assert monitor.post("/lan/monitor/train").status_code == 202
         assert monitor.post("/lan/monitor/train").status_code == 409
-        ready = until(live["monitor"], lambda s: s["training"]["state"] in ("ready", "failed"))
+        ready = until(monitor, "monitor", lambda s: s["training"]["state"] in ("ready", "failed"))
         training = ready["training"]
         assert training["state"] == "ready", training
         assert training["report"]["train_n"] == 40000
@@ -66,16 +61,16 @@ def test_three_role_lan(tmp_path):
         assert response.status_code == 202, response.text
         case_id = response.json()["id"]
         assert applicant.post("/lan/applicant/applications", json=request).json()["id"] == case_id
-        applicant_state = until(live["applicant"], lambda s: s["cases"] and s["cases"][0]["status"] in ("scored", "failed"))
+        applicant_state = until(applicant, "applicant", lambda s: s["cases"] and s["cases"][0]["status"] in ("scored", "failed"))
         assert applicant_state["cases"][0]["status"] == "scored", applicant_state
-        officer = until(live["banker"], lambda s: s["cases"] and s["cases"][0]["status"] == "scored")["cases"][0]
+        officer = until(banker, "banker", lambda s: s["cases"] and s["cases"][0]["status"] == "scored")["cases"][0]
         assert applicant_state["cases"][0]["id"] == case_id
         assert "shap" not in applicant_state["cases"][0]["result"]
         assert "probability" not in applicant_state["cases"][0]["result"]
         assert set(r["field"] for r in applicant_state["cases"][0]["result"]["reasons"]).isdisjoint(
             {"occupation", "age", "city_tier", "region_cluster"})
         first = officer["result"]
-        metrics = until(live["monitor"], lambda s: s["cases"] and s["cases"][0]["status"] == "scored")["cases"][0]
+        metrics = until(monitor, "monitor", lambda s: s["cases"] and s["cases"][0]["status"] == "scored")["cases"][0]
         assert "inputs" not in metrics
         assert first["lime"]["rows"] == first["lime"]["perturbations"] == 2000
         shap = first["shap"]
@@ -106,10 +101,8 @@ def test_three_role_lan(tmp_path):
         response = applicant.post(f"/lan/applicant/{case_id}/rescore", json=signed(applicant, body, "updated-example", case_id, 1))
         assert response.status_code == 202, response.text
 
-        sockets.close()
-        with applicant_cookie_socket(monitor, applicant) as ws:
-            recovered = until(ws, lambda s: s["cases"][0]["status"] == "scored")["cases"][0]
-            assert recovered["revision"] == 2
+        recovered = until(applicant, "applicant", lambda s: s["cases"][0]["status"] == "scored")["cases"][0]
+        assert recovered["revision"] == 2
         second = banker.get("/lan/banker/state").json()["cases"][0]
         assert second["result"]["shap"]["terms"] != first["shap"]["terms"]
         assert second["history"][0]["decision"] == "rejected"
@@ -147,11 +140,6 @@ def test_three_role_lan(tmp_path):
     with TestClient(create_app(path, CODES), headers=ORIGIN, cookies=applicant.cookies) as restarted:
         state = restarted.get("/lan/applicant/state").json()
         assert state["model_ready"] and state["cases"][0]["decision"] == "approved"
-
-
-def applicant_cookie_socket(server, applicant):
-    return server.websocket_connect("/ws/applicant", headers={
-        "Cookie": f"spashta_applicant={applicant.cookies.get('spashta_applicant')}"})
 
 
 def confirmation(challenge, req_id):

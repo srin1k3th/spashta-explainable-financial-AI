@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: spashta
+    runtime: docker
+    plan: starter
+    healthCheckPath: /
+    envVars:
+      - key: SPASHTA_SHARED_DEMO_CODE
+        value: "246810"

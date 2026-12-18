@@ -122,6 +122,25 @@ which is why each explanation is computed on the exact model version that made t
 
 ---
 
+## This branch: `deploy`
+
+A single web app for hosting, built from `main`. Same screens and features, with two changes:
+
+- **No WebSockets.** Each screen asks the server for its current state every 2.5 seconds (every second while a score or training run is in progress), so it runs on any host that serves plain HTTP.
+- **Seeded.** On first start the app copies `deploy/seed.sqlite` into its database: a trained credit model and sample cases made through the app's own flows (a rejected application with an open dispute, an approved and accepted one, one waiting for review, three payments and a consultation). Rebuild it with `python -m deploy.seed`.
+
+`/` is a home page linking the three screens. As a public demo, every screen uses one password,
+`246810`, shown on the home and sign-in pages (set `SPASHTA_SHARED_DEMO_CODE` to change it, or
+`SPASHTA_PUBLIC_DEMO=0` to hide it).
+
+```sh
+docker build -t spashta . && docker run -p 8000:8000 spashta      # then open http://localhost:8000
+```
+
+`Dockerfile`, `Procfile` and `render.yaml` are included. The app holds its state in one SQLite file
+(`SPASHTA_DB`, default `/data/spashta.sqlite` in Docker): run a single instance, and mount a disk
+there if the data should survive restarts. Retraining from the AI monitor needs about 1 GB of memory.
+
 ## Run it
 
 On the host PC, with Python 3.11:

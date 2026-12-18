@@ -1,0 +1,9 @@
+.git
+.venv
+venv
+**/__pycache__
+fixtures/out
+data/out
+docs
+reports
+tests

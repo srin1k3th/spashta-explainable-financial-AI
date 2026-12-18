@@ -1,0 +1,5 @@
+# Vercel serves only the static frontend-only demo. Everything else (the Python app in api/, data, models)
+# stays out so it is not picked up as serverless functions.
+/*
+!/frontend
+!/vercel.json

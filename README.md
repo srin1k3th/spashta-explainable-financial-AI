@@ -141,6 +141,25 @@ docker build -t spashta . && docker run -p 8000:8000 spashta      # then open ht
 (`SPASHTA_DB`, default `/data/spashta.sqlite` in Docker): run a single instance, and mount a disk
 there if the data should survive restarts. Retraining from the AI monitor needs about 1 GB of memory.
 
+### Frontend-only demo (Vercel)
+
+`frontend/` is a static copy of the same screens that runs with no server, for a public link. Every model
+output in it (scores, tested reasons, KernelSHAP, LIME, the risk book, the model report) was recorded from
+the real app on its seeded synthetic data; `frontend/mock.js` answers the screens' requests in the browser
+and keeps changes (decisions, disputes, payments, new applications) in that browser's local storage, so
+open tabs stay in step. A new application reuses the recorded result for the chosen profile, and the
+"try a change" check looks up a grid of real model results. Each screen is labelled "Frontend-only demo",
+with a button to reset it.
+
+```sh
+python -m deploy.record_frontend   # record responses from the seeded app into frontend/recorded.json
+python -m deploy.build_frontend    # copy api/lan_ui into frontend/ and add mock.js
+cd frontend && python -m http.server 8000
+```
+
+On Vercel, import the repository and set the production branch to `deploy`; `vercel.json` serves
+`frontend/` with no build step, and `.vercelignore` keeps the Python app out of the upload.
+
 ## Run it
 
 On the host PC, with Python 3.11:

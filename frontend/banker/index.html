@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Spashta</title>
+  <link rel="stylesheet" href="/lan-assets/style.css">
+  <script src="/mock.js"></script>
+  <script src="/lan-assets/tamil.js" defer></script>
+  <script src="/lan-assets/workspace.js" defer></script>
+  <script src="/lan-assets/loan-features.js" defer></script>
+  <script src="/lan-assets/sign-in.js" defer></script>
+  <script src="/lan-assets/operations.js" defer></script>
+  <script src="/lan-assets/customer.js" defer></script>
+</head>
+<body>
+  <header class="top"><a class="brand" href="/">Spashta<span>.</span></a><span id="role-name"></span>
+    <nav class="role-nav" aria-label="Demo screens">
+      <a href="/applicant">Customer app</a><a href="/banker">Bank console</a><a href="/monitor">AI monitor</a>
+    </nav>
+    <button id="language" class="secondary" type="button" lang="ta" hidden>தமிழ்</button>
+  </header>
+  <main>
+    <header class="intro">
+      <div class="intro-identity">
+        <span id="profile-avatar" aria-hidden="true" hidden></span>
+        <div class="eyebrow" id="role-context"></div>
+        <h1 id="title"></h1>
+      </div>
+      <div id="toolbar"></div>
+    </header>
+    <section id="sign-in" class="panel login" hidden>
+      <h2 id="sign-in-title">Sign in</h2>
+      <div id="login-content"></div>
+    </section>
+    <p id="notice" class="notice" role="status" hidden></p>
+    <section id="workspace" hidden></section>
+  </main>
+</body>
+</html>

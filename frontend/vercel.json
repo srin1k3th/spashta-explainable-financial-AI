@@ -1,0 +1,22 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "rewrites": [
+    {
+      "source": "/applicant",
+      "destination": "/applicant/index.html"
+    },
+    {
+      "source": "/banker",
+      "destination": "/banker/index.html"
+    },
+    {
+      "source": "/monitor",
+      "destination": "/monitor/index.html"
+    },
+    {
+      "source": "/lan/applicant/:id/packet.pdf",
+      "destination": "/packet.pdf"
+    }
+  ]
+}

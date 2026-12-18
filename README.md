@@ -21,58 +21,31 @@ One Python server runs on a host PC. Three browsers connect to it over the LAN: 
 banker and a monitor screen for the audience. Each has its own sign-in and its own live WebSocket channel.
 
 ```mermaid
-flowchart LR
-    subgraph Customer["Customer side"]
-        A["Applicant screen<br/>/applicant<br/>English · Tamil"]
-    end
+flowchart TB
+    A["<b>Applicant</b><br/>/applicant<br/>apply, see reasons, dispute,<br/>confirm a paused payment<br/>English and Tamil"]
+    B["<b>Banker</b><br/>/banker<br/>review queue, decide,<br/>reply to disputes, release payments,<br/>risk book, model report"]
+    M["<b>Monitor</b><br/>/monitor<br/>live view for the audience:<br/>training, diagnostics, connections"]
 
-    subgraph Bank["Bank side"]
-        B["Banker console<br/>/banker<br/>queue · workbench · disputes ·<br/>payments · risk book · reports"]
-        AU["Auditor<br/>record replay · tamper check"]
-    end
+    G["<b>Spashta server</b> (FastAPI)<br/>sign-in: password + one-time code<br/>live hub: one WebSocket per role, each sees only its share"]
 
-    M["Monitor screen<br/>/monitor<br/>live training · diagnostics ·<br/>connections"]
+    F["<b>Loan workflow</b><br/>quote, KFS, consents, sign,<br/>decide, dispute, rescore, accept<br/>scoring queue pins the model version"]
 
-    subgraph Server["Spashta server (FastAPI, api.lan)"]
-        AUTH["Sign-in<br/>password + one-time code<br/>signed sessions per role"]
-        HUB["Live hub<br/>/ws/applicant · /ws/banker · /ws/monitor<br/>role-filtered snapshots, reconnect"]
-        API["Loan workflow<br/>quote · KFS · consents · sign ·<br/>decide · dispute · rescore · accept"]
-        Q["Scoring queue<br/>(worker, pins model version)"]
-    end
+    X["<b>Tested reasons</b><br/>group Shapley + deletion test<br/>KernelSHAP and LIME cross-checks"]
+    E["<b>Record errors</b><br/>bureau vs statement,<br/>rescore the corrected record"]
+    R["<b>Next steps</b><br/>repayment options,<br/>offers, programs"]
+    P["<b>Payment review</b><br/>4 behaviour signals,<br/>customer confirms, banker releases"]
+    DB[("<b>Hash-linked record</b><br/>cases, revisions,<br/>archived model versions,<br/>replay and tamper check")]
 
-    subgraph Engines["Explanation and check engines"]
-        GS["Group Shapley over 5 data groups<br/>+ deletion test (τ = 10%)"]
-        SL["KernelSHAP + LIME<br/>diagnostics"]
-        ERR["Record-error detector<br/>bureau vs statement → rescore"]
-        REC["Repayment options<br/>amount / tenure grid + robustness"]
-        OFF["Offers + Programs<br/>disclosed ranking · fit reasons"]
-        FR["Payment review<br/>4 behaviour signals"]
-    end
+    S["<b>Credit stack</b> (ONNX)<br/>XGBoost + LightGBM + MLP<br/>trained once, loaded from disk"]
+    L["<b>Logistic challenger</b><br/>comparison only"]
 
-    subgraph Models["Models (trained once, loaded from disk)"]
-        S["Credit stack (ONNX)<br/>XGBoost + LightGBM + MLP<br/>logistic meta-learner"]
-        L["Logistic challenger"]
-        T["Training worker<br/>5-fold fit → ONNX export → check → activate"]
-    end
-
-    DB[("SQLite<br/>cases · revisions ·<br/>hash-linked record ·<br/>archived models")]
-
-    A -- "apply · dispute · confirm payment" --> AUTH
-    B -- "review · decide · reply" --> AUTH
-    M --> AUTH
-    AUTH --> API
-    API --> Q --> GS & SL & ERR & REC
-    API --> OFF & FR
-    GS & SL & ERR & REC --> S
-    API -. compare .-> L
-    T --> S
-    API --> DB
-    Q --> DB
-    DB --> AU
-    API --> HUB
-    HUB -- "own cases only" --> A
-    HUB -- "all cases, exact values" --> B
-    HUB -- "everything, incl. training" --> M
+    A <--> G
+    B <--> G
+    M <--> G
+    G --> F
+    F --> X & E & R & P & DB
+    X & E & R --> S
+    S -.- L
 ```
 
 ### A loan, end to end

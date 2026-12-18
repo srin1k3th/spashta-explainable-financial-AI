@@ -1,0 +1,47 @@
+# Lane ui: Build Reports
+
+Last break: (time)
+
+Append each Build Brief summary, Checkpoint and Build Report below, newest last.
+
+## Go loan demo · trained model and local LLM
+
+- Replaced live fixture scoring with an embedded logistic model. The reproducible Python trainer fits 8,000 synthetic applications and evaluates 2,000 held-out applications. Held-out accuracy was 76.3% and log loss was 0.485. Go scores the exported coefficients directly.
+- Meena used six distinct model rows. Original risk was 77.88% and corrected risk was 34.12% against a 50% threshold. A lower requested amount and lower monthly debt improved the estimate but did not cross the threshold. The reasons use fixed one-feature comparisons in this prototype.
+- Added an input form and separate explanation endpoint. Go signs the computed JSON and sends the verified decision facts to a local DeepSeek R1 Distill Qwen 14B model through LM Studio. The response selects approved English or Tamil phrasing. The template fallback preserves the result if the model is unavailable or sends an invalid response.
+- Live LLM requests succeeded in English and Tamil. Browser checks covered the trained rejection, an alternate synthetic application, and correction ticket replay. The original fixture ticket also replayed after the upgrade. Race tests, vet, and JavaScript syntax checks passed.
+- Run the scorer with `go run ./api -addr 127.0.0.1:8765 -db ../spashta-first-slice.sqlite`. Add `-llm-url http://127.0.0.1:1234/v1 -llm-model spashta-explainer` for the loaded local model. Regenerate the model with `python3 loans/data/train_credit.py`.
+- Work is on `spashta-go-review`. Implementation commits are `61607fe` and `f859dfd`. The model and evaluation use synthetic data. The reference-cohort attribution suite and lender integrations remain outside this prototype.
+
+## LendingClub benchmark · browser test mode
+
+- Added `/?model=lendingclub`, a USD input form, expandable decision JSON, and a signed handoff to the local explainer. Test inputs are constructed for the demo. The Meena mode still scores and replays separately.
+- Trained logistic regression on 25,512 resolved individual 2014–2016 LendingClub loans from DePaul's public samples. The 3,306-loan 2017 holdout had ROC AUC 0.6623. The illustrative 25% cutoff caught 257 of 750 charge-offs and flagged 460 of 2,556 fully paid loans. Predictor inputs are FICO midpoint, annual income, DTI, requested amount, and term. The label comes from final repayment status of issued loans.
+- The 662-FICO demo returned 59.59% estimated charge-off risk, compared with 58.26% after testing a $16,000 request and 56.67% after testing 28% DTI, each changed separately. The edited browser example with FICO 800, income $100,000, DTI 10%, amount $20,000, and term 36 months returned 4.55%. The browser displayed the actual local LLM wording and the matching decision JSON.
+- The versioned model artifact stores aggregate metrics, checksums, and synthetic parity vectors. No historical case rows are committed. Go/Python score parity, edited inputs, missing DTI, signed explanation wiring, race tests, and vet passed.
+- Regenerate with `PYTHONDONTWRITEBYTECODE=1 python3 loans/data/train_lendingclub.py ../lendingclub` after saving the four DePaul samples as `2014.csv` through `2017.csv`. Implementation commits `c772b44` and `fd9b052`.
+
+## Yes/No simulated bank · separate process and learned model
+
+- `go run ./cmd/mockbank -addr 127.0.0.1:8766` serves a binary-only `POST /v1/decision`. The LendingClub-trained bank weights are embedded only in the simulator, and the Spashta API has no production dependency on that package.
+- The learner's independent generated dataset uses all five demo application fields. `PYTHONDONTWRITEBYTECODE=1 python3 loans/data/train_bank_surrogate.py --bank-url http://127.0.0.1:8766 --labels ../lendingclub/bank-queries.jsonl` sends 1,250 requests. The first 1,000 replies train the learner and 244 of 250 held-out replies matched its predictions.
+- Spashta sends the original application, then runs up to six targeted probes after No. It retains a one-variable check per available field before ranking the remaining comparisons with the learner. The only changes are to loan amount, term, and DTI. The demo's original 60-month application got No and a term-only change to 36 months got Yes. The LLM explanation cited that observed flip. Browser JSON, the literal bank response, outage handling, and the test suite were checked.
+- The demo runs at `/?model=lendingclub` on port 8765 with `-bank-url http://127.0.0.1:8766`. The two processes run locally. For a separate machine, build `./cmd/mockbank`, deploy it to the selected host, and point Spashta to that HTTPS origin. This endpoint scores test applications.
+- Implementation commits `04fcad7` and `273e421`.
+
+## Bank explanation · observed comparisons and next steps
+
+- The explanation leads with the fewest tested changes that flipped the answer. An observed Yes that already requires fewer changes removes redundant suggestions. Different trade-offs remain available when their individual changes differ.
+- The example shows a 60-month No beside the 36-month Yes with the same $15,000 request, FICO, income, and DTI. Principal divided by term is $250.00 versus $416.67 per month before interest and fees. The separate $9,000 and 10.95% DTI probes still returned No, and the page shows each comparison.
+- The initial English/Tamil explanation renders from observed results while local phrasing selection runs. The browser's **Try these inputs** action loaded the verified scenario and submitting it returned Yes. A separate four-probe rejection displayed that every tested variation returned No.
+- The bank supplies binary decisions, so the explanation describes counterfactual evidence; no internal policy reason is inferred. Browser comparison, live English LLM wording, the Tamil initial view, Go race tests and vet passed. Implementation commits `641ba1b` and `6a19c76`.
+
+## Integrated loan demo
+
+The Bank X application uses the trained ONNX model with the five-group attribution and deletion tests. The new local UI exposes two synthetic applicants, adjustable amount and term, evidence-based correction, a downloadable dispute draft, repayment scenarios, model JSON and counted audit replay. English and Tamil views share the same decision. Saved examples are labelled and available without model setup. Start with the command in README.md.
+
+On the seeded synthetic test split, model AUC was 0.7727 and approval was 54.62%. The separate evidence detector found 233 of 248 planted discrepancies with zero false positives. Its 15 misses were late-payment cases. Reproduce using python -m loans.data.checks and python -m loans.eval.demo. These results apply to the generator. External blind testing and human Tamil review are pending.
+
+The integrated Python test suite passed 66 tests. Go race tests and vet passed. Chrome exercised both decisions, Tamil, the dispute download, loan-term changes and audit replay. The local officer view is intended for a trusted demo machine.
+
+Implementation commits: 14bcaf4, d663550, 33c6f85. Separate P20 review cleared the core integration at 33c6f85.
